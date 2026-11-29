@@ -40,11 +40,20 @@ export const FMT = {
   onoff: (v) => (v ? "On" : "Off"),
   tone: (v) => (v ? "Voices" : "Rhodes"),
   chan: (v) => "Ch " + v,
+  semi60: (v) => (v - 60 > 0 ? "+" : "") + (v - 60) + " semitones",
+  ratio4: (v) => "×" + n1(0.5 + v * 0.04, 2),
+  bursts: (v) => (v > 66 ? "3 bursts" : v > 33 ? "2 bursts" : "1 burst"),
+  chokes: (v) => (v ? "Track " + v : "Nothing"),
 };
 // The settings whose choice is a short list, drawn as a select (not a slider): [fmt, values]
-export const CHOICE = { mode: MODES, root: NOTES, etime: ETIMES };
+export const CHOICE = { mode: MODES, root: NOTES, etime: ETIMES, chokes: ["Nothing", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
 // "Auto" (follow Size) is the setting's lowest value
 export const AUTO = new Set(["Echo fb", "Plate dec"]);
+
+// The drum kit's settings: "T1 machine" .. "T6 gen turn" (kit.js draws them, as a step grid and a sound card)
+export const KIT_FIELDS = ["machine", "pitch", "follow", "decay", "sweep", "sweep t", "colour", "shape", "tone", "level", "pan", "reverb", "echo",
+  "chokes", "note", "hits lo", "hits hi", "acc lo", "acc hi", "steps", "gen hits", "gen turn"];
+export const KIT_NAMES = ["Drum mode", ...[1, 2, 3, 4, 5, 6].flatMap((t) => KIT_FIELDS.map((f) => `T${t} ${f}`))];
 
 // c(name, label, fmt, help)
 const c = (n, l, f, h, o) => ({ n, l, f, h, o });
@@ -134,24 +143,14 @@ export const LAYERS = [
       c("Bass rel", "Fade out", "ms", "How long it takes to die away.")] },
     { t: "Send", h: "", c: [c("Bass verb", "Reverb", "pct", "How much of the bass goes to the reverb.")] },
   ] },
-  { id: "pulse", name: "Pulse", icon: "pulse", blurb: "The soft kick and hats.", cards: [
+  { id: "pulse", name: "Pulse", icon: "pulse", blurb: "The drums: a kit of six tracks.", cards: [
     { t: "Pattern", h: "How the kick and hats are placed.", c: [
       c("Pulse", "Level", "raw", "Drum volume."),
-      c("Hits", "Hits", "raw", "How many beats are hit."),
+      c("Hits", "Hits", "raw", "How full the generated patterns are (not used when the patterns are drawn)."),
       c("Swing", "Swing", "swing", "How late the off-beats land."),
-      c("Hats", "Hat brightness", "raw", "Opens the hats' tone and length.")] },
-    { t: "Kick", h: "The low thump.", c: [
-      c("Kick lvl", "Kick level", "pct", ""),
-      c("Kick drop", "Pitch drop", "drop", "How far the pitch falls from the start of the hit."),
-      c("Kick glide", "Drop speed", "raw", "How fast the pitch falls."),
-      c("Kick decay", "Length", "ms", "How long the kick rings.")] },
-    { t: "Hats", h: "The hi-hats.", c: [
-      c("Closed lvl", "Closed level", "pct", ""),
-      c("Open lvl", "Open level", "pct", ""),
-      c("Hat decay", "Closed length", "ms", "How long the closed hat rings."),
-      c("Hat choke", "Choke time", "ms", "How fast a closed hat cuts the open one."),
-      c("Hat metal", "Metal", "pct", "How much ringing, metallic tone."),
-      c("Hat noise", "Noise", "pct", "How much hiss.")] },
+      c("Hats", "Hat brightness", "raw", "Opens the hats' tone and length (on tracks set to follow it)."),
+      c("Hat choke", "Choke time", "ms", "How fast a hit cuts the track it is set to cut short.")] },
+    { t: "Drum kit", h: "Six tracks, each a drum voice you choose. Draw patterns, or let the device make them.", kit: true, c: [] },
   ] },
   { id: "space", name: "Space", icon: "space", blurb: "Echo, reverb and the final polish.", cards: [
     { t: "Echo", h: "The tempo-timed repeats.", c: [
@@ -201,10 +200,11 @@ export function placed() {
   const s = [];
   for (const L of LAYERS) for (const k of L.cards) {
     for (const x of k.c) s.push(x.n);
+    if (k.kit) s.push(...KIT_NAMES);
     if (k.loops) for (const [t] of LOOPS) for (let i = 1; i <= 4; i++) s.push(t.replace("{n}", i));
   }
   for (const [m] of MUTES) s.push(m);
   return s;
 }
 // The names in `table` the layout leaves out (they show under "Other")
-export function others(table) { const p = new Set(placed()); return table.params.filter((q) => !p.has(q.name)).map((q) => q.name); }
+export function others(table) { const p = new Set(placed()); return table.params.filter((q) => !p.has(q.name) && !q.retired).map((q) => q.name); }

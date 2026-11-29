@@ -15,7 +15,7 @@ export class Sim {            // answers like the firmware (app/remote_core.c) f
     const out = (cmd, body) => [...P.HDR, cmd, ...body, 0xF7];
     if (c === 1) return out(1, [t.version, ...put2(n), ...put2(t.nrecipe), t.npieces]);
     if (c === 2) { if (b.length < 2) return out(0x7F, [2]); const i = (b[0] << 7) | b[1]; if (i >= n) return out(0x7F, [3]);
-      const p = t.params[i]; return out(2, [...put2(i), p.global ? 1 : 0, p.group, p.cc, ...put3(p.lo), ...put3(p.hi), ...put3(p.def), ...[...p.name.slice(0, 15)].map((ch) => ch.charCodeAt(0) & 0x7F)]); }
+      const p = t.params[i]; return out(2, [...put2(i), (p.global ? 1 : 0) | (p.retired ? 2 : 0), p.group, p.cc, ...put3(p.lo), ...put3(p.hi), ...put3(p.def), ...[...p.name.slice(0, 15)].map((ch) => ch.charCodeAt(0) & 0x7F)]); }
     if (c === 3) { let first = 0, cnt = P.GET_MAX;
       if (b.length >= 4) { first = (b[0] << 7) | b[1]; cnt = (b[2] << 7) | b[3]; }
       first = Math.min(first, n); cnt = Math.min(cnt, P.GET_MAX, n - first);
@@ -24,6 +24,7 @@ export class Sim {            // answers like the firmware (app/remote_core.c) f
       for (let j = 0; j < cnt; j++) { const o = 2 + 5 * j, i = (b[o] << 7) | b[o + 1], v = ((b[o + 2] << 14) | (b[o + 3] << 7) | b[o + 4]) - (1 << 20);
         if (i < n) { this.v[i] = Math.min(Math.max(v, t.params[i].lo), t.params[i].hi); k++; } }
       return out(4, put2(k)); }
+    if (c === 5) { if (b.length < 2) return out(0x7F, [2]); if (b[0] >= 6) return out(0x7F, [3]); this.trigs = (this.trigs || []).concat([[b[0], b[1]]]); return out(5, [b[0]]); }
     return out(0x7F, [1]);
   }
   panel(i, v) { this.v[i] = v; this.echo(i, v); }      // a change made on the device's own screen

@@ -1,22 +1,22 @@
 # Remote control
 
 A DAW, a controller or the editor can set every sound setting of AMB-1 over USB MIDI, and sees what the panel changes.
-There are 125 settings. The panel shows 28 of them; the rest (the pad's breath and formants, the bells' FM, the bass, the
-kick and hats, the echo, tape and plate, the generative odds) are set from the computer only, and are kept with each piece.
+There are 262 settings. The panel shows 28 of them; the rest (the pad's breath and formants, the bells' FM, the bass, the
+drum kit, the echo, tape and plate, the generative odds) are set from the computer only, and are kept with each piece.
 
 This file's table is made from the code (`tools/gen_remote_doc.sh`): it is what this build does. The list in
 [REMOTE-PARAMS-DRAFT.md](REMOTE-PARAMS-DRAFT.md) is the plan it came from.
 
 ## The control channel
 
-Everything below is heard on one MIDI channel, **16** unless you change **Ctl chan** (setting 123, by NRPN or SysEx; it
+Everything below is heard on one MIDI channel, **16** unless you change **Ctl chan** (by NRPN or SysEx; it
 is global, like Tune). Other channels are not touched. As before, a note on channel 1 adds or removes its note from the
 scale, and MIDI clock and start/stop drive the grid.
 
 | Message | Does |
 |---|---|
 | CC | sets one of the first 73 settings in the table. The CC's 0..127 is spread over the setting's range, so a DAW lane has its whole travel; 127 is the setting's top |
-| NRPN | sets any setting, exactly. CC 99 (MSB): 0 for settings 0..127, 1 for 128 and up. CC 98 (LSB): the setting's number (minus 128 for the second page). Then CC 6 (MSB) and CC 38 (LSB): the value minus the setting's lowest, in 14 bits. CC 6 alone is enough for values under 128 |
+| NRPN | sets any setting, exactly. CC 99 (MSB): 0 for settings 0..127, 1 for 128..255, 2 for 256 and up. CC 98 (LSB): the setting's number (minus 128 or 256 for the later pages). Then CC 6 (MSB) and CC 38 (LSB): the value minus the setting's lowest, in 14 bits. CC 6 alone is enough for values under 128 |
 | Program change | picks the piece (0..7) |
 
 CC 7 (volume), 10 (pan), 64 (sustain) and the channel modes (120 and up) are not used, so a DAW's channel strip can't change a setting by mistake.
@@ -38,13 +38,32 @@ significant first. A count or index is two bytes, 7 bits each.
 | Command | Request | Answer |
 |---|---|---|
 | `01` HELLO | | `01 VERSION NSETTINGS(2) NRECIPE(2) NPIECES` |
-| `02` INFO | `02 INDEX(2)` | `02 INDEX(2) FLAGS GROUP CC LO(3) HI(3) DEFAULT(3) NAME...` (CC 127: none; FLAGS bit 0: global; the name is 15 characters at most) |
-| `03` GET | | `03 N(2) VALUE(3) x N`: the settings now, of the piece playing |
+| `02` INFO | `02 INDEX(2)` | `02 INDEX(2) FLAGS GROUP CC LO(3) HI(3) DEFAULT(3) NAME...` (CC 127: none; FLAGS bit 0: global, bit 1: retired (the setting is ignored: see The drum kit); the name is 15 characters at most) |
+| `03` GET | optional `03 FIRST(2) N(2)` | `03 FIRST(2) N(2) VALUE(3) x N`: the settings now, of the piece playing, from FIRST, at most 128 (with no FIRST and N: the first 128; read the rest by asking from 128) |
 | `04` SET | `04 N(2) (INDEX(2) VALUE(3)) x N`, 64 at most | `04 TAKEN(2)`; each is set as the knob would, kept and marked unsaved |
+| `05` TRIG | `05 TRACK VELOCITY` | `05 TRACK`: a drum track (0..5) plays one hit, so you can hear its sound; velocity 0..127 (100: a plain hit) |
 | `7F` | | `7F CODE`: 1 unknown command, 2 frame too short, 3 no such setting |
 
 The editor reads INFO for every setting once, so a newer firmware with more settings needs no new editor. To read or write a
 piece, pick it by program change, then GET or SET. SET does not save. SAVE on the panel does, and so does the autosave, but only while the garden is resting and the pad has faded: while it plays, what you set from the computer is kept only until power-off unless you press SAVE.
+
+## The drum kit
+
+The Pulse layer is six tracks. Each plays one voice of a chosen **machine** (Off, Kick, Snare, Metal, FM, Tone, Noise) and has its
+own settings, named `T1 machine` .. `T6 gen turn`: pitch, whether it follows the chord's root, length, pitch drop and its speed,
+colour and shape (what they mean depends on the machine), tone, level, place, reverb and echo sends, which track it cuts short,
+and the MIDI note it sends on channel 10. Tracks 1 to 3 are what the pulse always was: the thump, the closed hat (which cuts the
+open one short) and the open hat; tracks 4 to 6 start off.
+
+**Drum mode** picks the patterns. *Generated* (0): each track's ring is made from **Hits** (the panel's knob) and the track's own
+`gen hits` (the most hits it takes, at Hits 100) and `gen turn`, and the device varies the rings as it plays and sits a few bars out,
+as it always did. *Custom* (1): the patterns you draw are played as drawn: a track's `hits lo` and `hits hi` are bits 1 to 8 and 9 to 16
+of its steps, `acc lo` and `acc hi` the accented ones, and `steps` its length (1 to 16; the tracks can have different lengths).
+Nothing varies, nothing rests. Hits does nothing in Custom mode. The mode, the patterns and the sounds are kept with each piece.
+
+The nine settings the thump and hats had before the kit (Kick drop, Kick glide, Kick decay, Hat decay, Kick lvl, Closed lvl, Open
+lvl, Hat metal, Hat noise) are **retired**: they keep their numbers (so no other number moves) and do nothing. A project saved before the
+kit has them, and they become the same settings of tracks 1 to 3 when it is loaded. `Hat choke` is still the time a cut-short hit takes.
 
 ## Not yet
 
@@ -183,3 +202,136 @@ The notes of a DAW playing the pad, bells, bass or drums directly (planned: each
 | 126 | Mute bells | Bells | 0..1 | 0 | - | 0/126 |
 | 127 | Mute bass | Bass | 0..1 | 0 | - | 0/127 |
 | 128 | Mute pulse | Pulse | 0..1 | 0 | - | 1/0 |
+| 129 | Drum mode | Pulse | 0..1 | 0 | - | 1/1 |
+| 130 | T1 machine | Pulse | 0..6 | 1 | - | 1/2 |
+| 131 | T1 pitch | Pulse | 0..127 | 36 | - | 1/3 |
+| 132 | T1 follow | Pulse | 0..1 | 1 | - | 1/4 |
+| 133 | T1 decay | Pulse | -1..4000 | 450 | - | 1/5 |
+| 134 | T1 sweep | Pulse | 10..80 | 22 | - | 1/6 |
+| 135 | T1 sweep t | Pulse | 1..200 | 12 | - | 1/7 |
+| 136 | T1 colour | Pulse | 0..100 | 0 | - | 1/8 |
+| 137 | T1 shape | Pulse | 0..100 | 0 | - | 1/9 |
+| 138 | T1 tone | Pulse | -1..100 | -1 | - | 1/10 |
+| 139 | T1 level | Pulse | 0..200 | 100 | - | 1/11 |
+| 140 | T1 pan | Pulse | -100..100 | 0 | - | 1/12 |
+| 141 | T1 reverb | Pulse | 0..100 | 10 | - | 1/13 |
+| 142 | T1 echo | Pulse | 0..100 | 0 | - | 1/14 |
+| 143 | T1 chokes | Pulse | 0..6 | 0 | - | 1/15 |
+| 144 | T1 note | Pulse | 0..127 | 36 | - | 1/16 |
+| 145 | T1 hits lo | Pulse | 0..255 | 17 | - | 1/17 |
+| 146 | T1 hits hi | Pulse | 0..255 | 17 | - | 1/18 |
+| 147 | T1 acc lo | Pulse | 0..255 | 1 | - | 1/19 |
+| 148 | T1 acc hi | Pulse | 0..255 | 0 | - | 1/20 |
+| 149 | T1 steps | Pulse | 1..16 | 16 | - | 1/21 |
+| 150 | T1 gen hits | Pulse | 0..16 | 5 | - | 1/22 |
+| 151 | T1 gen turn | Pulse | 0..15 | 0 | - | 1/23 |
+| 152 | T2 machine | Pulse | 0..6 | 3 | - | 1/24 |
+| 153 | T2 pitch | Pulse | 0..127 | 60 | - | 1/25 |
+| 154 | T2 follow | Pulse | 0..1 | 0 | - | 1/26 |
+| 155 | T2 decay | Pulse | -1..4000 | 60 | - | 1/27 |
+| 156 | T2 sweep | Pulse | 10..80 | 10 | - | 1/28 |
+| 157 | T2 sweep t | Pulse | 1..200 | 12 | - | 1/29 |
+| 158 | T2 colour | Pulse | 0..100 | 50 | - | 1/30 |
+| 159 | T2 shape | Pulse | 0..100 | 60 | - | 1/31 |
+| 160 | T2 tone | Pulse | -1..100 | -1 | - | 1/32 |
+| 161 | T2 level | Pulse | 0..200 | 20 | - | 1/33 |
+| 162 | T2 pan | Pulse | -100..100 | 40 | - | 1/34 |
+| 163 | T2 reverb | Pulse | 0..100 | 20 | - | 1/35 |
+| 164 | T2 echo | Pulse | 0..100 | 8 | - | 1/36 |
+| 165 | T2 chokes | Pulse | 0..6 | 3 | - | 1/37 |
+| 166 | T2 note | Pulse | 0..127 | 42 | - | 1/38 |
+| 167 | T2 hits lo | Pulse | 0..255 | 68 | - | 1/39 |
+| 168 | T2 hits hi | Pulse | 0..255 | 68 | - | 1/40 |
+| 169 | T2 acc lo | Pulse | 0..255 | 0 | - | 1/41 |
+| 170 | T2 acc hi | Pulse | 0..255 | 0 | - | 1/42 |
+| 171 | T2 steps | Pulse | 1..16 | 12 | - | 1/43 |
+| 172 | T2 gen hits | Pulse | 0..16 | 7 | - | 1/44 |
+| 173 | T2 gen turn | Pulse | 0..15 | 2 | - | 1/45 |
+| 174 | T3 machine | Pulse | 0..6 | 3 | - | 1/46 |
+| 175 | T3 pitch | Pulse | 0..127 | 60 | - | 1/47 |
+| 176 | T3 follow | Pulse | 0..1 | 0 | - | 1/48 |
+| 177 | T3 decay | Pulse | -1..4000 | -1 | - | 1/49 |
+| 178 | T3 sweep | Pulse | 10..80 | 10 | - | 1/50 |
+| 179 | T3 sweep t | Pulse | 1..200 | 12 | - | 1/51 |
+| 180 | T3 colour | Pulse | 0..100 | 50 | - | 1/52 |
+| 181 | T3 shape | Pulse | 0..100 | 60 | - | 1/53 |
+| 182 | T3 tone | Pulse | -1..100 | -1 | - | 1/54 |
+| 183 | T3 level | Pulse | 0..200 | 14 | - | 1/55 |
+| 184 | T3 pan | Pulse | -100..100 | -30 | - | 1/56 |
+| 185 | T3 reverb | Pulse | 0..100 | 20 | - | 1/57 |
+| 186 | T3 echo | Pulse | 0..100 | 8 | - | 1/58 |
+| 187 | T3 chokes | Pulse | 0..6 | 0 | - | 1/59 |
+| 188 | T3 note | Pulse | 0..127 | 46 | - | 1/60 |
+| 189 | T3 hits lo | Pulse | 0..255 | 0 | - | 1/61 |
+| 190 | T3 hits hi | Pulse | 0..255 | 0 | - | 1/62 |
+| 191 | T3 acc lo | Pulse | 0..255 | 0 | - | 1/63 |
+| 192 | T3 acc hi | Pulse | 0..255 | 0 | - | 1/64 |
+| 193 | T3 steps | Pulse | 1..16 | 7 | - | 1/65 |
+| 194 | T3 gen hits | Pulse | 0..16 | 3 | - | 1/66 |
+| 195 | T3 gen turn | Pulse | 0..15 | 3 | - | 1/67 |
+| 196 | T4 machine | Pulse | 0..6 | 0 | - | 1/68 |
+| 197 | T4 pitch | Pulse | 0..127 | 52 | - | 1/69 |
+| 198 | T4 follow | Pulse | 0..1 | 0 | - | 1/70 |
+| 199 | T4 decay | Pulse | -1..4000 | 180 | - | 1/71 |
+| 200 | T4 sweep | Pulse | 10..80 | 15 | - | 1/72 |
+| 201 | T4 sweep t | Pulse | 1..200 | 30 | - | 1/73 |
+| 202 | T4 colour | Pulse | 0..100 | 60 | - | 1/74 |
+| 203 | T4 shape | Pulse | 0..100 | 40 | - | 1/75 |
+| 204 | T4 tone | Pulse | -1..100 | 50 | - | 1/76 |
+| 205 | T4 level | Pulse | 0..200 | 60 | - | 1/77 |
+| 206 | T4 pan | Pulse | -100..100 | 0 | - | 1/78 |
+| 207 | T4 reverb | Pulse | 0..100 | 15 | - | 1/79 |
+| 208 | T4 echo | Pulse | 0..100 | 5 | - | 1/80 |
+| 209 | T4 chokes | Pulse | 0..6 | 0 | - | 1/81 |
+| 210 | T4 note | Pulse | 0..127 | 38 | - | 1/82 |
+| 211 | T4 hits lo | Pulse | 0..255 | 16 | - | 1/83 |
+| 212 | T4 hits hi | Pulse | 0..255 | 16 | - | 1/84 |
+| 213 | T4 acc lo | Pulse | 0..255 | 0 | - | 1/85 |
+| 214 | T4 acc hi | Pulse | 0..255 | 0 | - | 1/86 |
+| 215 | T4 steps | Pulse | 1..16 | 16 | - | 1/87 |
+| 216 | T4 gen hits | Pulse | 0..16 | 0 | - | 1/88 |
+| 217 | T4 gen turn | Pulse | 0..15 | 0 | - | 1/89 |
+| 218 | T5 machine | Pulse | 0..6 | 0 | - | 1/90 |
+| 219 | T5 pitch | Pulse | 0..127 | 64 | - | 1/91 |
+| 220 | T5 follow | Pulse | 0..1 | 0 | - | 1/92 |
+| 221 | T5 decay | Pulse | -1..4000 | 250 | - | 1/93 |
+| 222 | T5 sweep | Pulse | 10..80 | 10 | - | 1/94 |
+| 223 | T5 sweep t | Pulse | 1..200 | 12 | - | 1/95 |
+| 224 | T5 colour | Pulse | 0..100 | 40 | - | 1/96 |
+| 225 | T5 shape | Pulse | 0..100 | 40 | - | 1/97 |
+| 226 | T5 tone | Pulse | -1..100 | 50 | - | 1/98 |
+| 227 | T5 level | Pulse | 0..200 | 50 | - | 1/99 |
+| 228 | T5 pan | Pulse | -100..100 | 20 | - | 1/100 |
+| 229 | T5 reverb | Pulse | 0..100 | 20 | - | 1/101 |
+| 230 | T5 echo | Pulse | 0..100 | 10 | - | 1/102 |
+| 231 | T5 chokes | Pulse | 0..6 | 0 | - | 1/103 |
+| 232 | T5 note | Pulse | 0..127 | 39 | - | 1/104 |
+| 233 | T5 hits lo | Pulse | 0..255 | 0 | - | 1/105 |
+| 234 | T5 hits hi | Pulse | 0..255 | 0 | - | 1/106 |
+| 235 | T5 acc lo | Pulse | 0..255 | 0 | - | 1/107 |
+| 236 | T5 acc hi | Pulse | 0..255 | 0 | - | 1/108 |
+| 237 | T5 steps | Pulse | 1..16 | 16 | - | 1/109 |
+| 238 | T5 gen hits | Pulse | 0..16 | 0 | - | 1/110 |
+| 239 | T5 gen turn | Pulse | 0..15 | 0 | - | 1/111 |
+| 240 | T6 machine | Pulse | 0..6 | 0 | - | 1/112 |
+| 241 | T6 pitch | Pulse | 0..127 | 72 | - | 1/113 |
+| 242 | T6 follow | Pulse | 0..1 | 0 | - | 1/114 |
+| 243 | T6 decay | Pulse | -1..4000 | 120 | - | 1/115 |
+| 244 | T6 sweep | Pulse | 10..80 | 10 | - | 1/116 |
+| 245 | T6 sweep t | Pulse | 1..200 | 12 | - | 1/117 |
+| 246 | T6 colour | Pulse | 0..100 | 50 | - | 1/118 |
+| 247 | T6 shape | Pulse | 0..100 | 50 | - | 1/119 |
+| 248 | T6 tone | Pulse | -1..100 | 50 | - | 1/120 |
+| 249 | T6 level | Pulse | 0..200 | 50 | - | 1/121 |
+| 250 | T6 pan | Pulse | -100..100 | -20 | - | 1/122 |
+| 251 | T6 reverb | Pulse | 0..100 | 20 | - | 1/123 |
+| 252 | T6 echo | Pulse | 0..100 | 10 | - | 1/124 |
+| 253 | T6 chokes | Pulse | 0..6 | 0 | - | 1/125 |
+| 254 | T6 note | Pulse | 0..127 | 37 | - | 1/126 |
+| 255 | T6 hits lo | Pulse | 0..255 | 0 | - | 1/127 |
+| 256 | T6 hits hi | Pulse | 0..255 | 0 | - | 2/0 |
+| 257 | T6 acc lo | Pulse | 0..255 | 0 | - | 2/1 |
+| 258 | T6 acc hi | Pulse | 0..255 | 0 | - | 2/2 |
+| 259 | T6 steps | Pulse | 1..16 | 16 | - | 2/3 |
+| 260 | T6 gen hits | Pulse | 0..16 | 0 | - | 2/4 |
+| 261 | T6 gen turn | Pulse | 0..15 | 0 | - | 2/5 |

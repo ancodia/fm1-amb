@@ -1,22 +1,22 @@
 # Remote control
 
 A DAW, a controller or the editor can set every sound setting of AMB-1 over USB MIDI, and sees what the panel changes.
-There are 125 settings. The panel shows 28 of them; the rest (the pad's breath and formants, the bells' FM, the bass, the
-kick and hats, the echo, tape and plate, the generative odds) are set from the computer only, and are kept with each piece.
+There are 262 settings. The panel shows 28 of them; the rest (the pad's breath and formants, the bells' FM, the bass, the
+drum kit, the echo, tape and plate, the generative odds) are set from the computer only, and are kept with each piece.
 
 This file's table is made from the code (`tools/gen_remote_doc.sh`): it is what this build does. The list in
 [REMOTE-PARAMS-DRAFT.md](REMOTE-PARAMS-DRAFT.md) is the plan it came from.
 
 ## The control channel
 
-Everything below is heard on one MIDI channel, **16** unless you change **Ctl chan** (setting 123, by NRPN or SysEx; it
+Everything below is heard on one MIDI channel, **16** unless you change **Ctl chan** (by NRPN or SysEx; it
 is global, like Tune). Other channels are not touched. As before, a note on channel 1 adds or removes its note from the
 scale, and MIDI clock and start/stop drive the grid.
 
 | Message | Does |
 |---|---|
 | CC | sets one of the first 73 settings in the table. The CC's 0..127 is spread over the setting's range, so a DAW lane has its whole travel; 127 is the setting's top |
-| NRPN | sets any setting, exactly. CC 99 (MSB): 0 for settings 0..127, 1 for 128 and up. CC 98 (LSB): the setting's number (minus 128 for the second page). Then CC 6 (MSB) and CC 38 (LSB): the value minus the setting's lowest, in 14 bits. CC 6 alone is enough for values under 128 |
+| NRPN | sets any setting, exactly. CC 99 (MSB): 0 for settings 0..127, 1 for 128..255, 2 for 256 and up. CC 98 (LSB): the setting's number (minus 128 or 256 for the later pages). Then CC 6 (MSB) and CC 38 (LSB): the value minus the setting's lowest, in 14 bits. CC 6 alone is enough for values under 128 |
 | Program change | picks the piece (0..7) |
 
 CC 7 (volume), 10 (pan), 64 (sustain) and the channel modes (120 and up) are not used, so a DAW's channel strip can't change a setting by mistake.
@@ -38,13 +38,32 @@ significant first. A count or index is two bytes, 7 bits each.
 | Command | Request | Answer |
 |---|---|---|
 | `01` HELLO | | `01 VERSION NSETTINGS(2) NRECIPE(2) NPIECES` |
-| `02` INFO | `02 INDEX(2)` | `02 INDEX(2) FLAGS GROUP CC LO(3) HI(3) DEFAULT(3) NAME...` (CC 127: none; FLAGS bit 0: global; the name is 15 characters at most) |
-| `03` GET | | `03 N(2) VALUE(3) x N`: the settings now, of the piece playing |
+| `02` INFO | `02 INDEX(2)` | `02 INDEX(2) FLAGS GROUP CC LO(3) HI(3) DEFAULT(3) NAME...` (CC 127: none; FLAGS bit 0: global, bit 1: retired (the setting is ignored: see The drum kit); the name is 15 characters at most) |
+| `03` GET | optional `03 FIRST(2) N(2)` | `03 FIRST(2) N(2) VALUE(3) x N`: the settings now, of the piece playing, from FIRST, at most 128 (with no FIRST and N: the first 128; read the rest by asking from 128) |
 | `04` SET | `04 N(2) (INDEX(2) VALUE(3)) x N`, 64 at most | `04 TAKEN(2)`; each is set as the knob would, kept and marked unsaved |
+| `05` TRIG | `05 TRACK VELOCITY` | `05 TRACK`: a drum track (0..5) plays one hit, so you can hear its sound; velocity 0..127 (100: a plain hit) |
 | `7F` | | `7F CODE`: 1 unknown command, 2 frame too short, 3 no such setting |
 
 The editor reads INFO for every setting once, so a newer firmware with more settings needs no new editor. To read or write a
 piece, pick it by program change, then GET or SET. SET does not save. SAVE on the panel does, and so does the autosave, but only while the garden is resting and the pad has faded: while it plays, what you set from the computer is kept only until power-off unless you press SAVE.
+
+## The drum kit
+
+The Pulse layer is six tracks. Each plays one voice of a chosen **machine** (Off, Kick, Snare, Metal, FM, Tone, Noise) and has its
+own settings, named `T1 machine` .. `T6 gen turn`: pitch, whether it follows the chord's root, length, pitch drop and its speed,
+colour and shape (what they mean depends on the machine), tone, level, place, reverb and echo sends, which track it cuts short,
+and the MIDI note it sends on channel 10. Tracks 1 to 3 are what the pulse always was: the thump, the closed hat (which cuts the
+open one short) and the open hat; tracks 4 to 6 start off.
+
+**Drum mode** picks the patterns. *Generated* (0): each track's ring is made from **Hits** (the panel's knob) and the track's own
+`gen hits` (the most hits it takes, at Hits 100) and `gen turn`, and the device varies the rings as it plays and sits a few bars out,
+as it always did. *Custom* (1): the patterns you draw are played as drawn: a track's `hits lo` and `hits hi` are bits 1 to 8 and 9 to 16
+of its steps, `acc lo` and `acc hi` the accented ones, and `steps` its length (1 to 16; the tracks can have different lengths).
+Nothing varies, nothing rests. Hits does nothing in Custom mode. The mode, the patterns and the sounds are kept with each piece.
+
+The nine settings the thump and hats had before the kit (Kick drop, Kick glide, Kick decay, Hat decay, Kick lvl, Closed lvl, Open
+lvl, Hat metal, Hat noise) are **retired**: they keep their numbers (so no other number moves) and do nothing. A project saved before the
+kit has them, and they become the same settings of tracks 1 to 3 when it is loaded. `Hat choke` is still the time a cut-short hit takes.
 
 ## Not yet
 

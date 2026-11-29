@@ -16,6 +16,13 @@ const P = {
   load: '<path d="M12 15V3m0 0l-4 4m4-4l4 4"/><path d="M4 20h16"/>',
   plug: '<path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>',
   play: '<path d="M7 4l13 8-13 8z"/>',
+  kick: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.800"/>',
+  snare: '<path d="M4 11h16v6H4z"/><path d="M7 8h10"/><path d="M8 11v6M12 11v6M16 11v6" opacity=".5"/>',
+  metal: '<path d="M3 13c4-4 14-4 18 0z"/><path d="M12 13v7"/><path d="M8 20h8"/>',
+  fm: '<circle cx="7.500" cy="12" r="3.500"/><circle cx="16.500" cy="12" r="3.500"/>',
+  tone: '<path d="M12 3v12"/><circle cx="12" cy="18" r="2.800"/><path d="M7 7h10"/>',
+  noise: '<path d="M2 12h2l1.500-5 2 10 2-12 2 14 2-10 2 7 1.500-4H22"/>',
+  off: '<circle cx="12" cy="12" r="8"/><path d="M6.500 17.500l11-11"/>',
   other: '<circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/>',
 };
 export const icon = (n, size = 20) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || P.other}</svg>`;

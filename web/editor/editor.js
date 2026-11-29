@@ -3,7 +3,8 @@
 // what the panel changes comes back and moves the controls. Pieces to and from JSON.
 import * as P from "./proto.js";
 import { Sim, connect, readTable, readValues } from "./device.js";
-import { LAYERS, LOOPS, MUTES, LEVELS, FMT, CHOICE, AUTO, others } from "./layout.js";
+import { LAYERS, LOOPS, MUTES, LEVELS, FMT, CHOICE, others, KIT_NAMES } from "./layout.js";
+import { renderKit } from "./kit.js";
 import { icon } from "./icons.js";
 
 const $ = (s) => document.querySelector(s);
@@ -29,7 +30,14 @@ function setValue(i, v, fromUser) {
 }
 const val = (name) => vals[by.get(name).i];
 const put = (name, v) => setValue(by.get(name).i, v, true);
-const reg = (name, f) => { const i = by.get(name).i; if (!refresh.has(i)) refresh.set(i, []); refresh.get(i).push(f); f(vals[i]); };
+let regScope = null;                                   // while a part of a card is built, its refreshers are noted so it can be dropped
+const reg = (name, f) => { const i = by.get(name).i; if (!refresh.has(i)) refresh.set(i, []); refresh.get(i).push(f); if (regScope) regScope.push([i, f]); f(vals[i]); };
+function scoped(build) {                               // build() draws something; the returned function forgets its refreshers
+  const list = []; regScope = list;
+  try { build(); } finally { regScope = null; }
+  return () => list.forEach(([i, f]) => refresh.set(i, (refresh.get(i) || []).filter((g) => g !== f)));
+}
+const audition = (track) => dev.ask(P.trig(track, 100)).catch((e) => status("The device did not answer: " + e.message, true));
 
 // ---- controls
 function control(d, color) {
@@ -63,7 +71,7 @@ function control(d, color) {
     reg(d.n, (v) => {
       const isAuto = opt.auto && v === p.lo;
       if (opt.auto) { auto.querySelector("input").checked = isAuto; r.disabled = isAuto; if (!isAuto) memo = v; }
-      r.value = isAuto ? memo : v; out.textContent = isAuto ? "Follows Size" : FMT[d.f](v);
+      r.value = isAuto ? memo : v; out.textContent = isAuto ? (typeof opt.auto === "string" ? opt.auto : "Follows Size") : FMT[d.f](v);
       row.classList.toggle("changed", v !== p.def);
     });
   }
@@ -98,10 +106,11 @@ function loopTable(color) {
 function card(L, k) {
   const color = COLOR[L.id], c = el("section", "card"); c.style.setProperty("--c", `var(${color})`);
   const h = el("h3", "", `<span>${k.t}</span>`), rb = el("button", "", icon("reset", 14)); rb.title = "Reset this card to the defaults"; rb.type = "button";
-  const names = k.c.map((x) => x.n).concat(k.loops ? LOOPS.flatMap(([t]) => [1, 2, 3, 4].map((i) => t.replace("{n}", i))) : []);
+  const names = (k.kit ? KIT_NAMES : k.c.map((x) => x.n)).concat(k.loops ? LOOPS.flatMap(([t]) => [1, 2, 3, 4].map((i) => t.replace("{n}", i))) : []);
   rb.onclick = () => names.forEach((n) => put(n, by.get(n).def));
   h.append(rb); c.append(h);
   if (k.h) c.append(el("p", "help", k.h));
+  if (k.kit) { c.classList.add("wide"); renderKit(c, { el, icon, put, val, reg, control, scoped, audition }); return c; }
   if (k.env) envelope(c);
   if (k.bars) {
     const g = el("div", "bars");
@@ -187,9 +196,9 @@ $("#connect").innerHTML = icon("plug", 18) + "Connect FM-1";
 $("#save").innerHTML = icon("save", 16) + "Save piece"; $("#loadb").innerHTML = icon("load", 16) + "Load piece"; $("#reset").innerHTML = icon("reset", 16) + "Reset all";
 $("#connect").onclick = async () => { try { await open(await connect()); } catch (e) { status(e.message, true); } };
 $("#sim").onclick = async () => { const t = await (await fetch("params.json")).json(); const d = new Sim(t); window.sim = d; await open(d); };
-$("#reset").onclick = () => { if (confirm("Put every setting of this piece back to its default?")) table.params.filter((p) => !p.global).forEach((p) => setValue(p.i, p.def, true)); };
+$("#reset").onclick = () => { if (confirm("Put every setting of this piece back to its default?")) table.params.filter((p) => !p.global && !p.retired).forEach((p) => setValue(p.i, p.def, true)); };
 $("#save").onclick = () => {   // a piece as JSON: the settings by name (so a later firmware can still read it)
-  const o = { amb1: 1, settings: Object.fromEntries(table.params.filter((p) => !p.global).map((p) => [p.name, vals[p.i]])) };
+  const o = { amb1: 1, settings: Object.fromEntries(table.params.filter((p) => !p.global && !p.retired).map((p) => [p.name, vals[p.i]])) };
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: "application/json" }));
   a.download = ($("#pname").value || "piece") + ".amb1.json"; a.click();
 };
@@ -198,7 +207,7 @@ $("#load").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
   try { const o = JSON.parse(await f.text()); let n = 0;
     if (!o.amb1 || !o.settings) throw new Error("Not an AMB-1 piece.");
-    for (const p of table.params) if (p.name in o.settings && !p.global) { setValue(p.i, o.settings[p.name], true); n++; }
+    for (const p of table.params) if (p.name in o.settings && !p.global && !p.retired) { setValue(p.i, o.settings[p.name], true); n++; }
     status(`Loaded ${n} settings from ${f.name}.`);
   } catch (err) { status(err.message, true); }
   e.target.value = "";

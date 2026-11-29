@@ -225,6 +225,16 @@ int main(int argc, char **argv)
         return map_main(0);
     if (argc == 2 && !strcmp(argv[1], "--json"))
         return map_main(1);
+    if (argc == 2 && !strcmp(argv[1], "--euclid")) {   /* a hash of every ring the kit can ask for (the editor's JS must make the same) */
+        uint32_t h = 2166136261u;
+        int k, n, r;
+        for (k = 0; k <= 16; k++)
+            for (n = 1; n <= 16; n++)
+                for (r = 0; r < 16; r++)
+                    h = (h ^ en_euclid(k, n, r)) * 16777619u;
+        printf("%u\n", h);
+        return 0;
+    }
     if (argc >= 3 && !strcmp(argv[1], "--kit"))
         return kit_main(atoi(argv[2]), argc - 3, argv + 3);
     if (argc == 7 && !strcmp(argv[1], "--hash"))
