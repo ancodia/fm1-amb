@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
-// The editor's page: controls built from the device's own table, changes sent as SysEx SET, the panel's changes shown, pieces to JSON.
+// The editor's page: the layers and cards from layout.js, drawn from the device's own table; a change goes out as SysEx SET;
+// what the panel changes comes back and moves the controls. Pieces to and from JSON.
 import * as P from "./proto.js";
 import { Sim, connect, readTable, readValues } from "./device.js";
+import { LAYERS, LOOPS, MUTES, LEVELS, FMT, CHOICE, AUTO, others } from "./layout.js";
+import { icon } from "./icons.js";
 
-const GROUPS = ["Global", "Macro", "Pad", "Bells", "Bass", "Pulse", "Space", "Gen"];
 const $ = (s) => document.querySelector(s);
-let dev = null, table = null, vals = [], rows = [], pending = new Map(), timer = 0;
+const COLOR = { song: "--song", pad: "--pad", bells: "--bells", bass: "--bass", pulse: "--pulse", space: "--space", device: "--device", other: "--other" };
+let dev = null, table = null, by = new Map(), vals = [], refresh = new Map(), pending = new Map(), timer = 0, current = "song";
+let muteUser = [0, 0, 0, 0], solo = -1;
 
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const status = (t, bad) => { const e = $("#status"); e.textContent = t; e.className = bad ? "bad" : ""; };
+const text = (name, v) => { const p = by.get(name); return (FMT[p.fmt] || FMT.raw)(v); };
 
 function flush() {
   timer = 0;
@@ -18,52 +24,176 @@ function setValue(i, v, fromUser) {
   const p = table.params[i];
   v = Math.min(Math.max(Math.round(v), p.lo), p.hi);
   vals[i] = v;
-  const r = rows[i]; r.range.value = v; r.num.value = v; r.row.classList.toggle("changed", v !== p.def);
+  for (const f of refresh.get(i) || []) f(v);
   if (fromUser) { pending.set(i, v); if (!timer) timer = setTimeout(flush, 30); }
 }
+const val = (name) => vals[by.get(name).i];
+const put = (name, v) => setValue(by.get(name).i, v, true);
+const reg = (name, f) => { const i = by.get(name).i; if (!refresh.has(i)) refresh.set(i, []); refresh.get(i).push(f); f(vals[i]); };
 
-function build() {
-  const root = $("#params"); root.textContent = ""; rows = [];
-  GROUPS.forEach((g, gi) => {
-    const ps = table.params.filter((p) => p.group === gi); if (!ps.length) return;
-    const sec = document.createElement("section"); sec.innerHTML = `<h2>${g}</h2>`;
-    for (const p of ps) {
-      const row = document.createElement("label"); row.className = "row"; row.title = (p.i < table.nrecipe ? "On the panel" : "Editor only") + (p.cc >= 0 && p.cc !== 127 ? ", CC " + p.cc : ", NRPN " + (p.i >> 7) + "/" + (p.i & 127)) + ". Double-click to reset.";
-      const name = document.createElement("span"); name.textContent = p.name;
-      const range = document.createElement("input"); range.type = "range"; range.min = p.lo; range.max = p.hi; range.step = 1;
-      const num = document.createElement("input"); num.type = "number"; num.min = p.lo; num.max = p.hi;
-      range.oninput = () => setValue(p.i, +range.value, true);
-      num.onchange = () => setValue(p.i, +num.value, true);
-      row.ondblclick = () => setValue(p.i, p.def, true);
-      row.append(name, range, num); sec.append(row); rows[p.i] = { row, range, num };
+// ---- controls
+function control(d, color) {
+  const p = by.get(d.n); p.fmt = d.f;
+  const row = el("label", "row"); row.style.setProperty("--c", `var(${color})`);
+  row.title = (p.i < table.nrecipe ? "On the panel" : "Editor only") + (p.cc >= 0 ? ", CC " + p.cc : ", NRPN " + (p.i >> 7) + "/" + (p.i & 127)) + ". Double-click to reset.";
+  const l = el("span", "l"); l.append(el("i"), document.createTextNode(d.l));
+  if (d.h) l.title = d.h;
+  const out = el("output");
+  const opt = d.o || {};
+  if (opt.toggle) {
+    const tg = el("span", "tg"), names = d.f === "tone" ? ["Rhodes", "Voices"] : ["Off", "On"];
+    const bs = names.map((nm, k) => { const b = el("button", "", nm); b.type = "button"; b.onclick = (e) => { e.preventDefault(); put(d.n, k); }; tg.append(b); return b; });
+    row.append(l, tg);
+    reg(d.n, (v) => { bs.forEach((b, k) => b.setAttribute("aria-pressed", String(v === k))); row.classList.toggle("changed", v !== p.def); });
+  } else if (CHOICE[d.f]) {
+    const sel = el("select"); CHOICE[d.f].forEach((nm, k) => { const o = el("option", "", nm); o.value = k; sel.append(o); });
+    sel.onchange = () => put(d.n, +sel.value);
+    row.append(l, sel, out);
+    reg(d.n, (v) => { sel.value = v; row.classList.toggle("changed", v !== p.def); });
+  } else {
+    const r = el("input"); r.type = "range"; r.step = 1; r.min = opt.auto ? p.lo + 1 : p.lo; r.max = p.hi;
+    r.oninput = () => put(d.n, +r.value);
+    row.append(l, r, out);
+    let auto, memo = Math.round((p.lo + 1 + p.hi) / 2);
+    if (opt.auto) {
+      auto = el("label", "auto", "<input type=checkbox> Auto");
+      auto.querySelector("input").onchange = (e) => put(d.n, e.target.checked ? p.lo : memo);
+      l.append(auto); l.style.flexWrap = "wrap";
     }
-    root.append(sec);
-  });
-  table.params.forEach((p) => setValue(p.i, vals[p.i] ?? p.def, false));
+    reg(d.n, (v) => {
+      const isAuto = opt.auto && v === p.lo;
+      if (opt.auto) { auto.querySelector("input").checked = isAuto; r.disabled = isAuto; if (!isAuto) memo = v; }
+      r.value = isAuto ? memo : v; out.textContent = isAuto ? "Follows Size" : FMT[d.f](v);
+      row.classList.toggle("changed", v !== p.def);
+    });
+  }
+  row.ondblclick = () => put(d.n, p.def);
+  return row;
 }
 
+function envelope(card) {                           // the pad's breath: rise, hold, fall
+  const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg"), pl = document.createElementNS(NS, "polyline");
+  s.setAttribute("viewBox", "0 0 100 40"); s.setAttribute("preserveAspectRatio", "none"); s.classList.add("env"); s.append(pl);
+  const draw = () => { const a = val("Pad rise"), b = val("Pad hang"), c = val("Pad fall"); pl.setAttribute("points", `0,38 ${a},3 ${b},3 ${c},38 100,38 100,38`); };
+  for (const n of ["Pad rise", "Pad hang", "Pad fall"]) reg(n, draw);
+  card.insertBefore(s, card.children[2] || null);
+}
+
+function loopTable(color) {
+  const t = el("table", "loops"), head = el("tr", "", "<th></th>" + [1, 2, 3, 4].map((i) => `<th>Loop ${i}</th>`).join(""));
+  t.append(head);
+  for (const [pat, label, f] of LOOPS) {
+    const tr = el("tr"); tr.append(el("td", "", label));
+    for (let n = 1; n <= 4; n++) {
+      const name = pat.replace("{n}", n), p = by.get(name), td = el("td"), r = el("input"), o = el("output");
+      r.type = "range"; r.min = p.lo; r.max = p.hi; r.step = 1; r.title = name; r.oninput = () => put(name, +r.value); td.ondblclick = () => put(name, p.def);
+      td.append(r, o); tr.append(td);
+      reg(name, (v) => { r.value = v; o.textContent = FMT[f](v); });
+    }
+    t.append(tr);
+  }
+  return t;
+}
+
+function card(L, k) {
+  const color = COLOR[L.id], c = el("section", "card"); c.style.setProperty("--c", `var(${color})`);
+  const h = el("h3", "", `<span>${k.t}</span>`), rb = el("button", "", icon("reset", 14)); rb.title = "Reset this card to the defaults"; rb.type = "button";
+  const names = k.c.map((x) => x.n).concat(k.loops ? LOOPS.flatMap(([t]) => [1, 2, 3, 4].map((i) => t.replace("{n}", i))) : []);
+  rb.onclick = () => names.forEach((n) => put(n, by.get(n).def));
+  h.append(rb); c.append(h);
+  if (k.h) c.append(el("p", "help", k.h));
+  if (k.env) envelope(c);
+  if (k.bars) {
+    const g = el("div", "bars");
+    for (const d of k.c) {
+      const p = by.get(d.n), cell = el("div"), r = el("input"), s = el("span", "", d.l);
+      r.type = "range"; r.min = p.lo; r.max = p.hi; r.step = 1; r.title = "Move " + d.l; r.oninput = () => put(d.n, +r.value); r.ondblclick = () => put(d.n, p.def);
+      cell.append(r, s); g.append(cell); reg(d.n, (v) => { r.value = v; });
+    }
+    c.append(g);
+  } else for (const d of k.c) c.append(control(d, color));
+  if (k.loops) { c.classList.add("wide"); c.append(loopTable(color)); }
+  if (k.only) reg("Pad tone", (v) => c.classList.toggle("off", (k.only === "voices") !== (v === 1)));
+  if (k.only) c.title = k.only === "voices" ? "Used when the pad's Sound is Voices" : "Used when the pad's Sound is Rhodes";
+  return c;
+}
+
+function otherLayer() {
+  const names = others(table);
+  return names.length ? { id: "other", name: "Other", icon: "other", blurb: "Settings this editor has no layout for yet.", cards: [{ t: "More settings", h: "", c: names.map((n) => ({ n, l: n, f: "raw", h: "" })) }] } : null;
+}
+
+function show(id) {
+  current = id;
+  const all = [...LAYERS, otherLayer()].filter(Boolean), L = all.find((x) => x.id === id) || all[0];
+  document.querySelectorAll("#rail button").forEach((b) => b.setAttribute("aria-current", String(b.dataset.id === L.id)));
+  const m = $("#main"); m.textContent = ""; refresh.forEach((fs, i) => refresh.set(i, fs.filter((f) => f.keep)));   // the cards' own refreshers go
+  const h = el("h2", "", icon(L.icon, 26) + `<span>${L.name}</span>`); h.style.setProperty("--c", `var(${COLOR[L.id]})`);
+  const b = el("p", "blurb", L.blurb), g = el("div", "cards");
+  m.append(h, b, g); for (const k of L.cards) g.append(card(L, k));
+}
+
+// ---- the mixer strip: the four layers' levels, mutes and solo
+function effective() { return muteUser.map((m, i) => (m || (solo >= 0 && solo !== i) ? 1 : 0)); }
+function sendMutes() { effective().forEach((m, i) => { if (val(MUTES[i][0]) !== m) put(MUTES[i][0], m); }); mixerState(); }
+let mixerState = () => {};
+function mixer() {
+  const mx = $("#mixer"); mx.textContent = ""; const btns = [];
+  MUTES.forEach(([mn, label, id], i) => {
+    const s = el("div", "strip"); s.style.setProperty("--c", `var(${COLOR[id]})`);
+    const nm = el("span", "nm", icon(id, 18) + label), r = el("input"), out = el("output");
+    const lv = by.get(LEVELS[i]); r.type = "range"; r.min = lv.lo; r.max = lv.hi; r.oninput = () => put(LEVELS[i], +r.value);
+    const m = el("button", "mute", ""), so = el("button", "solo", icon("solo", 16)); m.title = `Mute ${label} (key ${i + 1})`; so.title = `Solo ${label}`;
+    m.onclick = () => { muteUser[i] ^= 1; sendMutes(); }; so.onclick = () => { solo = solo === i ? -1 : i; sendMutes(); };
+    s.append(nm, r, m, so); s.append(out); mx.append(s);
+    const f = (v) => { r.value = v; out.textContent = ""; }; f.keep = true;
+    (refresh.get(lv.i) || refresh.set(lv.i, []).get(lv.i)).push(f); f(vals[lv.i]);
+    btns.push([m, so]);
+  });
+  mixerState = () => btns.forEach(([m, so], i) => { const eff = effective()[i]; m.innerHTML = icon(eff ? "muted" : "speaker", 16); m.setAttribute("aria-pressed", String(!!eff)); so.setAttribute("aria-pressed", String(solo === i)); });
+  mixerState();
+  mx.hidden = false;
+}
+document.addEventListener("keydown", (e) => {
+  if (!table || e.target.matches("input,select,textarea") || e.ctrlKey || e.metaKey || e.altKey) return;
+  const i = "1234".indexOf(e.key); if (i >= 0) { muteUser[i] ^= 1; sendMutes(); }
+});
+
+// ---- connecting
 async function open(d) {
   dev = d; status("Reading the settings from " + d.name + "…");
   try {
     table = await readTable(d, (k, n) => status(`Reading the settings… ${k}/${n}`));
-    vals = await readValues(d); table.params.forEach((p) => { p.i = p.i ?? 0; });
-    d.table = table; d.ctlch = vals[table.params.findIndex((p) => p.name === "Ctl chan")] ?? 16;
+    vals = await readValues(d);
+    by = new Map(table.params.map((p) => [p.name, p]));
+    for (const p of table.params) p.fmt = "raw";
+    d.table = table; d.ctlch = vals[by.get("Ctl chan")?.i] ?? 16;
     d.onEcho((i, v) => setValue(i, v, false));
-    build(); $("#tools").hidden = false; status(`${d.name}: ${table.params.length} settings.`);
+    muteUser = MUTES.map(([n]) => (val(n) ? 1 : 0)); solo = -1;
+    const sel = $("#piece"); sel.textContent = ""; for (let k = 0; k < table.npieces; k++) sel.append(new Option("Piece " + (k + 1), k));
+    $("#conn").hidden = true; $("#tools").hidden = false; $("#body").hidden = false; $("#hint").hidden = false;
+    rail(); mixer(); show(current);
+    status(`${d.name}: ${table.params.length} settings.`);
   } catch (e) { status(e.message, true); }
 }
+function rail() {
+  const r = $("#rail"); r.textContent = "";
+  for (const L of [...LAYERS, otherLayer()].filter(Boolean)) {
+    const b = el("button", "", icon(L.icon, 20) + `<span>${L.name}</span>`); b.dataset.id = L.id; b.style.setProperty("--c", `var(${COLOR[L.id]})`); b.onclick = () => show(L.id); r.append(b);
+  }
+}
 
+$("#connect").innerHTML = icon("plug", 18) + "Connect FM-1";
+$("#save").innerHTML = icon("save", 16) + "Save piece"; $("#loadb").innerHTML = icon("load", 16) + "Load piece"; $("#reset").innerHTML = icon("reset", 16) + "Reset all";
 $("#connect").onclick = async () => { try { await open(await connect()); } catch (e) { status(e.message, true); } };
-$("#sim").onclick = async () => {
-  const t = await (await fetch("params.json")).json();
-  const d = new Sim(t); window.sim = d; await open(d);
-};
-$("#reset").onclick = () => { table.params.forEach((p) => setValue(p.i, p.def, true)); };
+$("#sim").onclick = async () => { const t = await (await fetch("params.json")).json(); const d = new Sim(t); window.sim = d; await open(d); };
+$("#reset").onclick = () => { if (confirm("Put every setting of this piece back to its default?")) table.params.filter((p) => !p.global).forEach((p) => setValue(p.i, p.def, true)); };
 $("#save").onclick = () => {   // a piece as JSON: the settings by name (so a later firmware can still read it)
   const o = { amb1: 1, settings: Object.fromEntries(table.params.filter((p) => !p.global).map((p) => [p.name, vals[p.i]])) };
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: "application/json" }));
   a.download = ($("#pname").value || "piece") + ".amb1.json"; a.click();
 };
+$("#loadb").onclick = () => $("#load").click();
 $("#load").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
   try { const o = JSON.parse(await f.text()); let n = 0;
@@ -73,4 +203,7 @@ $("#load").onchange = async (e) => {
   } catch (err) { status(err.message, true); }
   e.target.value = "";
 };
-$("#piece").onchange = (e) => { if (dev && dev.send) dev.send([0xC0 | ((dev.ctlch || 16) - 1), +e.target.value]); setTimeout(async () => { try { vals = await readValues(dev); table.params.forEach((p) => setValue(p.i, vals[p.i], false)); } catch (_) {} }, 150); };
+$("#piece").onchange = (e) => {
+  if (dev.send) dev.send([0xC0 | ((dev.ctlch || 16) - 1), +e.target.value]);
+  setTimeout(async () => { try { const v = await readValues(dev); table.params.forEach((p) => { if (!p.global) setValue(p.i, v[p.i], false); }); } catch (_) {} }, 150);
+};

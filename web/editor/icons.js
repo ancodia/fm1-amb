@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: MPL-2.0
+// The editor's icons: inline SVG, 24 x 24, drawn with the text's colour (no fonts or files to load).
+const P = {
+  song: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+  pad: '<path d="M2 15c2.5-7 5-7 7.500 0s5 7 7.500 0 3-5 5-5"/>',
+  bells: '<path d="M6 17c0-6 1-10 6-10s6 4 6 10l1.500 2h-15z"/><path d="M12 7V4"/><path d="M10 21h4"/>',
+  bass: '<path d="M3 12h3l2-7 3 14 3-10 2 3h5"/>',
+  pulse: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7" opacity=".5"/><circle cx="12" cy="12" r="10.500" opacity=".25"/>',
+  space: '<path d="M3 12c0-5 4-9 9-9"/><path d="M7 12c0-2.800 2.200-5 5-5"/><circle cx="12" cy="12" r="1.600"/><path d="M12 21c5 0 9-4 9-9"/><path d="M12 17c2.800 0 5-2.200 5-5"/>',
+  device: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+  speaker: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9c1.500 1.500 1.500 4.500 0 6M18.500 6.500c3 3 3 8 0 11"/>',
+  muted: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>',
+  solo: '<circle cx="12" cy="12" r="9"/><path d="M15 9c-1-1.200-5-1.500-5 0.800s5 1.400 5 3.700-4 2-5 .8"/>',
+  reset: '<path d="M4 12a8 8 0 1 0 3-6.200"/><path d="M4 4v4.500h4.500"/>',
+  save: '<path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 20h16"/>',
+  load: '<path d="M12 15V3m0 0l-4 4m4-4l4 4"/><path d="M4 20h16"/>',
+  plug: '<path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>',
+  play: '<path d="M7 4l13 8-13 8z"/>',
+  other: '<circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/>',
+};
+export const icon = (n, size = 20) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || P.other}</svg>`;
+export const ICON_NAMES = Object.keys(P);

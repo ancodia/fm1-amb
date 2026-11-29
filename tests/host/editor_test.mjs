@@ -29,4 +29,25 @@ check(P.ccValue(p0, p0.hi) === 127 && P.ccValue(p0, p0.lo) === 0, "CC spans the 
 check(hex(P.nrpn(16, 130, { lo: 0, hi: 16383 }, 300).flat()) === "BF 63 01 BF 62 02 BF 06 02 BF 26 2C", "NRPN frame: index 130, value 300");
 let echoed = null; d.onEcho((i, v) => (echoed = [i, v])); d.panel(5, 12);
 check(echoed && echoed[0] === 5 && echoed[1] === 12, "the panel's change is echoed");
+// the layout: every setting of the firmware's table is placed once, and every formatter gives text at both ends and the default
+import { LAYERS, LOOPS, FMT, CHOICE, placed, others } from "../../web/editor/layout.js";
+check(others(table).length === 0, "the layout leaves out: " + others(table).join(", "));
+const pl = placed();
+check(pl.filter((n, i) => pl.indexOf(n) !== i).length === 0, "a setting is placed twice: " + pl.filter((n, i) => pl.indexOf(n) !== i).join(", "));
+const byName = new Map(table.params.map((p) => [p.name, p]));
+check(pl.every((n) => byName.has(n)), "the layout names a setting the firmware lacks: " + pl.filter((n) => !byName.has(n)).join(", "));
+const ctls = [];
+for (const L of LAYERS) for (const k of L.cards) {
+  for (const c of k.c) ctls.push([c.n, c.f]);
+  if (k.loops) for (const [t, , f] of LOOPS) for (let i = 1; i <= 4; i++) ctls.push([t.replace("{n}", i), f]);
+}
+for (const [n, f] of ctls) {
+  const p = byName.get(n);
+  check(typeof FMT[f] === "function", `${n}: no formatter ${f}`);
+  if (!p || typeof FMT[f] !== "function") continue;
+  const lo = p.lo === -1 ? 0 : p.lo;
+  for (const v of [lo, p.def === -1 ? 0 : p.def, p.hi]) { const t = FMT[f](v); check(typeof t === "string" && t.length && !/NaN|undefined/.test(t), `${n} (${f}) at ${v}: "${t}"`); }
+  if (CHOICE[f]) check(CHOICE[f].length === p.hi - p.lo + 1, `${n}: ${CHOICE[f].length} choices for ${p.lo}..${p.hi}`);
+}
+check(table.params.filter((p) => /^Mute /.test(p.name)).every((p) => p.global), "the mutes are the player's, not a piece's");
 console.log(fails ? "EDITOR TESTS FAILED" : "editor ok"); process.exit(fails ? 1 : 0);

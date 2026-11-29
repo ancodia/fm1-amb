@@ -2,27 +2,20 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AMB-1 editor</title>
-<style>
- :root { color-scheme: dark; font: 14px/1.4 system-ui, sans-serif; }
- body { margin: 0; background: #111; color: #ddd; }
- header { position: sticky; top: 0; background: #181818; padding: 10px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid #333; }
- header h1 { font-size: 16px; margin: 0 12px 0 0; }
- button, select, input[type=text] { background: #262626; color: inherit; border: 1px solid #444; border-radius: 4px; padding: 5px 10px; }
- button:hover { border-color: #888; }
- #status { margin-left: auto; color: #9c9; } #status.bad { color: #f88; }
- main { padding: 8px 16px 40px; columns: 340px; column-gap: 24px; }
- section { break-inside: avoid; margin-bottom: 16px; } h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #8ac; margin: 8px 0 4px; }
- .row { display: grid; grid-template-columns: 110px 1fr 56px; gap: 8px; align-items: center; padding: 1px 0; }
- .row.changed span { color: #fc6; } .row input[type=number] { width: 56px; background: #1c1c1c; color: inherit; border: 1px solid #333; }
- input[type=range] { width: 100%; }
-</style></head><body>
-<header><h1>AMB-1 editor</h1>
- <button id="connect">Connect FM-1</button><button id="sim">Try without a device</button>
- <span id="tools" hidden>
-  <select id="piece" title="Piece on the device"><option value="0">Piece 1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option><option value="5">6</option><option value="6">7</option><option value="7">8</option></select>
-  <input id="pname" type="text" placeholder="piece name" size="12"><button id="save">Save JSON</button>
-  <label><button onclick="this.nextElementSibling.click()">Load JSON</button><input id="load" type="file" accept=".json" hidden></label>
-  <button id="reset">Reset all</button></span>
- <span id="status">Connect over USB (Chrome or Edge). The settings are read from the device.</span></header>
-<main id="params"></main>
+<link rel="stylesheet" href="editor.css">
+</head><body>
+<header id="top">
+ <h1>AMB-1</h1>
+ <div id="conn"><button id="connect" class="primary"></button><button id="sim" class="quiet">Try without a device</button></div>
+ <div id="tools" hidden>
+  <select id="piece" title="Piece on the device" aria-label="Piece"></select>
+  <input id="pname" type="text" placeholder="piece name" size="12" aria-label="Piece name">
+  <button id="save" class="quiet"></button><button id="loadb" class="quiet"></button><input id="load" type="file" accept=".json" hidden>
+  <button id="reset" class="quiet"></button>
+ </div>
+ <span id="status">Connect over USB (Chrome or Edge). The settings are read from the device.</span>
+</header>
+<div id="mixer" hidden></div>
+<div id="body" hidden><nav id="rail" aria-label="Layers"></nav><main id="main"></main></div>
+<p id="hint" hidden>Tip: keys 1 to 4 mute the pad, bells, bass and pulse. Double-click a setting to reset it.</p>
 <script type="module" src="editor.js"></script></body></html>
