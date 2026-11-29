@@ -55,6 +55,10 @@ enum {
     P_PADTONE,                                        /* the pad's colour, set by the piece: Rhodes, Voices */
     P_BASSOCT, P_GLIDE, P_FIFTH,                      /* bass: its octave, its glide, how often it leans on the fifth */
     P_SWING, P_HATS,                                  /* pulse: swing, the hats' colour */
+    P_NRECIPE,                                        /* the pieces' recipes stop here: what follows is remote-only, and
+                                                       * every piece starts with its default (en_param_info) */
+    P_KDROP = P_NRECIPE, P_KGLIDE, P_KDECAY,          /* pulse: the thump's fall (x0.1), its speed, its decay (ms) */
+    P_HDECAY, P_CHOKE,                                /* the closed hat's decay (ms), how fast it chokes the open one (ms) */
     P_NPARAMS
 };
 typedef struct {

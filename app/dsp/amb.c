@@ -31,6 +31,9 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Mode", 0, EN_NMODES - 1, 1}, {"Bell oct", -2, 2, 0}, {"Pad tone", 0, 1, 0},
     {"Bass oct", -1, 1, 0},   {"Glide", 0, 100, 20},    {"Fifth", 0, 100, 35},
     {"Swing", 0, 100, 0},     {"Hats", 0, 100, 50},
+    /* remote-only: the sound's own settings, each default the constant it replaced */
+    {"Kick drop", 10, 60, 22}, {"Kick glide", 2, 100, 12}, {"Kick decay", 50, 2000, 450},
+    {"Hat decay", 10, 400, 60}, {"Hat choke", 5, 100, 20},
 };
 const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 
@@ -40,7 +43,7 @@ const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PAR
  * (PT: the pad's colour, 0 Rhodes, 1 Voices; BO: the bass's octave) */
 static const struct {
     const char *name;
-    int8_t v[P_NPARAMS];
+    int8_t v[P_NRECIPE];
 } PIECES[EN_NPIECES] = {
     {"Garden",       {60, 65, 45, 40, 40, 35, 25, 35, 45, 3, 65, 80, 40, 60, 50, 50, 0, 1, 72, 2, 1, 0, 0, 0, 20, 35, 0, 50}},
     {"Departures",   {35, 75, 0, 0, 35, 30, 40, 0, 30, 3, 70, 85, 20, 55, 5, 40, 0, 1, 60, 1, 0, -1, 0, 0, 30, 25, 0, 40}},
@@ -58,7 +61,7 @@ void en_piece(int i, int16_t *par, uint16_t *pool)
     int p;
     i = (unsigned)i < EN_NPIECES ? i : 0;
     for (p = 0; p < P_NPARAMS; p++)
-        par[p] = PIECES[i].v[p];
+        par[p] = p < P_NRECIPE ? PIECES[i].v[p] : PARAMS[p].def;
     *pool = EN_MODE_POOL[PIECES[i].v[P_MODE]];
 }
 
@@ -275,14 +278,15 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 
 /* ------------------------------------------------------------ commands --- */
 enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW };
-#define QN 64u
+#define QN 256u                                /* a power of two; project_apply posts every param at once */
+_Static_assert(QN >= 2u * P_NPARAMS + 16u, "the command queue must hold a whole project_apply burst");
 static uint32_t q[QN];
 static volatile uint32_t q_w, q_r;
 static void post(uint32_t c, int a, int b)
 {
     uint32_t w = q_w;
     if (w - q_r >= QN)
-        return;                                   /* full: dropped (never, at the UI's rate) */
+        return;                                   /* full: dropped (never: QN holds a whole burst) */
     q[w % QN] = c << 24 | ((uint32_t)a & 0xFFu) << 16 | ((uint32_t)b & 0xFFFFu);
     BARRIER();
     q_w = w + 1;
@@ -553,6 +557,7 @@ static drum_t drum[EN_NDRUM];
 static uint8_t drum_pos[EN_NDRUM];
 static uint32_t drum_pat[EN_NDRUM];
 static float pulse_vol, swing, hat_f = 0.9f, hat_open = 0.42f;
+static float kick_drop = 2.2f, kick_glide = 0.0012f, kick_t = 0.45f, hat_t = 0.06f, choke_t = 0.02f;   /* P_KDROP.. */
 static float step_len, pulse_left;               /* a sixteenth, in samples; to the next MIDI clock pulse */
 static uint32_t noise = 22222u;
 static const uint8_t DRUM_KMAX[EN_NDRUM] = {5, 7, 3};
@@ -828,15 +833,15 @@ static void drum_fire(int d, float vel)
     case 0: {                                   /* thump: the chord's root, low, falling into place */
         float f = mtof((float)(36 + chord_pcs[0]));
         v->note = DRUM_GM[0];
-        v->inc = f * 2.2f * (1.0f / EN_SR);
+        v->inc = f * kick_drop * (1.0f / EN_SR);
         v->inc_end = f * (1.0f / EN_SR);
-        v->adec = fm_expf(-6.9f / (0.45f * EN_SR));
+        v->adec = fm_expf(-6.9f / (kick_t * EN_SR));
         break;
     }
     case 1:                                     /* closed hat: short; it chokes the open one */
         v->note = DRUM_GM[1];
-        v->adec = fm_expf(-6.9f / (0.06f * EN_SR));
-        drum[2].adec = fm_expf(-6.9f / (0.02f * EN_SR));
+        v->adec = fm_expf(-6.9f / (hat_t * EN_SR));
+        drum[2].adec = fm_expf(-6.9f / (choke_t * EN_SR));
         break;
     default:                                    /* open hat: a long, soft "tss" */
         v->note = DRUM_GM[2];
@@ -1210,6 +1215,11 @@ static void apply(int p, int v)
                     }
         }
         break;
+    case P_KDROP: kick_drop = (float)v / 10.0f; break;
+    case P_KGLIDE: kick_glide = (float)v / 10000.0f; break;
+    case P_KDECAY: kick_t = (float)v / 1000.0f; break;
+    case P_HDECAY: hat_t = (float)v / 1000.0f; break;
+    case P_CHOKE: choke_t = (float)v / 1000.0f; break;
     case P_TUNE: tunefac = fm_exp2f((float)v * (1.0f / 1200.0f)); break;
     case P_TEMPO:
         tempo_set();
@@ -1674,7 +1684,7 @@ static void render_drums(uint32_t n)
             ph += inc;
             if (ph >= 1.0f)
                 ph -= 1.0f;
-            inc += (v->inc_end - inc) * 0.0012f;
+            inc += (v->inc_end - inc) * kick_glide;
             amp *= v->adec;
             att += (1.0f - att) * 0.02f;
         }
