@@ -16,7 +16,10 @@ export class Sim {            // answers like the firmware (app/remote_core.c) f
     if (c === 1) return out(1, [t.version, ...put2(n), ...put2(t.nrecipe), t.npieces]);
     if (c === 2) { if (b.length < 2) return out(0x7F, [2]); const i = (b[0] << 7) | b[1]; if (i >= n) return out(0x7F, [3]);
       const p = t.params[i]; return out(2, [...put2(i), p.global ? 1 : 0, p.group, p.cc, ...put3(p.lo), ...put3(p.hi), ...put3(p.def), ...[...p.name.slice(0, 15)].map((ch) => ch.charCodeAt(0) & 0x7F)]); }
-    if (c === 3) return out(3, [...put2(n), ...this.v.flatMap(put3)]);
+    if (c === 3) { let first = 0, cnt = P.GET_MAX;
+      if (b.length >= 4) { first = (b[0] << 7) | b[1]; cnt = (b[2] << 7) | b[3]; }
+      first = Math.min(first, n); cnt = Math.min(cnt, P.GET_MAX, n - first);
+      return out(3, [...put2(first), ...put2(cnt), ...this.v.slice(first, first + cnt).flatMap(put3)]); }
     if (c === 4) { const cnt = (b[0] << 7) | b[1]; if (cnt > P.SET_MAX || b.length < 2 + 5 * cnt) return out(0x7F, [2]); let k = 0;
       for (let j = 0; j < cnt; j++) { const o = 2 + 5 * j, i = (b[o] << 7) | b[o + 1], v = ((b[o + 2] << 14) | (b[o + 3] << 7) | b[o + 4]) - (1 << 20);
         if (i < n) { this.v[i] = Math.min(Math.max(v, t.params[i].lo), t.params[i].hi); k++; } }
@@ -63,4 +66,12 @@ export async function readTable(dev, progress = () => {}) {
   for (let i = 0; i < h.nparams; i++) { const r = P.parse(await dev.ask(P.info(i))); if (!r || r.cmd !== "info") throw new Error("Setting " + i + ": no answer"); params.push({ ...r }); progress(i + 1, h.nparams); }
   return { version: h.version, nrecipe: h.nrecipe, npieces: h.npieces, params };
 }
-export async function readValues(dev) { const r = P.parse(await dev.ask(P.getAll())); if (!r || r.cmd !== "get") throw new Error("No values"); return r.values; }
+export async function readValues(dev, count) {         // the settings in chunks (one GET answers at most GET_MAX)
+  const out = [];
+  while (out.length < count) {
+    const r = P.parse(await dev.ask(P.getRange(out.length, Math.min(P.GET_MAX, count - out.length))));
+    if (!r || r.cmd !== "get" || r.first !== out.length || !r.values.length) throw new Error("No values");
+    out.push(...r.values);
+  }
+  return out;
+}

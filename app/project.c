@@ -160,27 +160,58 @@ static void fill_new(void)
         proj.npar = P_NPARAMS;
 }
 
+/* the stored project (format 5: the first PROJ_NPAR_DISK settings) and the kit object (the rest, if it is of the same save) */
+static void from_disk(const project_disk_t *d, const kit_disk_t *k, int kit_n)
+{
+    int i, p;
+    proj.magic = d->magic;
+    proj.format = d->format;
+    proj.pool = d->pool;
+    proj.leds = d->leds;
+    proj.piece = d->piece;
+    proj.npar = d->npar;
+    proj.seq = d->seq;
+    for (p = 0; p < PROJ_NPAR_DISK; p++)
+        proj.par[p] = d->par[p];
+    for (i = 0; i < NPIECES; i++) {
+        proj.slot[i].pool = d->slot[i].pool;
+        for (p = 0; p < PROJ_NPAR_DISK; p++)
+            proj.slot[i].par[p] = d->slot[i].par[p];
+    }
+    if (d->npar == PROJ_NPAR_DISK && kit_n >= (int)sizeof *k && k->magic == KIT_MAGIC && k->seq == d->seq &&
+        k->npar > PROJ_NPAR_DISK && k->npar <= PROJ_NPAR_MAX) {
+        for (p = PROJ_NPAR_DISK; p < k->npar; p++) {
+            proj.par[p] = k->par[p - PROJ_NPAR_DISK];
+            for (i = 0; i < NPIECES; i++)
+                proj.slot[i].par[p] = k->slot[i][p - PROJ_NPAR_DISK];
+        }
+        proj.npar = k->npar;
+    }
+}
+
 int project_load(void)
 {
     static union {
-        project_t now;
+        project_disk_t now;
         project_v3_t v3;
         project_v4_t v4;
     } buf;
+    static kit_disk_t kit;
     int n;
     memset(&buf, 0, sizeof buf);
+    memset(&kit, 0, sizeof kit);
+    memset(&proj, 0, sizeof proj);
     n = plat_store_load(OBJ_PROJ, &buf, sizeof buf);
     if (n >= 8 && buf.now.magic == PROJ_MAGIC && buf.now.format == 3u) {
         from_v3(&buf.v3);
     } else if (n >= 8 && buf.now.magic == PROJ_MAGIC && buf.now.format == 4u) {
         from_v4(&buf.v4);
+    } else if (n >= 8 && buf.now.magic == PROJ_MAGIC && buf.now.format == PROJ_FORMAT && buf.now.npar >= V4_NPARAMS &&
+               buf.now.npar <= PROJ_NPAR_DISK) {
+        from_disk(&buf.now, &kit, buf.now.npar == PROJ_NPAR_DISK ? plat_store_load(OBJ_KIT, &kit, sizeof kit) : -1);
+        fill_new();
     } else {
-        proj = buf.now;
-        if (n >= 8 && proj.magic == PROJ_MAGIC && proj.format == PROJ_FORMAT && proj.npar >= V4_NPARAMS &&
-            proj.npar <= PROJ_NPAR_MAX)
-            fill_new();
-        else
-            proj.format = 0;
+        proj.format = 0;
     }
     if (n >= 8 && project_valid()) {
         for (n = P_MPAD; n <= P_MPULSE; n++)         /* a mute is a performance switch: a start is never silent */
@@ -193,8 +224,41 @@ int project_load(void)
 
 int project_save(void)
 {
+    static project_disk_t d;
+    static kit_disk_t k;
+    int i, p, r;
     keep();
-    return plat_store_save(OBJ_PROJ, &proj, sizeof proj);
+    proj.seq++;
+    memset(&d, 0, sizeof d);
+    d.magic = proj.magic;
+    d.format = PROJ_FORMAT;
+    d.pool = proj.pool;
+    d.leds = proj.leds;
+    d.piece = proj.piece;
+    d.npar = (uint16_t)(P_NPARAMS < PROJ_NPAR_DISK ? P_NPARAMS : PROJ_NPAR_DISK);
+    d.seq = proj.seq;
+    for (p = 0; p < d.npar; p++)
+        d.par[p] = proj.par[p];
+    for (i = 0; i < NPIECES; i++) {
+        d.slot[i].pool = proj.slot[i].pool;
+        for (p = 0; p < d.npar; p++)
+            d.slot[i].par[p] = proj.slot[i].par[p];
+    }
+    if (P_NPARAMS > PROJ_NPAR_DISK) {                /* the kit first: the project is what makes it count */
+        memset(&k, 0, sizeof k);
+        k.magic = KIT_MAGIC;
+        k.seq = proj.seq;
+        k.npar = (uint16_t)P_NPARAMS;
+        for (p = PROJ_NPAR_DISK; p < P_NPARAMS; p++) {
+            k.par[p - PROJ_NPAR_DISK] = proj.par[p];
+            for (i = 0; i < NPIECES; i++)
+                k.slot[i][p - PROJ_NPAR_DISK] = proj.slot[i].par[p];
+        }
+        r = plat_store_save(OBJ_KIT, &k, sizeof k);
+        if (r)
+            return r;
+    }
+    return plat_store_save(OBJ_PROJ, &d, sizeof d);
 }
 
 void project_piece(int i)

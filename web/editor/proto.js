@@ -9,7 +9,8 @@ export const SET_MAX = 64;
 
 export const hello = () => [...HDR, 0x01, 0xF7];
 export const info = (i) => [...HDR, 0x02, ...put2(i), 0xF7];
-export const getAll = () => [...HDR, 0x03, 0xF7];
+export const getRange = (first, n) => [...HDR, 0x03, ...put2(first), ...put2(n), 0xF7];   // at most GET_MAX
+export const GET_MAX = 128;
 export const set = (pairs) => {          // [[index, value], ...], at most SET_MAX
   if (pairs.length > SET_MAX) throw new Error("too many settings in one SET");
   return [...HDR, 0x04, ...put2(pairs.length), ...pairs.flatMap(([i, v]) => [...put2(i), ...put3(v)]), 0xF7];
@@ -24,7 +25,7 @@ export function parse(f) {
     case 0x01: return { cmd: "hello", version: b[0], nparams: get2(b, 1), nrecipe: get2(b, 3), npieces: b[5] };
     case 0x02: return { cmd: "info", i: get2(b, 0), global: !!(b[2] & 1), group: b[3], cc: b[4] === 127 ? -1 : b[4],
       lo: get3(b, 5), hi: get3(b, 8), def: get3(b, 11), name: String.fromCharCode(...b.slice(14)) };
-    case 0x03: { const n = get2(b, 0), v = []; for (let k = 0; k < n; k++) v.push(get3(b, 2 + 3 * k)); return { cmd: "get", values: v }; }
+    case 0x03: { const first = get2(b, 0), n = get2(b, 2), v = []; for (let k = 0; k < n; k++) v.push(get3(b, 4 + 3 * k)); return { cmd: "get", first, values: v }; }
     case 0x04: return { cmd: "set", taken: get2(b, 0) };
     case 0x7F: return { cmd: "error", code: b[0] };
   }

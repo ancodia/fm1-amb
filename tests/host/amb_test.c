@@ -468,11 +468,22 @@ int main(int argc, char **argv)
         }
         CHECK(!bad, "%d settings whose INFO is not the table's", bad);
         {
-            uint8_t g[3] = {0x7D, 0x41, 0x03};
+            uint8_t g[3] = {0x7D, 0x41, 0x03}, g2[7] = {0x7D, 0x41, 0x03, 0, 0, 0, 0};
+            int cnt = P_NPARAMS < RC_GET_MAX ? P_NPARAMS : RC_GET_MAX, first = P_NPARAMS > 100 ? 100 : 0;
             cur[P_KDECAY] = 2000;
             cur[P_TUNE] = -50;
-            CHECK(rc_sysex(g, 3, cur, o, &n, &sets) && (int)n == 4 + 2 + 3 * P_NPARAMS + 1, "GET length %u", n);
-            CHECK(rc_get3(o + 6 + 3 * P_KDECAY) == 2000 && rc_get3(o + 6 + 3 * P_TUNE) == -50, "GET values");
+            cur[P_NPARAMS - 1] = 321;
+            CHECK(rc_sysex(g, 3, cur, o, &n, &sets) && (int)n == 4 + 4 + 3 * cnt + 1 && rc_get2(o + 4) == 0 && rc_get2(o + 6) == cnt,
+                  "GET length %u", n);
+            CHECK(rc_get3(o + 8 + 3 * P_KDECAY) == 2000 && rc_get3(o + 8 + 3 * P_TUNE) == -50, "GET values");
+            g2[3] = (uint8_t)(first >> 7), g2[4] = (uint8_t)(first & 0x7F);             /* from `first`, as many as it can */
+            g2[5] = 1, g2[6] = 0;                                                       /* 128 asked for */
+            CHECK(rc_sysex(g2, 7, cur, o, &n, &sets) && rc_get2(o + 4) == first && rc_get2(o + 6) == P_NPARAMS - first &&
+                      rc_get3(o + 8 + 3 * (P_NPARAMS - 1 - first)) == 321,
+                  "GET of a range: %d from %d", rc_get2(o + 6), rc_get2(o + 4));
+            g2[3] = 3, g2[4] = 0;                                                       /* from past the last: none */
+            CHECK(rc_sysex(g2, 7, cur, o, &n, &sets) && rc_get2(o + 4) == P_NPARAMS && rc_get2(o + 6) == 0 && o[n - 1] == 0xF7,
+                  "GET from past the end");
         }
         {
             uint8_t s1[8] = {0x7D, 0x41, 0x04, 0, 1, 0, 0, 0};          /* SET of one, but the frame stops short */

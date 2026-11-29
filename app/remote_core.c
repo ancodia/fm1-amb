@@ -6,21 +6,23 @@
  *
  * CC on the control channel (P_CTLCH): the first RC_NCC settings, in order, take the free controller numbers
  * (rc_cc_list). A CC's 0..127 is spread over the setting's range, so a DAW's lane has its whole travel.
- * NRPN, for every setting: CC 99 (MSB) 0 or 1, CC 98 (LSB) the index (MSB 1: index + 128), then the value in CC 6
+ * NRPN, for every setting: CC 99 (MSB) 0, 1 or 2, CC 98 (LSB) the index (MSB 1: index + 128, 2: + 256), then the value in CC 6
  * (MSB) and CC 38 (LSB): 14 bits, the setting's value minus its lowest, exact.
  *
  * SysEx: F0 7D 41 CMD ... F7 (7D: non-commercial). A value is three 7-bit bytes, the value + 2^20, most significant
  * first. Commands (to the FM-1 / its answer, which has the same command):
  *   01 HELLO               -> 01 VERSION NPARAMS(2) NRECIPE(2) NPIECES
  *   02 INFO IDX(2)         -> 02 IDX(2) FLAGS GROUP CC LO(3) HI(3) DEF(3) NAME... (CC 127: none; FLAGS bit 0: global)
- *   03 GET                 -> 03 N(2) VALUE(3) x N     (the settings now, the piece playing)
+ *   03 GET [IDX(2) N(2)]   -> 03 IDX(2) N(2) VALUE(3) x N  (the settings now, the piece playing; from IDX, at most
+ *                              RC_GET_MAX of them; with no IDX and N: the first RC_GET_MAX)
  *   04 SET N(2) (IDX(2) VALUE(3)) x N   -> 04 N'(2) (how many were taken); each as the knob would
  *   7F ERR CODE            (1 unknown command, 2 short, 3 no such setting)
  * 7-bit everywhere; no frame is longer than RC_MAX bytes. */
 #include <stdint.h>
 
-#define RC_VERSION 1
-#define RC_MAX 520                       /* a frame's most: GET with 160 settings is 3 + 3 + 480 */
+#define RC_VERSION 2                     /* 2: GET has a start and a count, and its answer says them; NRPN reaches 384 settings */
+#define RC_MAX 520                       /* a frame's most: GET of RC_GET_MAX settings is 4 + 4 + 384 + 1 */
+#define RC_GET_MAX 128                   /* settings one GET answers */
 #define RC_SETS 64                       /* settings one SET may carry */
 
 enum { RC_GLOBAL, RC_MACRO, RC_PAD, RC_BELLS, RC_BASS, RC_PULSE, RC_SPACE, RC_GEN, RC_NGROUPS };
@@ -128,7 +130,7 @@ static int rc_nrpn_cc(rc_nrpn_t *s, int cc, int val, int *p, int *v)
     case 38: s->dlsb = (uint8_t)val; break;
     default: return 0;
     }
-    if (s->valid != 3u || s->msb > 1)
+    if (s->valid != 3u || s->msb > 2)
         return 0;
     idx = (s->msb << 7) | s->lsb;
     if (idx >= P_NPARAMS)
@@ -206,11 +208,19 @@ static int rc_sysex(const uint8_t *in, uint32_t n, const int16_t *cur, uint8_t *
         break;
     }
     case 0x03: {
-        int i;
+        int i, first = 0, cnt = RC_GET_MAX;
+        if (n >= 7) {
+            first = rc_get2(in + 3);
+            cnt = rc_get2(in + 5);
+        }
+        first = first > P_NPARAMS ? P_NPARAMS : first;
+        cnt = cnt > RC_GET_MAX ? RC_GET_MAX : cnt;
+        cnt = first + cnt > P_NPARAMS ? P_NPARAMS - first : cnt;
         BEGIN(0x03);
-        rc_put2(o, P_NPARAMS), o += 2;
-        for (i = 0; i < P_NPARAMS; i++, o += 3)
-            rc_put3(o, cur[i]);
+        rc_put2(o, first), o += 2;
+        rc_put2(o, cnt), o += 2;
+        for (i = 0; i < cnt; i++, o += 3)
+            rc_put3(o, cur[first + i]);
         END();
         break;
     }

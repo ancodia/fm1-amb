@@ -17,12 +17,14 @@
 
 /* the store: the project at 0xFC000 and the panel calibration at 0xDC000, where AMB-1 0.9 kept them (an update keeps
  * the pieces) */
-enum { OBJ_PROJ, OBJ_PANEL, OBJ_NOBJ };
-#define APP_STORE_MAP {0xFC000u, 0xDC000u}
+enum { OBJ_PROJ, OBJ_PANEL, OBJ_KIT, OBJ_NOBJ };
+#define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDA000u}
 #define PROJ_MAGIC 0x314F4E45u           /* "ENO1" */
 #define PROJ_FORMAT 5u                   /* 5: room for PROJ_NPAR_MAX settings and the count saved, so a new setting
                                           * needs no new format (3 and 4 are carried over; older give the recipes) */
-#define PROJ_NPAR_MAX 160                /* settings a piece can hold (P_NPARAMS must not pass it) */
+#define PROJ_NPAR_MAX 288                /* settings a piece can hold (P_NPARAMS must not pass it) */
+#define PROJ_NPAR_DISK 160               /* the first of them are stored in OBJ_PROJ (format 5, as ever); the rest in OBJ_KIT */
+#define KIT_NPAR (PROJ_NPAR_MAX - PROJ_NPAR_DISK)
 #define NPIECES EN_NPIECES
 #define APP_SYSEX                        /* app_sysex (remote.c): the editor's frames, F0 7D 41 */
 int app_sysex(const uint8_t *p, uint32_t n);
@@ -33,17 +35,42 @@ typedef struct {
     uint16_t pool;
 } slot_t;
 
-typedef struct {
+typedef struct {                         /* in RAM: every setting of the piece playing and of each piece */
     uint32_t magic, format;
     int16_t par[PROJ_NPAR_MAX];          /* the piece playing, as it is now (amb.h P_*) */
     uint16_t pool;                       /* its scale, relative to the root (bit 0 = the root) */
     uint8_t leds;                        /* lights: 0 off, 1 keys and the buttons' glow, 2 keys only */
     uint8_t piece;                       /* which piece */
     uint16_t npar;                       /* how many settings were saved: those after it take their defaults */
+    uint32_t seq;                        /* the save the two stored objects belong to */
     slot_t slot[NPIECES];                /* every piece as it was left (Tune and MIDI out are global) */
-    uint8_t rsv[16];                     /* room to grow */
 } project_t;
-_Static_assert(sizeof(project_t) <= 3840, "the project must fit one stored object (plat.h PLAT_STORE_MAX)");
+
+/* on flash: OBJ_PROJ is format 5 as it always was (the first PROJ_NPAR_DISK settings; seq in rsv), OBJ_KIT has the rest of
+ * them, and is used only if its seq is the project's (a save torn between the two gives the rest their defaults) */
+typedef struct {
+    int16_t par[PROJ_NPAR_DISK];
+    uint16_t pool;
+} slot_disk_t;
+typedef struct {
+    uint32_t magic, format;
+    int16_t par[PROJ_NPAR_DISK];
+    uint16_t pool;
+    uint8_t leds, piece;
+    uint16_t npar;                       /* settings saved, at most PROJ_NPAR_DISK */
+    slot_disk_t slot[NPIECES];
+    uint32_t seq;
+    uint8_t rsv[12];
+} project_disk_t;
+_Static_assert(sizeof(project_disk_t) <= 3840, "the project must fit one stored object (plat.h PLAT_STORE_MAX)");
+#define KIT_MAGIC 0x314B4D41u            /* "AMK1" */
+typedef struct {
+    uint32_t magic, seq;
+    uint16_t npar;                       /* the settings in all, when saved */
+    int16_t par[KIT_NPAR];
+    int16_t slot[NPIECES][KIT_NPAR];
+} kit_disk_t;
+_Static_assert(sizeof(kit_disk_t) <= 3840, "the kit must fit one stored object (plat.h PLAT_STORE_MAX)");
 
 extern project_t proj;
 

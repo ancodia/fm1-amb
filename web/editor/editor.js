@@ -164,7 +164,7 @@ async function open(d) {
   dev = d; status("Reading the settings from " + d.name + "…");
   try {
     table = await readTable(d, (k, n) => status(`Reading the settings… ${k}/${n}`));
-    vals = await readValues(d);
+    vals = await readValues(d, table.params.length);
     by = new Map(table.params.map((p) => [p.name, p]));
     for (const p of table.params) p.fmt = "raw";
     d.table = table; d.ctlch = vals[by.get("Ctl chan")?.i] ?? 16;
@@ -205,5 +205,5 @@ $("#load").onchange = async (e) => {
 };
 $("#piece").onchange = (e) => {
   if (dev.send) dev.send([0xC0 | ((dev.ctlch || 16) - 1), +e.target.value]);
-  setTimeout(async () => { try { const v = await readValues(dev); table.params.forEach((p) => { if (!p.global) setValue(p.i, v[p.i], false); }); } catch (_) {} }, 150);
+  setTimeout(async () => { try { const v = await readValues(dev, table.params.length); table.params.forEach((p) => { if (!p.global) setValue(p.i, v[p.i], false); }); } catch (_) {} }, 150);
 };
