@@ -110,6 +110,7 @@ function card(L, k) {
   rb.onclick = () => names.forEach((n) => put(n, by.get(n).def));
   h.append(rb); c.append(h);
   if (k.h) c.append(el("p", "help", k.h));
+  if (k.kit && !by.has("Drum mode")) { c.append(el("p", "help", "This firmware has no drum kit. Install the latest AMB-1 firmware to use it.")); return c; }
   if (k.kit) { c.classList.add("wide"); renderKit(c, { el, icon, put, val, reg, control, scoped, audition }); return c; }
   if (k.env) envelope(c);
   if (k.bars) {
@@ -173,7 +174,7 @@ async function open(d) {
   dev = d; status("Reading the settings from " + d.name + "…");
   try {
     table = await readTable(d, (k, n) => status(`Reading the settings… ${k}/${n}`));
-    vals = await readValues(d, table.params.length);
+    vals = await readValues(d, table.params.length, table.version);
     by = new Map(table.params.map((p) => [p.name, p]));
     for (const p of table.params) p.fmt = "raw";
     d.table = table; d.ctlch = vals[by.get("Ctl chan")?.i] ?? 16;
@@ -182,7 +183,7 @@ async function open(d) {
     const sel = $("#piece"); sel.textContent = ""; for (let k = 0; k < table.npieces; k++) sel.append(new Option("Piece " + (k + 1), k));
     $("#conn").hidden = true; $("#tools").hidden = false; $("#body").hidden = false; $("#hint").hidden = false;
     rail(); mixer(); show(current);
-    status(`${d.name}: ${table.params.length} settings.`);
+    status(`${d.name}: ${table.params.length} settings.` + (table.version < 2 ? " This firmware is older than the editor: install the latest for the drum kit." : ""));
   } catch (e) { status(e.message, true); }
 }
 function rail() {
@@ -214,5 +215,5 @@ $("#load").onchange = async (e) => {
 };
 $("#piece").onchange = (e) => {
   if (dev.send) dev.send([0xC0 | ((dev.ctlch || 16) - 1), +e.target.value]);
-  setTimeout(async () => { try { const v = await readValues(dev, table.params.length); table.params.forEach((p) => { if (!p.global) setValue(p.i, v[p.i], false); }); } catch (_) {} }, 150);
+  setTimeout(async () => { try { const v = await readValues(dev, table.params.length, table.version); table.params.forEach((p) => { if (!p.global) setValue(p.i, v[p.i], false); }); } catch (_) {} }, 150);
 };

@@ -67,7 +67,8 @@ export async function readTable(dev, progress = () => {}) {
   for (let i = 0; i < h.nparams; i++) { const r = P.parse(await dev.ask(P.info(i))); if (!r || r.cmd !== "info") throw new Error("Setting " + i + ": no answer"); params.push({ ...r }); progress(i + 1, h.nparams); }
   return { version: h.version, nrecipe: h.nrecipe, npieces: h.npieces, params };
 }
-export async function readValues(dev, count) {         // the settings in chunks (one GET answers at most GET_MAX)
+export async function readValues(dev, count, version = 2) {         // the settings in chunks (one GET answers at most GET_MAX)
+  if (version < 2) { const f = await dev.ask(P.getAll()); if (!f || f[3] !== 3) throw new Error("No values"); return P.parseGetV1(f); }   // older firmware
   const out = [];
   while (out.length < count) {
     const r = P.parse(await dev.ask(P.getRange(out.length, Math.min(P.GET_MAX, count - out.length))));

@@ -12,6 +12,8 @@ export const info = (i) => [...HDR, 0x02, ...put2(i), 0xF7];
 export const trig = (track, vel = 100) => [...HDR, 0x05, track, vel, 0xF7];   // a drum track plays once
 export const getRange = (first, n) => [...HDR, 0x03, ...put2(first), ...put2(n), 0xF7];   // at most GET_MAX
 export const GET_MAX = 128;
+export const getAll = () => [...HDR, 0x03, 0xF7];     // protocol 1 (older firmware): everything, no range
+export function parseGetV1(f) { const b = f.slice(4, -1), n = get2(b, 0), v = []; for (let k = 0; k < n; k++) v.push(get3(b, 2 + 3 * k)); return v; }
 export const set = (pairs) => {          // [[index, value], ...], at most SET_MAX
   if (pairs.length > SET_MAX) throw new Error("too many settings in one SET");
   return [...HDR, 0x04, ...put2(pairs.length), ...pairs.flatMap(([i, v]) => [...put2(i), ...put3(v)]), 0xF7];
