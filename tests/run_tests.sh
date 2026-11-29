@@ -35,6 +35,7 @@ else
     echo "  skip update path (no $B/amb.fwsc: ./build.sh)"
 fi
 run host-build sh build.sh --host
+run editor node tests/host/editor_test.mjs
 if command -v emcc >/dev/null 2>&1; then
     run emu sh -c "sh build.sh --web && node tests/host/emu_test.mjs $B/emu/app.wasm"
     run app sh -c "sh web/app/build.sh >/dev/null && node tests/host/app_test.mjs $B/app/amb.wasm"

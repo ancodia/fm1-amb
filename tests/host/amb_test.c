@@ -105,9 +105,23 @@ static unsigned long hash_run(const char *self, int p, int v, int secs, int cp, 
 }
 
 /* "amb_test --map": the settings as a markdown table (docs/REMOTE.md's, tools/gen_remote_doc.sh) */
-static int map_main(void)
+static int map_main(int json)
 {
     int p;
+    if (json) {                                  /* the editor's table (web/editor/params.json) */
+        printf("{\"version\":%d,\"nrecipe\":%d,\"npieces\":%d,\"groups\":[", RC_VERSION, P_NRECIPE, EN_NPIECES);
+        for (p = 0; p < RC_NGROUPS; p++)
+            printf("%s\"%s\"", p ? "," : "", RC_GROUP_NAME[p]);
+        printf("],\"params\":[\n");
+        for (p = 0; p < P_NPARAMS; p++) {
+            const en_param_t *pi = en_param_info(p);
+            printf("%s{\"i\":%d,\"name\":\"%s\",\"group\":%d,\"global\":%d,\"cc\":%d,\"lo\":%d,\"hi\":%d,\"def\":%d}",
+                   p ? ",\n" : "", p, pi->name, rc_group(p), p == P_TUNE || p == P_MIDI || p == P_CTLCH || p == P_CCOUT,
+                   rc_cc_of(p) < 0 ? 127 : rc_cc_of(p), pi->lo, pi->hi, pi->def);
+        }
+        printf("\n]}\n");
+        return 0;
+    }
     printf("| # | Setting | Group | Range | Default | CC | NRPN |\n|---|---|---|---|---|---|---|\n");
     for (p = 0; p < P_NPARAMS; p++) {
         const en_param_t *pi = en_param_info(p);
@@ -127,7 +141,9 @@ int main(int argc, char **argv)
 {
     const char *self = argv[0];
     if (argc == 2 && !strcmp(argv[1], "--map"))
-        return map_main();
+        return map_main(0);
+    if (argc == 2 && !strcmp(argv[1], "--json"))
+        return map_main(1);
     if (argc == 7 && !strcmp(argv[1], "--hash"))
         return hash_main(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]), atoi(argv[5]), atoi(argv[6]));
     int pcs[4], n, i;

@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: MPL-2.0
+// AMB-1 remote protocol (docs/REMOTE.md), the editor's side: F0 7D 41 CMD ... F7. Values are three 7-bit bytes (value + 2^20).
+export const HDR = [0xF0, 0x7D, 0x41];
+const put2 = (v) => [(v >> 7) & 0x7F, v & 0x7F];
+const get2 = (b, o) => (b[o] << 7) | b[o + 1];
+const put3 = (v) => { const u = v + (1 << 20); return [(u >> 14) & 0x7F, (u >> 7) & 0x7F, u & 0x7F]; };
+const get3 = (b, o) => ((b[o] << 14) | (b[o + 1] << 7) | b[o + 2]) - (1 << 20);
+export const SET_MAX = 64;
+
+export const hello = () => [...HDR, 0x01, 0xF7];
+export const info = (i) => [...HDR, 0x02, ...put2(i), 0xF7];
+export const getAll = () => [...HDR, 0x03, 0xF7];
+export const set = (pairs) => {          // [[index, value], ...], at most SET_MAX
+  if (pairs.length > SET_MAX) throw new Error("too many settings in one SET");
+  return [...HDR, 0x04, ...put2(pairs.length), ...pairs.flatMap(([i, v]) => [...put2(i), ...put3(v)]), 0xF7];
+};
+export const setMany = (pairs) => { const o = []; for (let k = 0; k < pairs.length; k += SET_MAX) o.push(set(pairs.slice(k, k + SET_MAX))); return o; };
+
+// An answer (whole frame, F0 and F7 included) -> {cmd, ...}; null when it isn't ours.
+export function parse(f) {
+  if (f.length < 5 || f[0] !== 0xF0 || f[1] !== 0x7D || f[2] !== 0x41 || f[f.length - 1] !== 0xF7) return null;
+  const c = f[3], b = f.slice(4, -1);
+  switch (c) {
+    case 0x01: return { cmd: "hello", version: b[0], nparams: get2(b, 1), nrecipe: get2(b, 3), npieces: b[5] };
+    case 0x02: return { cmd: "info", i: get2(b, 0), global: !!(b[2] & 1), group: b[3], cc: b[4] === 127 ? -1 : b[4],
+      lo: get3(b, 5), hi: get3(b, 8), def: get3(b, 11), name: String.fromCharCode(...b.slice(14)) };
+    case 0x03: { const n = get2(b, 0), v = []; for (let k = 0; k < n; k++) v.push(get3(b, 2 + 3 * k)); return { cmd: "get", values: v }; }
+    case 0x04: return { cmd: "set", taken: get2(b, 0) };
+    case 0x7F: return { cmd: "error", code: b[0] };
+  }
+  return null;
+}
+
+// The control-channel messages (the DAW's route): a setting's CC, its value spread over the range; NRPN exact.
+export const cc = (ch, n, v) => [0xB0 | (ch - 1), n, v];
+export const ccValue = (p, v) => p.hi === p.lo ? 0 : Math.round(((Math.min(Math.max(v, p.lo), p.hi) - p.lo) * 127) / (p.hi - p.lo));
+export const nrpn = (ch, i, p, v) => { const d = Math.min(Math.max(v, p.lo), p.hi) - p.lo;
+  return [cc(ch, 99, i >> 7), cc(ch, 98, i & 0x7F), cc(ch, 6, d >> 7), cc(ch, 38, d & 0x7F)]; };

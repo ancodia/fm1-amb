@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: MPL-2.0
+// A device the editor talks to: the FM-1 over Web MIDI, or a simulated one (no hardware: try the editor, test it).
+import * as P from "./proto.js";
+
+// What the editor needs of a device: ask(frame) -> answer frame (a promise), send(bytes), onEcho(fn(i, value)), close().
+export class Sim {            // answers like the firmware (app/remote_core.c) from the table (params.json)
+  constructor(table) { this.t = table; this.v = table.params.map((p) => p.def); this.echo = () => {}; this.name = "Simulated AMB-1"; }
+  onEcho(fn) { this.echo = fn; }
+  send() {}
+  close() {}
+  async ask(f) {
+    const [h0, h1, h2, c] = f, b = f.slice(4, -1), t = this.t, n = t.params.length;
+    const put2 = (v) => [(v >> 7) & 0x7F, v & 0x7F], put3 = (v) => { const u = v + (1 << 20); return [(u >> 14) & 0x7F, (u >> 7) & 0x7F, u & 0x7F]; };
+    if (h0 !== 0xF0 || h1 !== 0x7D || h2 !== 0x41) return null;
+    const out = (cmd, body) => [...P.HDR, cmd, ...body, 0xF7];
+    if (c === 1) return out(1, [t.version, ...put2(n), ...put2(t.nrecipe), t.npieces]);
+    if (c === 2) { if (b.length < 2) return out(0x7F, [2]); const i = (b[0] << 7) | b[1]; if (i >= n) return out(0x7F, [3]);
+      const p = t.params[i]; return out(2, [...put2(i), p.global ? 1 : 0, p.group, p.cc, ...put3(p.lo), ...put3(p.hi), ...put3(p.def), ...[...p.name.slice(0, 15)].map((ch) => ch.charCodeAt(0) & 0x7F)]); }
+    if (c === 3) return out(3, [...put2(n), ...this.v.flatMap(put3)]);
+    if (c === 4) { const cnt = (b[0] << 7) | b[1]; if (cnt > P.SET_MAX || b.length < 2 + 5 * cnt) return out(0x7F, [2]); let k = 0;
+      for (let j = 0; j < cnt; j++) { const o = 2 + 5 * j, i = (b[o] << 7) | b[o + 1], v = ((b[o + 2] << 14) | (b[o + 3] << 7) | b[o + 4]) - (1 << 20);
+        if (i < n) { this.v[i] = Math.min(Math.max(v, t.params[i].lo), t.params[i].hi); k++; } }
+      return out(4, put2(k)); }
+    return out(0x7F, [1]);
+  }
+  panel(i, v) { this.v[i] = v; this.echo(i, v); }      // a change made on the device's own screen
+}
+
+export class Midi {           // the FM-1 over Web MIDI (Chrome/Edge: SysEx needs the user's permission)
+  constructor(inp, out) { this.inp = inp; this.out = out; this.name = inp.name; this.wait = []; this.echo = () => {}; this.nrpn = {};
+    inp.onmidimessage = (e) => this.on([...e.data]); }
+  onEcho(fn) { this.echo = fn; }
+  send(bytes) { this.out.send(bytes); }
+  close() { this.inp.onmidimessage = null; }
+  ask(f, ms = 1000) { return new Promise((res, rej) => { const w = { res, t: setTimeout(() => { this.wait = this.wait.filter((x) => x !== w); rej(new Error("no answer")); }, ms) };
+    this.wait.push(w); this.send(f); }); }
+  on(m) {
+    if (m[0] === 0xF0) { const w = this.wait.shift(); if (w) { clearTimeout(w.t); w.res(m); } return; }
+    if ((m[0] & 0xF0) === 0xB0 && this.table) {       // what the panel changed (CC; NRPN where a setting has no CC)
+      const [, n, v] = m, ch = (m[0] & 0xF) + 1; if (ch !== this.ctlch) return;
+      const p = this.table.params.find((q) => q.cc === n && q.cc !== 127);
+      if (p) { this.echo(p.i, p.lo + Math.round((v * (p.hi - p.lo)) / 127)); return; }
+      const s = this.nrpn; if (n === 99) s.msb = v; else if (n === 98) s.lsb = v; else if (n === 6) { s.d = v << 7; s.f = 1; } else if (n === 38 && s.f) {
+        const i = ((s.msb || 0) << 7) | (s.lsb || 0), q = this.table.params[i]; if (q) this.echo(i, q.lo + (s.d | v)); }
+    }
+  }
+}
+
+export async function connect() {
+  if (!navigator.requestMIDIAccess) throw new Error("This browser has no Web MIDI (use Chrome or Edge).");
+  const acc = await navigator.requestMIDIAccess({ sysex: true });
+  const pick = (m) => [...m.values()].find((p) => /fm-?1|amb/i.test(p.name));
+  const inp = pick(acc.inputs), out = pick(acc.outputs);
+  if (!inp || !out) throw new Error("No FM-1 found. Plug it in over USB, then try again.");
+  return new Midi(inp, out);
+}
+
+// Read the whole table from the device (HELLO, then INFO for each setting), as the editor builds its controls from it.
+export async function readTable(dev, progress = () => {}) {
+  const h = P.parse(await dev.ask(P.hello()));
+  if (!h || h.cmd !== "hello") throw new Error("That is not an AMB-1.");
+  const params = [];
+  for (let i = 0; i < h.nparams; i++) { const r = P.parse(await dev.ask(P.info(i))); if (!r || r.cmd !== "info") throw new Error("Setting " + i + ": no answer"); params.push({ ...r }); progress(i + 1, h.nparams); }
+  return { version: h.version, nrecipe: h.nrecipe, npieces: h.npieces, params };
+}
+export async function readValues(dev) { const r = P.parse(await dev.ask(P.getAll())); if (!r || r.cmd !== "get") throw new Error("No values"); return r.values; }
