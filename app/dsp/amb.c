@@ -34,6 +34,14 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     /* remote-only: the sound's own settings, each default the constant it replaced */
     {"Kick drop", 10, 60, 22}, {"Kick glide", 2, 100, 12}, {"Kick decay", 50, 2000, 450},
     {"Hat decay", 10, 400, 60}, {"Hat choke", 5, 100, 20},
+    {"Bass sine", 0, 100, 75}, {"Bass sub", 0, 100, 45}, {"Bass 2nd", 0, 60, 12}, {"Bass atk", 10, 8000, 2500},
+    {"Bass rel", 50, 10000, 4000}, {"Bass verb", 0, 50, 8},
+    {"Echo fb", -1, 95, -1},  {"Plate dec", -1, 995, -1}, {"Plate damp", 0, 95, 45}, {"Plate bw", 10, 100, 60},
+    {"Plate mod", 0, 100, 100},
+    {"Plex fb", 0, 90, 55},   {"Plex tone", 5, 100, 35}, {"Tape tone", 10, 100, 55}, {"Tape low", 0, 30, 3},
+    {"Wow", 0, 20, 3},
+    {"Echo>plate", 0, 100, 35}, {"Echo ret", 0, 150, 75}, {"Plex ret", 0, 150, 30}, {"Plate ret", 0, 200, 130},
+    {"Drive", 10, 150, 36},
 };
 const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 
@@ -530,6 +538,8 @@ static struct {
     float ph, inc, note, target, amp;
     uint8_t midi_note, rest;                    /* rest: sitting this chord out */
 } bass;
+static float bass_f = 0.75f, bass_s = 0.45f, bass_h = 0.12f, bass_atk = 1.0f / (2.5f * EN_SR), bass_rel = 1.0f / (4.0f * EN_SR),
+            bass_rv = 0.08f;                    /* P_BFUND.. */
 static float bass_vol, glide_k = 1.0f / (0.25f * EN_SR);      /* glide_k: 1 / the glide's time in samples */
 
 /* ----------------------------------------------------------------- bells --- */
@@ -567,6 +577,9 @@ static const float HAT_INC[4] = {304.4f / EN_SR, 369.6f / EN_SR, 522.7f / EN_SR,
 
 /* ------------------------------------------------------------------ space --- */
 static float echo_send, rev_send, echo_len, echo_len_t, echo_fb = 0.55f;
+static float plex_fb = 0.55f, plex_tone = 0.35f, tape_tone = 0.55f, tape_low = 0.03f, wow = 0.003f;   /* P_XFB.. */
+static float plate_damp = 0.45f, plate_bw = 0.6f, plate_mod = 1.0f;
+static float e_to_rev = 0.35f, e_ret = 0.75f, x_ret = 0.3f, r_ret = 1.3f, drive = 0.36f;
 static float rev_in_gain = 1.0f;                /* falls to 0 while frozen */
 
 /* -------------------------------------------------------------- harmony --- */
@@ -977,7 +990,7 @@ static inline void reverb(float in, float *ol, float *or_)
     float x, a, b, fb_l = tap(&dl[L_D2R], DS(3163)), fb_r = tap(&dl[L_D2L], DS(3720));
     push(&dl[L_PRE], in);
     x = tap(&dl[L_PRE], PRE_N);
-    pl_bw += 0.6f * (x - pl_bw);
+    pl_bw += plate_bw * (x - pl_bw);
     x = allpass(&dl[L_IN1], DS(142), pl_bw, 0.75f);
     x = allpass(&dl[L_IN2], DS(107), x, 0.75f);
     x = allpass(&dl[L_IN3], DS(379), x, 0.625f);
@@ -987,16 +1000,16 @@ static inline void reverb(float in, float *ol, float *or_)
         lfo_s = s;
         lfo_c = c;
     }
-    a = allpass_mod(&dl[L_APL], (float)DS(672) + (float)EXC * lfo_s, x + pl_decay * fb_l, -0.7f);
+    a = allpass_mod(&dl[L_APL], (float)DS(672) + (float)EXC * plate_mod * lfo_s, x + pl_decay * fb_l, -0.7f);
     push(&dl[L_D1L], a);
     b = tap(&dl[L_D1L], DS(4453));
-    pl_damp_l += 0.45f * (b - pl_damp_l);
+    pl_damp_l += plate_damp * (b - pl_damp_l);
     b = allpass(&dl[L_AP2L], DS(1800), pl_damp_l * pl_decay, pl_dd2);
     push(&dl[L_D2L], b);
-    a = allpass_mod(&dl[L_APR], (float)DS(908) + (float)EXC * lfo_c, x + pl_decay * fb_r, -0.7f);
+    a = allpass_mod(&dl[L_APR], (float)DS(908) + (float)EXC * plate_mod * lfo_c, x + pl_decay * fb_r, -0.7f);
     push(&dl[L_D1R], a);
     b = tap(&dl[L_D1R], DS(4217));
-    pl_damp_r += 0.45f * (b - pl_damp_r);
+    pl_damp_r += plate_damp * (b - pl_damp_r);
     b = allpass(&dl[L_AP2R], DS(2656), pl_damp_r * pl_decay, pl_dd2);
     push(&dl[L_D2R], b);
     *ol = 0.6f * (tap(&dl[L_D1R], DS(266)) + tap(&dl[L_D1R], DS(2974)) - tap(&dl[L_AP2R], DS(1913)) +
@@ -1116,9 +1129,9 @@ static inline void echoes(float in, float *el, float *er, float *xl, float *xr)
 {
     float y = (float)plex[plex_w] * (1.0f / 12000.0f);         /* the Echoplex: 160 ms, fed back, darker */
     int t = plex_w - PLEX_TAP;
-    plex_lp += 0.35f * (y - plex_lp);
-    plex_lp2 += 0.35f * ((float)plex[t < 0 ? t + PLEX_N : t] * (1.0f / 12000.0f) - plex_lp2);
-    plex[plex_w] = s16(in + 0.55f * plex_lp);
+    plex_lp += plex_tone * (y - plex_lp);
+    plex_lp2 += plex_tone * ((float)plex[t < 0 ? t + PLEX_N : t] * (1.0f / 12000.0f) - plex_lp2);
+    plex[plex_w] = s16(in + plex_fb * plex_lp);
     if (++plex_w >= PLEX_N)
         plex_w = 0;
     *xl = plex_lp;
@@ -1129,13 +1142,13 @@ static inline void echoes(float in, float *el, float *er, float *xl, float *xr)
         tape_ph = 0;
         echo_len += (echo_len_t - echo_len) * 0.001f;
         head2 += head2_v;
-        d = echo_len * (1.0f + 0.003f * motion * mod[5].v);   /* wow */
+        d = echo_len * (1.0f + wow * motion * mod[5].v);   /* wow */
         if (d > (float)(TAPE_N - 4))
             d = (float)(TAPE_N - 4);
         h1 = tape_read(d);
         h2 = tape_read(d * head2);
-        tape_lp += 0.55f * (h1 + fb_lean * (h2 - h1) - tape_lp);   /* each time round: darker, thinner */
-        tape_hp += 0.03f * (tape_lp - tape_hp);
+        tape_lp += tape_tone * (h1 + fb_lean * (h2 - h1) - tape_lp);   /* each time round: darker, thinner */
+        tape_hp += tape_low * (tape_lp - tape_hp);
         fb = tape_lp - tape_hp;
         if (++tape_w >= TAPE_N)
             tape_w = 0;
@@ -1159,6 +1172,15 @@ static int pulse;
 static uint32_t ext_age;
 
 static void tempo_set(void) { step_len = EN_SR * 60.0f / ((float)par[P_TEMPO] * 4.0f); }
+
+/* Size sets the plate's decay and the tape's feedback unless the player has set either of its own (-1 follows Size) */
+static void size_follow(void)
+{
+    const float v = (float)par[P_SIZE];
+    pl_decay_t = par[P_PDECAY] < 0 ? 0.6f + 0.375f * v * 0.01f             /* to 0.975: a long hall */
+                                   : (float)(par[P_PDECAY] > 300 ? par[P_PDECAY] : 300) / 1000.0f;
+    echo_fb = par[P_EFB] < 0 ? 0.5f + 0.32f * v * 0.01f : (float)par[P_EFB] * 0.01f;
+}
 
 static void apply(int p, int v)
 {
@@ -1195,9 +1217,10 @@ static void apply(int p, int v)
     case P_ETIME: echo_time(); break;
     case P_REVERB: rev_send = (float)(v * v) * 0.0001f; break;
     case P_SIZE:
-        pl_decay_t = 0.6f + 0.375f * (float)v * 0.01f;     /* to 0.975: a long hall */
-        echo_fb = 0.5f + 0.32f * (float)v * 0.01f;
+        size_follow();
         break;
+    case P_EFB:
+    case P_PDECAY: size_follow(); break;
     case P_BRIGHT: bright = (float)v; break;
     case P_SWELL: swell = (float)v; break;
     case P_EVOLVE: evolve = (float)v * 0.01f; break;
@@ -1220,6 +1243,25 @@ static void apply(int p, int v)
     case P_KDECAY: kick_t = (float)v / 1000.0f; break;
     case P_HDECAY: hat_t = (float)v / 1000.0f; break;
     case P_CHOKE: choke_t = (float)v / 1000.0f; break;
+    case P_BFUND: bass_f = (float)v / 100.0f; break;
+    case P_BSUB: bass_s = (float)v / 100.0f; break;
+    case P_BHARM: bass_h = (float)v / 100.0f; break;
+    case P_BATK: bass_atk = 1.0f / ((float)v / 1000.0f * EN_SR); break;
+    case P_BREL: bass_rel = 1.0f / ((float)v / 1000.0f * EN_SR); break;
+    case P_BVERB: bass_rv = (float)v / 100.0f; break;
+    case P_PDAMP: plate_damp = (float)v / 100.0f; break;
+    case P_PBW: plate_bw = (float)v / 100.0f; break;
+    case P_PMOD: plate_mod = (float)v / 100.0f; break;
+    case P_XFB: plex_fb = (float)v / 100.0f; break;
+    case P_XTONE: plex_tone = (float)v / 100.0f; break;
+    case P_TTONE: tape_tone = (float)v / 100.0f; break;
+    case P_TLOW: tape_low = (float)v / 100.0f; break;
+    case P_WOW: wow = (float)v / 1000.0f; break;
+    case P_ETOREV: e_to_rev = (float)v / 100.0f; break;
+    case P_ERET: e_ret = (float)v / 100.0f; break;
+    case P_XRET: x_ret = (float)v / 100.0f; break;
+    case P_RRET: r_ret = (float)v / 100.0f; break;
+    case P_DRIVE: drive = (float)v / 100.0f; break;
     case P_TUNE: tunefac = fm_exp2f((float)v * (1.0f / 1200.0f)); break;
     case P_TEMPO:
         tempo_set();
@@ -1558,7 +1600,7 @@ static void render_bass(uint32_t n)
 {
     uint32_t j;
     const float g = bass_vol * 0.42f, tgt = en_playing && !bass.rest ? 1.0f : 0.0f,
-                rate = tgt > 0.0f ? 1.0f / (2.5f * EN_SR) : 1.0f / (4.0f * EN_SR);
+                rate = tgt > 0.0f ? bass_atk : bass_rel;
     float ph = bass.ph, amp = bass.amp, inc;
     if (amp < 1e-5f && !en_playing) {
         bass.amp = 0.0f;
@@ -1568,7 +1610,7 @@ static void render_bass(uint32_t n)
     bass.note += (bass.target - bass.note) * fm_minf((float)n * glide_k, 1.0f);   /* Glide */
     inc = mtof(bass.note) * (1.0f / EN_SR);
     for (j = 0; j < n; j++) {
-        float x = sine(ph) * 0.75f + sine(ph * 0.5f + 0.25f) * 0.45f + sine(ph * 2.0f) * 0.12f;
+        float x = sine(ph) * bass_f + sine(ph * 0.5f + 0.25f) * bass_s + sine(ph * 2.0f) * bass_h;
         ph += inc;
         if (ph >= 2.0f)                          /* two turns: the sub-octave's period */
             ph -= 2.0f;
@@ -1576,7 +1618,7 @@ static void render_bass(uint32_t n)
         x *= amp * g;
         mixl[j] += x;
         mixr[j] += x;
-        rsend[j] += x * 0.08f;
+        rsend[j] += x * bass_rv;
     }
     bass.ph = ph;
     bass.amp = amp;
@@ -1711,9 +1753,9 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     for (j = 0; j < n; j++) {
         float wl, wr, l, r, el, er, xl, xr;
         echoes(esend[j] * eg, &el, &er, &xl, &xr);
-        reverb((rsend[j] * rg + (el + er + xl + xr) * 0.35f * rev_send) * 0.8f, &wl, &wr);
-        l = (mixl[j] + 0.75f * el + 0.3f * xl + 1.3f * wl) * 0.36f * gain;
-        r = (mixr[j] + 0.75f * er + 0.3f * xr + 1.3f * wr) * 0.36f * gain;
+        reverb((rsend[j] * rg + (el + er + xl + xr) * e_to_rev * rev_send) * 0.8f, &wl, &wr);
+        l = (mixl[j] + e_ret * el + x_ret * xl + r_ret * wl) * drive * gain;
+        r = (mixr[j] + e_ret * er + x_ret * xr + r_ret * wr) * drive * gain;
         out[2 * j] = (int32_t)(fm_tanhf(l) * 8300000.0f);
         out[2 * j + 1] = (int32_t)(fm_tanhf(r) * 8300000.0f);
     }

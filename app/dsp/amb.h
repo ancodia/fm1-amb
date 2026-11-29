@@ -59,6 +59,11 @@ enum {
                                                        * every piece starts with its default (en_param_info) */
     P_KDROP = P_NRECIPE, P_KGLIDE, P_KDECAY,          /* pulse: the thump's fall (x0.1), its speed, its decay (ms) */
     P_HDECAY, P_CHOKE,                                /* the closed hat's decay (ms), how fast it chokes the open one (ms) */
+    P_BFUND, P_BSUB, P_BHARM, P_BATK, P_BREL, P_BVERB, /* bass: its sine, sub-octave and 2nd harmonic (%), attack and release (ms), reverb send (%) */
+    P_EFB, P_PDECAY, P_PDAMP, P_PBW, P_PMOD,          /* space: the tape's feedback (-1 follows Size), the plate's decay (-1: Size), its damping,
+                                                       * bandwidth and modulation depth (%) */
+    P_XFB, P_XTONE, P_TTONE, P_TLOW, P_WOW,           /* the Echoplex's feedback and tone, the tape's tone and low cut, its wow (per mille) (%) */
+    P_ETOREV, P_ERET, P_XRET, P_RRET, P_DRIVE,        /* echoes to the plate, the tape's, the Echoplex's and the plate's return, the output drive (%) */
     P_NPARAMS
 };
 typedef struct {

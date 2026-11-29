@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Charles Vestal */
 /* The instrument on the host: the pure parts (Euclid, scales, chords, voice leading, names) and the
  * render (sound, no NaN, bounded, the loops evolve, the chord drifts, freeze holds). */
+#define _POSIX_C_SOURCE 200809L   /* popen: the sensitivity test renders in fresh processes */
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -67,8 +68,44 @@ static void run(float secs)
     }
 }
 
-int main(void)
+/* "amb_test --hash P V S": a fresh engine with param P (-1: none) at V, S seconds rendered, a hash of the audio */
+static int hash_main(int p, int v, int secs)
 {
+    int b2, j;
+    uint32_t h = 2166136261u;
+    en_init();
+    if (p >= 0)
+        en_set(p, v);
+    en_play(1);
+    for (b2 = 0; b2 < secs * 44100 / 256; b2++) {
+        en_render(buf, 256, 2048);
+        for (j = 0; j < 512; j++)
+            h = (h ^ (uint32_t)buf[j]) * 16777619u;
+    }
+    printf("%lu\n", (unsigned long)h);
+    return 0;
+}
+
+static unsigned long hash_run(const char *self, int p, int v, int secs)
+{
+    char cmd[512];
+    unsigned long h = 0;
+    FILE *f;
+    snprintf(cmd, sizeof cmd, "\"%s\" --hash %d %d %d", self, p, v, secs);
+    f = popen(cmd, "r");
+    if (f) {
+        if (fscanf(f, "%lu", &h) != 1)
+            h = 0;
+        pclose(f);
+    }
+    return h;
+}
+
+int main(int argc, char **argv)
+{
+    const char *self = argv[0];
+    if (argc == 5 && !strcmp(argv[1], "--hash"))
+        return hash_main(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]));
     int pcs[4], n, i;
     char name[16];
 
@@ -296,6 +333,21 @@ int main(void)
         CHECK(zc[2] > 1.8f * zc[0], "Bell oct +2 not higher: %.0f vs %.0f", (double)zc[2], (double)zc[0]);
         en_init();
         en_play(1);
+    }
+
+    /* every remote-only setting is heard: 30 s from a fresh process (the engine's state is static, so a fresh
+     * process is the one way to get the same garden twice) at its default and at each end must differ */
+    {
+        int p, k;
+        unsigned long base = hash_run(self, -1, 0, 30), again = hash_run(self, -1, 0, 30), base_long = hash_run(self, -1, 0, 150);
+        CHECK(base == again && base, "two fresh renders differ: the test cannot tell a setting's effect");
+        for (p = P_NRECIPE; p < P_NPARAMS; p++) {
+            int heard = 0, slow = p == P_BREL;      /* the bass's release is heard only when it sits a chord out */
+            for (k = 0; k < 2; k++)
+                heard |= hash_run(self, p, k ? en_param_info(p)->hi : en_param_info(p)->lo, slow ? 150 : 30) !=
+                         (slow ? base_long : base);
+            CHECK(heard, "%s (param %d) changes nothing at either end", en_param_info(p)->name, p);
+        }
     }
 
     /* stop: the tails die away */
