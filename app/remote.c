@@ -1,0 +1,105 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 Charles Vestal */
+/* Remote control on the device: a DAW or the editor sets any setting over USB (or the TRS jack, for CC), and sees
+ * what the panel changes. The protocol is remote_core.c's. Part of the unity build, after ui.c (it sets settings as
+ * the knobs do: knob_set, set_mode, set_piece).
+ *
+ *   in   on the control channel (P_CTLCH): CC (the CC map), NRPN (every setting), program change (the piece);
+ *        SysEx F0 7D 41 .. F7 (any channel: SysEx has none)
+ *   out  a setting changed by the panel or a new piece goes out as its CC (or NRPN where it has no CC), when CC out is on,
+ *        a few a frame. A setting set from the computer is not sent back to it. */
+
+static int16_t rc_shadow[P_NPARAMS];             /* what the computer was last told or told us */
+static uint8_t rc_shadow_ok;
+static int rc_cursor;
+static rc_nrpn_t rc_nr;
+
+static void remote_set(int p, int v)             /* as a knob: kept, sent to the engine, marked unsaved */
+{
+    if (p == P_MODE)
+        set_mode(v);
+    else
+        knob_set(p, v);
+    rc_shadow[p] = proj.par[p];                  /* it came from the computer: not sent back */
+}
+
+/* one incoming message; 1 if it was the remote's */
+static int remote_midi(uint32_t pkt)
+{
+    uint32_t st = (pkt >> 8) & 0xFFu, d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu;
+    int p, v;
+    if ((int)(st & 0xFu) != proj.par[P_CTLCH] - 1)
+        return 0;
+    if ((st & 0xF0u) == 0xB0u) {
+        if (rc_nrpn_cc(&rc_nr, (int)d1, (int)d2, &p, &v)) {
+            remote_set(p, v);
+            return 1;
+        }
+        p = rc_param_of_cc((int)d1);
+        if (p >= 0)
+            remote_set(p, rc_value_of_cc(p, (int)d2));
+        return p >= 0 || d1 == 99 || d1 == 98 || d1 == 6 || d1 == 38;
+    }
+    if ((st & 0xF0u) == 0xC0u) {                 /* program change: the piece */
+        if ((int)(d1 % NPIECES) != proj.piece)
+            set_piece((int)(d1 % NPIECES));
+        return 1;
+    }
+    return 0;
+}
+
+static void rc_out(int cc, int v)
+{
+    uint32_t st = 0xB0u | (uint32_t)(proj.par[P_CTLCH] - 1);
+    plat_midi_out(st >> 4 | st << 8 | (uint32_t)cc << 16 | (uint32_t)v << 24);
+}
+
+#define RC_PER_FRAME 8                           /* messages a frame (an NRPN is four) */
+static void remote_tick(void)
+{
+    int budget = RC_PER_FRAME, n;
+    if (!rc_shadow_ok) {                         /* the project as loaded: nothing to announce */
+        memcpy(rc_shadow, proj.par, sizeof rc_shadow);
+        rc_shadow_ok = 1;
+        return;
+    }
+    if (!proj.par[P_CCOUT] || plat_midi_out_room(TO_USB) < 16u)
+        return;
+    for (n = 0; n < P_NPARAMS && budget > 0; n++) {
+        int p = (rc_cursor + n) % P_NPARAMS, cc;
+        if (rc_shadow[p] == proj.par[p])
+            continue;
+        cc = rc_cc_of(p);
+        if (cc >= 0) {
+            rc_out(cc, rc_cc_of_value(p, proj.par[p]));
+            budget--;
+        } else if (budget >= 4) {
+            int d = proj.par[p] - en_param_info(p)->lo;
+            rc_out(99, p >> 7);
+            rc_out(98, p & 0x7F);
+            rc_out(6, d >> 7);
+            rc_out(38, d & 0x7F);
+            budget -= 4;
+        } else {
+            break;
+        }
+        rc_shadow[p] = proj.par[p];
+        rc_cursor = (p + 1) % P_NPARAMS;
+    }
+}
+
+/* SysEx from USB: ours if F0 7D 41; the answer goes back at once */
+static uint8_t rc_reply[RC_MAX + 8];
+static rc_sets_t rc_sets;
+int app_sysex(const uint8_t *p, uint32_t n)
+{
+    uint32_t out_n;
+    int i;
+    if (!rc_sysex(p, n, proj.par, rc_reply, &out_n, &rc_sets))
+        return 0;
+    for (i = 0; i < rc_sets.n; i++)
+        remote_set(rc_sets.p[i], rc_sets.v[i]);
+    if (out_n)
+        plat_sysex_send(rc_reply, out_n);
+    return 1;
+}

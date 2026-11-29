@@ -81,6 +81,7 @@ enum {
     P_KLVL, P_CLVL, P_OLVL, P_HMETAL, P_HNOISE,       /* pulse: the thump's, the closed and open hats' level (%), the hats' metal and noise (%) */
     P_GBREST, P_GLREST, P_ARCT,                       /* generative: the bass's and the loops' chance to rest with Evolve (%), the arc's time to turn (s) */
     P_CW0, P_CW1, P_CW2, P_CW3, P_CW4, P_CW5, P_CW6,  /* how often the chord moves to each degree of a seven-note scale (x0.1) */
+    P_CTLCH, P_CCOUT,                                 /* the control channel (1..16: CC, NRPN, program change in) and CC out, the player's */
     P_NPARAMS
 };
 typedef struct {

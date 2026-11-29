@@ -24,6 +24,8 @@ enum { OBJ_PROJ, OBJ_PANEL, OBJ_NOBJ };
                                           * needs no new format (3 and 4 are carried over; older give the recipes) */
 #define PROJ_NPAR_MAX 160                /* settings a piece can hold (P_NPARAMS must not pass it) */
 #define NPIECES EN_NPIECES
+#define APP_SYSEX                        /* app_sysex (remote.c): the editor's frames, F0 7D 41 */
+int app_sysex(const uint8_t *p, uint32_t n);
 
 _Static_assert(P_NPARAMS <= PROJ_NPAR_MAX, "more settings than the project has room for");
 typedef struct {

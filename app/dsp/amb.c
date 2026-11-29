@@ -61,6 +61,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Bass rest", 0, 100, 30}, {"Loop rest", 0, 100, 15}, {"Arc time", 5, 120, 35},
     {"Move I", 0, 100, 40}, {"Move II", 0, 100, 20}, {"Move III", 0, 100, 10}, {"Move IV", 0, 100, 30},
     {"Move V", 0, 100, 30}, {"Move VI", 0, 100, 30}, {"Move VII", 0, 100, 4},
+    {"Ctl chan", 1, 16, 16}, {"CC out", 0, 1, 1},
 };
 const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 

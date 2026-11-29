@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "amb.h"
+#include "../../app/remote_core.c"   /* the remote protocol: no device in it */
 
 static int fails;
 #define CHECK(c, ...)                                                                                              \
@@ -344,7 +345,7 @@ int main(int argc, char **argv)
         unsigned long again, first = hash_run(self, -1, 0, 30, -1, 0);
         again = hash_run(self, -1, 0, 30, -1, 0);
         CHECK(first == again && first, "two fresh renders differ: the test cannot tell a setting's effect");
-        for (p = P_NRECIPE; p < P_NPARAMS; p++) {
+        for (p = P_NRECIPE; p < P_CTLCH; p++) {      /* (the control channel and CC out are heard by the computer, not the ear) */
             /* some are heard only in a setting's company: the bass's release when it sits a chord out (long),
              * the modulator ratios only where Bell tone picks them (the first at 0, the last at 100), the pad's two colours'
              * own settings only in that colour */
@@ -370,6 +371,77 @@ int main(int argc, char **argv)
             for (k = 0; k < 2; k++)
                 heard |= hash_run(self, p, k ? en_param_info(p)->hi : en_param_info(p)->lo, secs, cp, cv) != base;
             CHECK(heard, "%s (param %d) changes nothing at either end", en_param_info(p)->name, p);
+        }
+    }
+
+    /* the remote protocol: the CC map is one to one, a value goes to a CC and back, an NRPN needs all its parts */
+    {
+        int p, cc, ncc = 0, bad_map = 0, bad_val = 0;
+        rc_nrpn_t nr;
+        int np, nv;
+        for (p = 0; p < P_NPARAMS; p++) {
+            cc = rc_cc_of(p);
+            if (cc >= 0) {
+                ncc++;
+                bad_map += rc_param_of_cc(cc) != p;
+            }
+            if (cc >= 0) {
+                int lo = en_param_info(p)->lo, hi = en_param_info(p)->hi, v;
+                for (v = lo; v <= hi; v += (hi - lo) / 40 + 1)
+                    bad_val += rc_value_of_cc(p, rc_cc_of_value(p, v)) < lo || rc_cc_of_value(p, v) > 127;
+                bad_val += rc_value_of_cc(p, 0) != lo || rc_value_of_cc(p, 127) != hi;
+            }
+        }
+        CHECK(ncc == 73, "73 free CCs, %d settings have one", ncc);
+        CHECK(!bad_map, "%d settings whose CC maps to another", bad_map);
+        CHECK(!bad_val, "%d values that leave their range through a CC", bad_val);
+        CHECK(rc_param_of_cc(7) < 0 && rc_param_of_cc(64) < 0 && rc_param_of_cc(120) < 0, "reserved CCs are free");
+        memset(&nr, 0, sizeof nr);
+        CHECK(!rc_nrpn_cc(&nr, 6, 5, &np, &nv), "data entry with no NRPN selected took a setting");
+        rc_nrpn_cc(&nr, 99, 0, &np, &nv);
+        CHECK(!rc_nrpn_cc(&nr, 6, 5, &np, &nv), "data entry with half an NRPN took a setting");
+        rc_nrpn_cc(&nr, 98, P_KDECAY, &np, &nv);
+        CHECK(rc_nrpn_cc(&nr, 6, 5, &np, &nv) && np == P_KDECAY && nv == 50 + 5 * 128, "NRPN msb: %d %d", np, nv);
+        CHECK(rc_nrpn_cc(&nr, 38, 10, &np, &nv) && nv == 50 + 650, "NRPN lsb: %d", nv);
+        rc_nrpn_cc(&nr, 101, 0, &np, &nv);
+        CHECK(!rc_nrpn_cc(&nr, 6, 5, &np, &nv), "an RPN's data entry took a setting");
+        rc_nrpn_cc(&nr, 99, 1, &np, &nv);
+        rc_nrpn_cc(&nr, 98, 120, &np, &nv);
+        CHECK(!rc_nrpn_cc(&nr, 6, 0, &np, &nv), "a setting past the last was taken");
+    }
+    {   /* SysEx: every setting's INFO says what the table does; GET carries the values; bad frames are refused */
+        static uint8_t o[RC_MAX + 8];
+        static rc_sets_t sets;
+        static int16_t cur[P_NPARAMS];
+        uint32_t n;
+        int p, bad = 0;
+        for (p = 0; p < P_NPARAMS; p++) {
+            uint8_t q[6] = {0x7D, 0x41, 0x02, 0, 0, 0};
+            const en_param_t *pi = en_param_info(p);
+            int k;
+            q[3] = (uint8_t)(p >> 7);
+            q[4] = (uint8_t)(p & 0x7F);
+            cur[p] = (int16_t)pi->def;
+            if (!rc_sysex(q, 5, cur, o, &n, &sets) || o[3] != 0x02 || rc_get3(o + 9) != pi->lo || rc_get3(o + 12) != pi->hi ||
+                rc_get3(o + 15) != pi->def || o[n - 1] != 0xF7)
+                bad++;
+            for (k = 0; pi->name[k] && k < 15; k++)
+                bad += o[18 + k] != (uint8_t)pi->name[k];
+            bad += (int)n != 19 + k;
+        }
+        CHECK(!bad, "%d settings whose INFO is not the table's", bad);
+        {
+            uint8_t g[3] = {0x7D, 0x41, 0x03};
+            cur[P_KDECAY] = 2000;
+            cur[P_TUNE] = -50;
+            CHECK(rc_sysex(g, 3, cur, o, &n, &sets) && (int)n == 4 + 2 + 3 * P_NPARAMS + 1, "GET length %u", n);
+            CHECK(rc_get3(o + 6 + 3 * P_KDECAY) == 2000 && rc_get3(o + 6 + 3 * P_TUNE) == -50, "GET values");
+        }
+        {
+            uint8_t s1[8] = {0x7D, 0x41, 0x04, 0, 1, 0, 0, 0};          /* SET of one, but the frame stops short */
+            uint8_t s2[3] = {0x7D, 0x42, 0x01};                         /* not ours */
+            CHECK(rc_sysex(s1, 8, cur, o, &n, &sets) && o[3] == 0x7F && o[4] == 2 && sets.n == 0, "a short SET is refused");
+            CHECK(!rc_sysex(s2, 3, cur, o, &n, &sets) && n == 0, "another's frame was taken");
         }
     }
 

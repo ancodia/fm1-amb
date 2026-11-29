@@ -1,0 +1,61 @@
+# a DAW or the editor over USB, on the control channel (16 unless set): CC, NRPN, program change and SysEx set what the
+# knobs set; what the panel changes goes out as CC; what came in is not sent back
+wait 300
+out
+# CC 2 is the first setting, Pad (0..100): 64 is half
+midi BF 02 40
+wait 100
+expect par0 50
+midi BF 02 7F
+wait 100
+expect par0 100
+# and not echoed back to the one who sent it
+wait 300
+expect_no_out USB BF 02 7F
+# NRPN, any setting: Kick decay (index 30, 50..2000 ms) to 700: 650 = 5 * 128 + 10
+midi BF 63 00
+midi BF 62 1E
+midi BF 06 05
+midi BF 26 0A
+wait 100
+expect par30 700
+# another channel is not ours
+midi BE 02 00
+wait 100
+expect par0 100
+# program change: the piece
+midi CF 03 00
+wait 100
+expect piece 3
+# the panel's change goes out: Garden's Pad (still 100 from above; the Pad page) to 90 is CC 2 at 114 (0x72)
+turn PRESET -3
+expect piece 0
+out
+tap ENV
+spin K1 -10
+wait 200
+expect par0 90
+expect_out USB BF 02 72
+# SysEx: HELLO (version 1, 125 settings, 28 in the recipes, 8 pieces)
+sysex_out
+sysex F0 7D 41 01 F7
+wait 50
+expect_sysex F0 7D 41 01 01 00 7D 00 1C 08 F7
+# SET Bells (index 1) to 77: 77 + 2^20 as three 7-bit bytes is 40 00 4D
+sysex F0 7D 41 04 00 01 00 01 40 00 4D F7
+wait 50
+expect par1 77
+expect_sysex F0 7D 41 04 00 01 F7
+# a setting that does not exist, and a command that does not
+sysex F0 7D 41 02 7F 7F F7
+wait 50
+expect_sysex F0 7D 41 7F 03 F7
+sysex F0 7D 41 55 F7
+wait 50
+expect_sysex F0 7D 41 7F 01 F7
+# the settings are kept: saved, and back after a restart
+tap SAVE
+reboot
+wait 300
+expect par1 77
+expect par30 700

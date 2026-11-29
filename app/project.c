@@ -9,7 +9,7 @@ project_t proj;
 
 const char *piece_name(int i) { return en_piece_name(i); }
 
-static int global_par(int p) { return p == P_TUNE || p == P_MIDI; }
+static int global_par(int p) { return p == P_TUNE || p == P_MIDI || p == P_CTLCH || p == P_CCOUT; }
 
 static void recipe(int i, slot_t *s) { en_piece(i, s->par, &s->pool); }
 

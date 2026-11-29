@@ -350,6 +350,8 @@ static void button(int b)
 
 /* MIDI in (USB and the TRS jack): channel 1 notes add or remove their note from the scale; clock and
  * start / stop drive the grid */
+static int remote_midi(uint32_t pkt);             /* remote.c */
+static void remote_tick(void);
 static void midi_in(void)
 {
     uint32_t pkt;
@@ -357,6 +359,8 @@ static void midi_in(void)
         uint32_t st = (pkt >> 8) & 0xFFu, n = (pkt >> 16) & 0x7Fu, v = pkt >> 24;
         if (st == 0xF8u || st == 0xFAu || st == 0xFBu || st == 0xFCu)
             en_clock(st == 0xF8u ? EN_CLK_TICK : st == 0xFAu ? EN_CLK_START : st == 0xFBu ? EN_CLK_CONTINUE : EN_CLK_STOP);
+        else if (remote_midi(pkt))
+            ;                                    /* CC, NRPN and program change on the control channel */
         else if (st == 0x90u && v)
             toggle_note((int)(n % 12u));
     }
@@ -1462,6 +1466,7 @@ void ui_init(void)
 void ui_frame(void)
 {
     input();
+    remote_tick();                               /* what the panel changed, to the computer */
     autosave();
     draw_header();
     draw_main();

@@ -1,0 +1,244 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 Charles Vestal */
+/* Remote control, the parts that need no device: which CC and NRPN a setting has, the values in and out, and the
+ * SysEx the editor speaks. The device's side (what a message does, what is sent) is remote.c. Part of the unity
+ * build (app.c), and the tests' (tests/host/amb_test.c), after amb.h.
+ *
+ * CC on the control channel (P_CTLCH): the first RC_NCC settings, in order, take the free controller numbers
+ * (rc_cc_list). A CC's 0..127 is spread over the setting's range, so a DAW's lane has its whole travel.
+ * NRPN, for every setting: CC 99 (MSB) 0 or 1, CC 98 (LSB) the index (MSB 1: index + 128), then the value in CC 6
+ * (MSB) and CC 38 (LSB): 14 bits, the setting's value minus its lowest, exact.
+ *
+ * SysEx: F0 7D 41 CMD ... F7 (7D: non-commercial). A value is three 7-bit bytes, the value + 2^20, most significant
+ * first. Commands (to the FM-1 / its answer, which has the same command):
+ *   01 HELLO               -> 01 VERSION NPARAMS(2) NRECIPE(2) NPIECES
+ *   02 INFO IDX(2)         -> 02 IDX(2) FLAGS GROUP CC LO(3) HI(3) DEF(3) NAME... (CC 127: none; FLAGS bit 0: global)
+ *   03 GET                 -> 03 N(2) VALUE(3) x N     (the settings now, the piece playing)
+ *   04 SET N(2) (IDX(2) VALUE(3)) x N   -> 04 N'(2) (how many were taken); each as the knob would
+ *   7F ERR CODE            (1 unknown command, 2 short, 3 no such setting)
+ * 7-bit everywhere; no frame is longer than RC_MAX bytes. */
+#include <stdint.h>
+
+#define RC_VERSION 1
+#define RC_MAX 520                       /* a frame's most: GET with 160 settings is 3 + 3 + 480 */
+#define RC_SETS 64                       /* settings one SET may carry */
+
+enum { RC_GLOBAL, RC_MACRO, RC_PAD, RC_BELLS, RC_BASS, RC_PULSE, RC_SPACE, RC_GEN, RC_NGROUPS };
+static const char *const RC_GROUP_NAME[RC_NGROUPS] = {"Global", "Macro", "Pad", "Bells", "Bass", "Pulse", "Space", "Gen"};
+
+/* a setting's group, for the editor's layout */
+static int rc_group(int p)
+{
+    if (p == P_CTLCH || p == P_CCOUT || p == P_TUNE || p == P_MIDI)
+        return RC_GLOBAL;
+    if (p < P_NRECIPE) {
+        if (p == P_PAD || p == P_PADTONE)
+            return RC_PAD;
+        if (p == P_BELLS || p == P_BTONE || p == P_BOCT)
+            return RC_BELLS;
+        if (p == P_BASS || p == P_BASSOCT || p == P_GLIDE || p == P_FIFTH)
+            return RC_BASS;
+        if (p == P_PULSE || p == P_HITS || p == P_SWING || p == P_HATS)
+            return RC_PULSE;
+        if (p == P_ECHO || p == P_ETIME || p == P_REVERB || p == P_SIZE)
+            return RC_SPACE;
+        return RC_MACRO;
+    }
+    if (p <= P_CHOKE || (p >= P_KLVL && p <= P_HNOISE))
+        return RC_PULSE;
+    if (p <= P_BVERB)
+        return RC_BASS;
+    if (p <= P_DRIVE)
+        return RC_SPACE;
+    if (p <= P_RAT4)
+        return RC_BELLS;
+    if (p <= P_PHI)
+        return RC_PAD;
+    return RC_GEN;
+}
+
+/* ---- the CC map: the free controller numbers, in order (not 0 and 1, 6/38 data, 7, 10, 32..63 the LSBs, 64..69,
+ * 98..101 NRPN and RPN, 120.. the channel's modes) */
+static int rc_cc_free(int cc)
+{
+    return (cc >= 2 && cc <= 5) || cc == 8 || cc == 9 || (cc >= 11 && cc <= 31) || (cc >= 70 && cc <= 97) ||
+           (cc >= 102 && cc <= 119);
+}
+
+static int rc_cc_of(int p)                        /* the setting's CC, -1 none */
+{
+    int cc, n = 0;
+    if (p < 0 || p >= P_NPARAMS || p >= P_CTLCH)
+        return -1;
+    for (cc = 0; cc < 128; cc++)
+        if (rc_cc_free(cc)) {
+            if (n == p)
+                return cc;
+            n++;
+        }
+    return -1;
+}
+
+static int rc_param_of_cc(int cc)                 /* the setting a CC sets, -1 none */
+{
+    int c, n = 0;
+    if (!rc_cc_free(cc))
+        return -1;
+    for (c = 0; c < cc; c++)
+        n += rc_cc_free(c);
+    return n < P_CTLCH && n < P_NPARAMS ? n : -1;
+}
+
+static int rc_value_of_cc(int p, int cc)          /* 0..127 over the range, rounded */
+{
+    const en_param_t *i = en_param_info(p);
+    int span = i->hi - i->lo;
+    return i->lo + (cc * span + 63) / 127;
+}
+
+static int rc_cc_of_value(int p, int v)
+{
+    const en_param_t *i = en_param_info(p);
+    int span = i->hi - i->lo;
+    if (span <= 0)
+        return 0;
+    v = v < i->lo ? i->lo : v > i->hi ? i->hi : v;
+    return ((v - i->lo) * 127 + span / 2) / span;
+}
+
+/* ---- NRPN in: the controllers fed one by one; 1 when a setting is complete (p, v: it, in range) */
+typedef struct {
+    uint8_t msb, lsb, dmsb, dlsb, valid;
+} rc_nrpn_t;
+
+static int rc_nrpn_cc(rc_nrpn_t *s, int cc, int val, int *p, int *v)
+{
+    int idx, i14;
+    const en_param_t *pi;
+    switch (cc) {
+    case 99: s->msb = (uint8_t)val; s->valid |= 1u; s->dmsb = s->dlsb = 0; return 0;
+    case 98: s->lsb = (uint8_t)val; s->valid |= 2u; s->dmsb = s->dlsb = 0; return 0;
+    case 100: case 101: s->valid = 0; return 0;     /* an RPN is selected: the data entries are not ours */
+    case 6: s->dmsb = (uint8_t)val; s->dlsb = 0; break;
+    case 38: s->dlsb = (uint8_t)val; break;
+    default: return 0;
+    }
+    if (s->valid != 3u || s->msb > 1)
+        return 0;
+    idx = (s->msb << 7) | s->lsb;
+    if (idx >= P_NPARAMS)
+        return 0;
+    pi = en_param_info(idx);
+    i14 = s->dmsb << 7 | s->dlsb;
+    *p = idx;
+    *v = pi->lo + (i14 > pi->hi - pi->lo ? pi->hi - pi->lo : i14);
+    return 1;
+}
+
+/* ---- SysEx ---- */
+static void rc_put3(uint8_t *o, int v)             /* a value: three bytes, v + 2^20, most significant first */
+{
+    uint32_t u = (uint32_t)(v + (1 << 20));
+    o[0] = (uint8_t)(u >> 14 & 0x7Fu);
+    o[1] = (uint8_t)(u >> 7 & 0x7Fu);
+    o[2] = (uint8_t)(u & 0x7Fu);
+}
+static int rc_get3(const uint8_t *p) { return (int)((uint32_t)p[0] << 14 | (uint32_t)p[1] << 7 | p[2]) - (1 << 20); }
+static void rc_put2(uint8_t *o, int v) { o[0] = (uint8_t)(v >> 7 & 0x7F); o[1] = (uint8_t)(v & 0x7F); }
+static int rc_get2(const uint8_t *p) { return p[0] << 7 | p[1]; }
+
+typedef struct {
+    int n;
+    int16_t p[RC_SETS], v[RC_SETS];                 /* what a SET asks for: the caller applies each as a knob would */
+} rc_sets_t;
+
+/* in: the bytes between F0 and F7 (n of them). 1 if the frame is ours (7D 41): out gets the answer, whole with its F0 and
+ * F7, *out_n its length (0: none); a SET fills sets. cur: the settings now. */
+static int rc_sysex(const uint8_t *in, uint32_t n, const int16_t *cur, uint8_t *out, uint32_t *out_n, rc_sets_t *sets)
+{
+    uint8_t *o = out;
+    *out_n = 0;
+    sets->n = 0;
+    if (n < 3 || in[0] != 0x7D || in[1] != 0x41)
+        return 0;
+#define BEGIN(cmd) (*o++ = 0xF0, *o++ = 0x7D, *o++ = 0x41, *o++ = (uint8_t)(cmd))
+#define END() (*o++ = 0xF7, *out_n = (uint32_t)(o - out))
+#define ERR(code) (BEGIN(0x7F), *o++ = (uint8_t)(code), END())
+    switch (in[2]) {
+    case 0x01:
+        BEGIN(0x01);
+        *o++ = RC_VERSION;
+        rc_put2(o, P_NPARAMS), o += 2;
+        rc_put2(o, P_NRECIPE), o += 2;
+        *o++ = EN_NPIECES;
+        END();
+        break;
+    case 0x02: {
+        int i, k;
+        const en_param_t *pi;
+        if (n < 5) {
+            ERR(2);
+            break;
+        }
+        i = rc_get2(in + 3);
+        if (i >= P_NPARAMS) {
+            ERR(3);
+            break;
+        }
+        pi = en_param_info(i);
+        BEGIN(0x02);
+        rc_put2(o, i), o += 2;
+        *o++ = (uint8_t)(i == P_TUNE || i == P_MIDI || i == P_CTLCH || i == P_CCOUT);
+        *o++ = (uint8_t)rc_group(i);
+        k = rc_cc_of(i);
+        *o++ = (uint8_t)(k < 0 ? 127 : k);
+        rc_put3(o, pi->lo), o += 3;
+        rc_put3(o, pi->hi), o += 3;
+        rc_put3(o, pi->def), o += 3;
+        for (k = 0; pi->name[k] && k < 15; k++)
+            *o++ = (uint8_t)(pi->name[k] & 0x7F);
+        END();
+        break;
+    }
+    case 0x03: {
+        int i;
+        BEGIN(0x03);
+        rc_put2(o, P_NPARAMS), o += 2;
+        for (i = 0; i < P_NPARAMS; i++, o += 3)
+            rc_put3(o, cur[i]);
+        END();
+        break;
+    }
+    case 0x04: {
+        int cnt, i;
+        if (n < 5) {
+            ERR(2);
+            break;
+        }
+        cnt = rc_get2(in + 3);
+        if (cnt > RC_SETS || n < 5u + 5u * (uint32_t)cnt) {
+            ERR(2);
+            break;
+        }
+        for (i = 0; i < cnt; i++) {
+            int p = rc_get2(in + 5 + 5 * i), v = rc_get3(in + 7 + 5 * i);
+            if (p < P_NPARAMS) {
+                const en_param_t *pi = en_param_info(p);
+                sets->p[sets->n] = (int16_t)p;
+                sets->v[sets->n++] = (int16_t)(v < pi->lo ? pi->lo : v > pi->hi ? pi->hi : v);
+            }
+        }
+        BEGIN(0x04);
+        rc_put2(o, sets->n), o += 2;
+        END();
+        break;
+    }
+    default:
+        ERR(1);
+        break;
+    }
+#undef BEGIN
+#undef END
+#undef ERR
+    return 1;
+}
