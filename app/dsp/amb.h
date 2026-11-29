@@ -64,6 +64,15 @@ enum {
                                                        * bandwidth and modulation depth (%) */
     P_XFB, P_XTONE, P_TTONE, P_TLOW, P_WOW,           /* the Echoplex's feedback and tone, the tape's tone and low cut, its wow (per mille) (%) */
     P_ETOREV, P_ERET, P_XRET, P_RRET, P_DRIVE,        /* echoes to the plate, the tape's, the Echoplex's and the plate's return, the output drive (%) */
+    P_BIDX0, P_BIDXMAX, P_BIDEC0, P_BIDECSP,          /* bells: the FM index at Bell tone 0 (%) and its extra at 100 (x0.1), the index's decay (ms) at 0 and its extra at 100 */
+    P_BRING, P_BTILT, P_BSTRK0, P_BSTRK1, P_BOCTCH, P_BHUM, /* the ring (x0.1 s at middle C), how much longer low bells ring (ms a semitone), the strike's speed
+                                                       * (x0.0001) at Bell tone 0 and its extra, the octave's chance (%), the hand's lateness (x10 samples) */
+    P_LPAN0, P_LPAN1, P_LPAN2, P_LPAN3,               /* each loop: its place (%), */
+    P_LREG0, P_LREG1, P_LREG2, P_LREG3,               /* its register (MIDI), */
+    P_LIDX0, P_LIDX1, P_LIDX2, P_LIDX3,               /* its bell's index (%), */
+    P_LDEC0, P_LDEC1, P_LDEC2, P_LDEC3,               /* its decay (%), */
+    P_LRAT0, P_LRAT1, P_LRAT2, P_LRAT3,               /* its ratio's step from Bell tone's */
+    P_RAT0, P_RAT1, P_RAT2, P_RAT3, P_RAT4,           /* the five modulator ratios (x0.01) */
     P_NPARAMS
 };
 typedef struct {

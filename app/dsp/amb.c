@@ -42,6 +42,15 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Wow", 0, 20, 3},
     {"Echo>plate", 0, 100, 35}, {"Echo ret", 0, 150, 75}, {"Plex ret", 0, 150, 30}, {"Plate ret", 0, 200, 130},
     {"Drive", 10, 150, 36},
+    {"Bell idx", 0, 100, 15}, {"Bell idx+", 10, 120, 65}, {"Bell fade", 10, 2000, 350}, {"Bell fade+", 0, 6000, 2600},
+    {"Bell ring", 10, 100, 42}, {"Bell tilt", -100, 200, 60}, {"Strike", 1, 100, 4}, {"Strike+", 0, 100, 56},
+    {"Bell 8ve", 0, 60, 8}, {"Humanize", 0, 1000, 260},
+    {"Loop1 pan", -100, 100, -60}, {"Loop2 pan", -100, 100, 35}, {"Loop3 pan", -100, 100, 70}, {"Loop4 pan", -100, 100, -25},
+    {"Loop1 reg", 36, 96, 72}, {"Loop2 reg", 36, 96, 67}, {"Loop3 reg", 36, 96, 79}, {"Loop4 reg", 36, 96, 62},
+    {"Loop1 idx", 20, 300, 100}, {"Loop2 idx", 20, 300, 55}, {"Loop3 idx", 20, 300, 150}, {"Loop4 idx", 20, 300, 80},
+    {"Loop1 dec", 20, 300, 100}, {"Loop2 dec", 20, 300, 135}, {"Loop3 dec", 20, 300, 75}, {"Loop4 dec", 20, 300, 160},
+    {"Loop1 rat", -2, 2, 0}, {"Loop2 rat", -2, 2, 0}, {"Loop3 rat", -2, 2, 1}, {"Loop4 rat", -2, 2, -1},
+    {"Ratio 1", 50, 800, 100}, {"Ratio 2", 50, 800, 200}, {"Ratio 3", 50, 800, 300}, {"Ratio 4", 50, 800, 350}, {"Ratio 5", 50, 800, 477},
 };
 const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 
@@ -553,9 +562,12 @@ static bell_t bell[NBELL];
 static float bell_vol, btone;
 static int8_t loop_note[EN_NLOOP][EN_LOOP_MAX];
 static uint8_t loop_vel[EN_NLOOP][EN_LOOP_MAX], loop_pos[EN_NLOOP];
-static const uint8_t LOOP_BASE[EN_NLOOP] = {72, 67, 79, 62};     /* each loop's register */
-static const float LOOP_PAN[EN_NLOOP] = {-0.6f, 0.35f, 0.7f, -0.25f};
-static const float RATIO[5] = {1.0f, 2.0f, 3.0f, 3.5f, 4.77f};
+static uint8_t loop_base[EN_NLOOP] = {72, 67, 79, 62};           /* each loop's register */
+static float loop_pan[EN_NLOOP] = {-0.6f, 0.35f, 0.7f, -0.25f};
+static float ratio[5] = {1.0f, 2.0f, 3.0f, 3.5f, 4.77f};
+static float bell_idx0 = 0.15f, bell_idxmax = 6.5f, bell_dec0 = 0.35f, bell_decsp = 2.6f, bell_k = 1.0f, bell_tilt = 0.06f,
+             bell_strk0 = 0.0004f, bell_strk1 = 0.0056f, bell_octch = 0.08f;   /* P_BIDX0.. (bell_k: the ring, over 4.2 s) */
+static int bell_hum = 2600;
 
 /* ----------------------------------------------------------------- pulse --- */
 typedef struct {
@@ -591,7 +603,7 @@ static void scale_set(void)
 static int bell_note(int l, int off)            /* a loop slot's note, from the chord's degree */
 {
     int d = deg + off, oct = d / nsteps, s = steps[d % nsteps], base, root = par[P_ROOT], n;
-    base = LOOP_BASE[l] - ((LOOP_BASE[l] - root) % 12 + 12) % 12;   /* the root at or below the register */
+    base = loop_base[l] - ((loop_base[l] - root) % 12 + 12) % 12;   /* the root at or below the register */
     n = base + s + 12 * oct + 12 * par[P_BOCT];
     while (n > 103)
         n -= 12;
@@ -750,8 +762,8 @@ static void loop_pass(int l)                    /* the end of a pass: grow, prun
 }
 
 /* each loop its own bell: index, decay and ratio a little apart, so the four can be told apart */
-static const float LOOP_IDX[EN_NLOOP] = {1.0f, 0.55f, 1.5f, 0.8f}, LOOP_DEC[EN_NLOOP] = {1.0f, 1.35f, 0.75f, 1.6f};
-static const int8_t LOOP_RAT[EN_NLOOP] = {0, 0, 1, -1};
+static float loop_idx[EN_NLOOP] = {1.0f, 0.55f, 1.5f, 0.8f}, loop_dec[EN_NLOOP] = {1.0f, 1.35f, 0.75f, 1.6f};
+static int8_t loop_rat[EN_NLOOP] = {0, 0, 1, -1};
 
 static void bell_voice(int l, int n, float vel, int32_t wait)
 {
@@ -773,17 +785,17 @@ static void bell_voice(int l, int n, float vel, int32_t wait)
     v->loop = (uint8_t)l;
     v->cph = v->mph = 0.0f;
     v->cinc = mtof((float)n) * (1.0f / EN_SR);
-    ri = par[P_BTONE] * 5 / 101 + LOOP_RAT[l];
-    v->minc = v->cinc * RATIO[ri < 0 ? 0 : ri > 4 ? 4 : ri];
+    ri = par[P_BTONE] * 5 / 101 + loop_rat[l];
+    v->minc = v->cinc * ratio[ri < 0 ? 0 : ri > 4 ? 4 : ri];
     v->amp = vel;
-    t60 = 4.2f - (float)(n - 60) * 0.06f;       /* the low bells ring longer */
-    t60 = fm_clampf(t60, 1.6f, 5.0f) * LOOP_DEC[l];
+    t60 = 4.2f * bell_k - (float)(n - 60) * bell_tilt;       /* the low bells ring longer */
+    t60 = fm_clampf(t60, 1.6f * bell_k, 5.0f * bell_k) * loop_dec[l];
     v->adec = fm_expf(-6.9f / (t60 * EN_SR));
     /* Bell tone: 0 a round, nearly pure tone; 100 a long metallic clang (index in radians, as turns) */
-    v->idx = (0.15f + 6.5f * btone * btone) * LOOP_IDX[l] * (0.6f + 0.4f * vel) * (1.0f / FM_TWO_PI);
-    v->idec = fm_expf(-6.9f / ((0.35f + 2.6f * btone) * EN_SR));
+    v->idx = (bell_idx0 + bell_idxmax * btone * btone) * loop_idx[l] * (0.6f + 0.4f * vel) * (1.0f / FM_TWO_PI);
+    v->idec = fm_expf(-6.9f / ((bell_dec0 + bell_decsp * btone) * EN_SR));
     v->att = 0.0f;
-    p = (LOOP_PAN[l] + 1.0f) * (FM_PI / 4.0f);
+    p = (loop_pan[l] + 1.0f) * (FM_PI / 4.0f);
     v->gl = fm_cosf(p);
     v->gr = fm_sinf(p);
     v->wait = wait;
@@ -795,9 +807,9 @@ static void bell_ring(int l, int slot)
 {
     int n = bell_note(l, loop_note[l][slot]);
     float vel = (float)loop_vel[l][slot] * 0.01f;
-    int32_t wait = irand(2600);                 /* a human hand: up to 60 ms late */
+    int32_t wait = irand(bell_hum);              /* a human hand: up to 60 ms late */
     bell_voice(l, n, vel, wait);
-    if (n + 12 <= 103 && frand() < 0.08f + 0.12f * fm_maxf(arcm, 0.0f))
+    if (n + 12 <= 103 && frand() < bell_octch + 0.12f * fm_maxf(arcm, 0.0f))
         bell_voice(l, n + 12, vel * 0.4f, wait + 300 + irand(2000));   /* now and then, its octave */
 }
 
@@ -1262,6 +1274,16 @@ static void apply(int p, int v)
     case P_XRET: x_ret = (float)v / 100.0f; break;
     case P_RRET: r_ret = (float)v / 100.0f; break;
     case P_DRIVE: drive = (float)v / 100.0f; break;
+    case P_BIDX0: bell_idx0 = (float)v / 100.0f; break;
+    case P_BIDXMAX: bell_idxmax = (float)v / 10.0f; break;
+    case P_BIDEC0: bell_dec0 = (float)v / 1000.0f; break;
+    case P_BIDECSP: bell_decsp = (float)v / 1000.0f; break;
+    case P_BRING: bell_k = ((float)v / 10.0f) / 4.2f; break;
+    case P_BTILT: bell_tilt = (float)v / 1000.0f; break;
+    case P_BSTRK0: bell_strk0 = (float)v / 10000.0f; break;
+    case P_BSTRK1: bell_strk1 = (float)v / 10000.0f; break;
+    case P_BOCTCH: bell_octch = (float)v / 100.0f; break;
+    case P_BHUM: bell_hum = v * 10; break;
     case P_TUNE: tunefac = fm_exp2f((float)v * (1.0f / 1200.0f)); break;
     case P_TEMPO:
         tempo_set();
@@ -1278,7 +1300,20 @@ static void apply(int p, int v)
         if (!v)
             en_midi_out(0xB0, 123, 0);
         break;
-    default: break;
+    default:
+        if (p >= P_LPAN0 && p < P_LPAN0 + EN_NLOOP)
+            loop_pan[p - P_LPAN0] = (float)v / 100.0f;
+        else if (p >= P_LREG0 && p < P_LREG0 + EN_NLOOP)
+            loop_base[p - P_LREG0] = (uint8_t)v;
+        else if (p >= P_LIDX0 && p < P_LIDX0 + EN_NLOOP)
+            loop_idx[p - P_LIDX0] = (float)v / 100.0f;
+        else if (p >= P_LDEC0 && p < P_LDEC0 + EN_NLOOP)
+            loop_dec[p - P_LDEC0] = (float)v / 100.0f;
+        else if (p >= P_LRAT0 && p < P_LRAT0 + EN_NLOOP)
+            loop_rat[p - P_LRAT0] = (int8_t)v;
+        else if (p >= P_RAT0 && p < P_RAT0 + 5)
+            ratio[p - P_RAT0] = (float)v / 100.0f;
+        break;
     }
 }
 
@@ -1628,7 +1663,7 @@ static void render_bass(uint32_t n)
 static void render_bells(uint32_t n)
 {
     int i;
-    const float g = bell_vol * 0.62f, arate = 0.0004f + 0.0056f * fm_minf(btone * 2.0f, 1.0f);
+    const float g = bell_vol * 0.62f, arate = bell_strk0 + bell_strk1 * fm_minf(btone * 2.0f, 1.0f);
     for (i = 0; i < NBELL; i++) {
         bell_t *v = &bell[i];
         float cph = v->cph, mph = v->mph, amp = v->amp, idx = v->idx, att = v->att;

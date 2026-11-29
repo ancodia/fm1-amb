@@ -68,12 +68,14 @@ static void run(float secs)
     }
 }
 
-/* "amb_test --hash P V S": a fresh engine with param P (-1: none) at V, S seconds rendered, a hash of the audio */
-static int hash_main(int p, int v, int secs)
+/* "amb_test --hash P V S CP CV": a fresh engine with param CP (-1: none) at CV, then P (-1: none) at V, S seconds rendered, a hash of the audio */
+static int hash_main(int p, int v, int secs, int cp, int cv)
 {
     int b2, j;
     uint32_t h = 2166136261u;
     en_init();
+    if (cp >= 0)
+        en_set(cp, cv);
     if (p >= 0)
         en_set(p, v);
     en_play(1);
@@ -86,12 +88,12 @@ static int hash_main(int p, int v, int secs)
     return 0;
 }
 
-static unsigned long hash_run(const char *self, int p, int v, int secs)
+static unsigned long hash_run(const char *self, int p, int v, int secs, int cp, int cv)
 {
     char cmd[512];
     unsigned long h = 0;
     FILE *f;
-    snprintf(cmd, sizeof cmd, "\"%s\" --hash %d %d %d", self, p, v, secs);
+    snprintf(cmd, sizeof cmd, "\"%s\" --hash %d %d %d %d %d", self, p, v, secs, cp, cv);
     f = popen(cmd, "r");
     if (f) {
         if (fscanf(f, "%lu", &h) != 1)
@@ -104,8 +106,8 @@ static unsigned long hash_run(const char *self, int p, int v, int secs)
 int main(int argc, char **argv)
 {
     const char *self = argv[0];
-    if (argc == 5 && !strcmp(argv[1], "--hash"))
-        return hash_main(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]));
+    if (argc == 7 && !strcmp(argv[1], "--hash"))
+        return hash_main(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]), atoi(argv[5]), atoi(argv[6]));
     int pcs[4], n, i;
     char name[16];
 
@@ -339,13 +341,21 @@ int main(int argc, char **argv)
      * process is the one way to get the same garden twice) at its default and at each end must differ */
     {
         int p, k;
-        unsigned long base = hash_run(self, -1, 0, 30), again = hash_run(self, -1, 0, 30), base_long = hash_run(self, -1, 0, 150);
-        CHECK(base == again && base, "two fresh renders differ: the test cannot tell a setting's effect");
+        unsigned long again, first = hash_run(self, -1, 0, 30, -1, 0);
+        again = hash_run(self, -1, 0, 30, -1, 0);
+        CHECK(first == again && first, "two fresh renders differ: the test cannot tell a setting's effect");
         for (p = P_NRECIPE; p < P_NPARAMS; p++) {
-            int heard = 0, slow = p == P_BREL;      /* the bass's release is heard only when it sits a chord out */
+            /* some are heard only in a setting's company: the bass's release when it sits a chord out (long),
+             * the modulator ratios only where Bell tone picks them (the first at 0, the last at 100) */
+            int heard = 0, secs = p == P_BREL ? 150 : 30, cp = -1, cv = 0;
+            unsigned long base;
+            if (p == P_RAT0 || p == P_RAT0 + 4) {
+                cp = P_BTONE;
+                cv = p == P_RAT0 ? 0 : 100;
+            }
+            base = hash_run(self, -1, 0, secs, cp, cv);
             for (k = 0; k < 2; k++)
-                heard |= hash_run(self, p, k ? en_param_info(p)->hi : en_param_info(p)->lo, slow ? 150 : 30) !=
-                         (slow ? base_long : base);
+                heard |= hash_run(self, p, k ? en_param_info(p)->hi : en_param_info(p)->lo, secs, cp, cv) != base;
             CHECK(heard, "%s (param %d) changes nothing at either end", en_param_info(p)->name, p);
         }
     }
