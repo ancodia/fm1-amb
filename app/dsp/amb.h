@@ -73,6 +73,11 @@ enum {
     P_LDEC0, P_LDEC1, P_LDEC2, P_LDEC3,               /* its decay (%), */
     P_LRAT0, P_LRAT1, P_LRAT2, P_LRAT3,               /* its ratio's step from Bell tone's */
     P_RAT0, P_RAT1, P_RAT2, P_RAT3, P_RAT4,           /* the five modulator ratios (x0.01) */
+    P_PRISE, P_PHANG, P_PFALL, P_PBREATH,             /* pad: the breath's rise, hang and fall ends (% of it), its length (x0.1 s) */
+    P_PQ1, P_PQ2, P_PF2MIX, P_PBODY,                  /* the formants' resonance (%), the second one's level, the low-pass body (%) */
+    P_PTRI, P_PSAW, P_PSINE,                          /* Voices' waveform: triangle, saw and sine levels (%) */
+    P_RIDX0, P_RIDXB, P_RIDXS, P_RH2,                 /* Rhodes: index base, with Bright, with the breath (%), its second harmonic (%) */
+    P_PCUT, P_PSPREAD, P_PLO, P_PHI,                  /* the pad's low-pass base (Hz), its voices' spread (%), the register (MIDI) */
     P_NPARAMS
 };
 typedef struct {

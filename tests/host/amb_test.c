@@ -346,12 +346,19 @@ int main(int argc, char **argv)
         CHECK(first == again && first, "two fresh renders differ: the test cannot tell a setting's effect");
         for (p = P_NRECIPE; p < P_NPARAMS; p++) {
             /* some are heard only in a setting's company: the bass's release when it sits a chord out (long),
-             * the modulator ratios only where Bell tone picks them (the first at 0, the last at 100) */
+             * the modulator ratios only where Bell tone picks them (the first at 0, the last at 100), the pad's two colours'
+             * own settings only in that colour */
             int heard = 0, secs = p == P_BREL ? 150 : 30, cp = -1, cv = 0;
             unsigned long base;
             if (p == P_RAT0 || p == P_RAT0 + 4) {
                 cp = P_BTONE;
                 cv = p == P_RAT0 ? 0 : 100;
+            } else if (p >= P_PQ1 && p <= P_PSINE) {      /* the formants and the waveform are Voices' (Pad tone 1) */
+                cp = P_PADTONE;
+                cv = 1;
+            } else if (p >= P_RIDX0 && p <= P_RH2) {      /* and the index is the Rhodes' */
+                cp = P_PADTONE;
+                cv = 0;
             }
             base = hash_run(self, -1, 0, secs, cp, cv);
             for (k = 0; k < 2; k++)

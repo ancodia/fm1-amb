@@ -51,6 +51,11 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Loop1 dec", 20, 300, 100}, {"Loop2 dec", 20, 300, 135}, {"Loop3 dec", 20, 300, 75}, {"Loop4 dec", 20, 300, 160},
     {"Loop1 rat", -2, 2, 0}, {"Loop2 rat", -2, 2, 0}, {"Loop3 rat", -2, 2, 1}, {"Loop4 rat", -2, 2, -1},
     {"Ratio 1", 50, 800, 100}, {"Ratio 2", 50, 800, 200}, {"Ratio 3", 50, 800, 300}, {"Ratio 4", 50, 800, 350}, {"Ratio 5", 50, 800, 477},
+    {"Pad rise", 10, 60, 40}, {"Pad hang", 40, 85, 55}, {"Pad fall", 60, 100, 90}, {"Pad breath", 10, 120, 40},
+    {"Formant Q1", 10, 100, 45}, {"Formant Q2", 10, 100, 30}, {"Formant 2", 0, 100, 50}, {"Pad body", 0, 100, 45},
+    {"Wave tri", 0, 200, 140}, {"Wave saw", 0, 200, 45}, {"Wave sine", 0, 200, 60},
+    {"Rhodes idx", 0, 40, 4}, {"Rhodes br", 0, 40, 10}, {"Rhodes sw", 0, 40, 10}, {"Rhodes 2nd", 0, 60, 12},
+    {"Pad cut", 200, 4000, 700}, {"Pad spread", 0, 100, 100}, {"Pad low", 36, 60, 48}, {"Pad high", 65, 90, 77},
 };
 const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 
@@ -416,20 +421,37 @@ typedef struct {
 } pad_t;
 static pad_t pad[EN_NPAD];
 static float pad_gate, pad_gain, pad_vol, bright, swell;
+static float pad_breath = 4.0f, pad_q1 = 0.45f, pad_q2 = 0.3f, pad_f2 = 0.5f, pad_body = 0.45f, w_tri = 1.4f, w_saw = 0.45f,
+             w_sine = 0.6f, rh_i0 = 0.04f, rh_ib = 0.1f, rh_is = 0.1f, rh_h2 = 0.12f, pad_cut = 700.0f, pad_spread = 1.0f;   /* P_PBREATH.. */
 static const float PAD_PAN[EN_NPAD] = {-0.55f, -0.18f, 0.18f, 0.55f};
 static const float BREATH[EN_NPAD] = {1.0f, 1.21f, 1.43f, 1.67f};    /* unequal cycles, as 2/1's 12..20 s loops */
 static const float START_T[EN_NPAD] = {0.0f, 0.9f, 0.82f, 0.95f};    /* the first breaths overlap */
 static const float VOWEL[4][2] = {{320.0f, 800.0f}, {480.0f, 900.0f}, {730.0f, 1090.0f}, {530.0f, 1840.0f}};
 static float arcm;                              /* the slow arc, -1 sparse .. +1 full, times Motion */
 
+static float br_rise = 0.4f, br_hang = 0.55f, br_fall = 0.9f, br_k1 = 2.5f, br_k2 = 1.0f / 0.35f;   /* P_PRISE.. */
+static void breath_set(void)                    /* the three ends in order, the slopes from them (whole percents: exact) */
+{
+    int ri = par[P_PRISE], hi = par[P_PHANG], fi = par[P_PFALL];
+    if (hi < ri)
+        hi = ri;
+    if (fi < hi + 1)
+        fi = hi + 1;
+    br_rise = (float)ri / 100.0f;
+    br_hang = (float)hi / 100.0f;
+    br_fall = (float)fi / 100.0f;
+    br_k1 = 1.0f / br_rise;
+    br_k2 = 1.0f / ((float)(fi - hi) / 100.0f);
+}
+
 static float breath(float t)                    /* rise, hang, fall, a short rest */
 {
-    if (t < 0.4f)
-        return 0.5f - 0.5f * fm_cosf(FM_PI * t * 2.5f);
-    if (t < 0.55f)
+    if (t < br_rise)
+        return 0.5f - 0.5f * fm_cosf(FM_PI * t * br_k1);
+    if (t < br_hang)
         return 1.0f;
-    if (t < 0.9f)
-        return 0.5f + 0.5f * fm_cosf(FM_PI * (t - 0.55f) * (1.0f / 0.35f));
+    if (t < br_fall)
+        return 0.5f + 0.5f * fm_cosf(FM_PI * (t - br_hang) * br_k2);
     return 0.0f;
 }
 
@@ -445,7 +467,7 @@ static void svf_coefs(float *c, float f, float k)
 static void midi(uint32_t st, uint32_t d1, uint32_t d2);
 static void pad_breathe(pad_t *v, int i)        /* a new breath: its length, its strength, its note */
 {
-    float secs = (4.0f + 0.12f * swell) * BREATH[i] * (0.85f + 0.3f * frand());
+    float secs = (pad_breath + 0.12f * swell) * BREATH[i] * (0.85f + 0.3f * frand());
     v->rate = 32.0f / (secs * EN_SR);
     v->peak = 0.6f + 0.4f * frand();
     if (en_playing && v->midi_note)
@@ -525,8 +547,8 @@ static void pad_coefs(pad_t *v, int i)          /* every 32 samples: the breath,
     vw -= (float)a;
     f1 = VOWEL[a][0] + (VOWEL[a + 1][0] - VOWEL[a][0]) * vw;
     f2 = VOWEL[a][1] + (VOWEL[a + 1][1] - VOWEL[a][1]) * vw;
-    svf_coefs(v->c1, f1 * (1.0f + 0.03f * (float)i), 0.45f);
-    svf_coefs(v->c2, f2 * (1.0f - 0.02f * (float)i), 0.3f);
+    svf_coefs(v->c1, f1 * (1.0f + 0.03f * (float)i), pad_q1);
+    svf_coefs(v->c2, f2 * (1.0f - 0.02f * (float)i), pad_q2);
 }
 
 static inline float blep_saw(float t, float dt)
@@ -618,7 +640,7 @@ static void pad_retarget(void)                  /* the chord's tones to the four
     chord_nt = en_chord_tones(pool, par[P_ROOT], deg, chord_pcs);
     for (i = 0; i < EN_NPAD; i++)
         from[i] = (int)(pad[i].target + 0.5f);
-    en_voice_lead(from, chord_pcs, chord_nt, to, 48, 77);
+    en_voice_lead(from, chord_pcs, chord_nt, to, par[P_PLO], par[P_PHI] > par[P_PLO] + 11 ? par[P_PHI] : par[P_PLO] + 11);
     for (i = 0; i < EN_NPAD; i++) {             /* each voice takes its note at its next breath */
         pad[i].target = (float)to[i];
         en_chord[i] = (uint8_t)to[i];
@@ -1284,6 +1306,37 @@ static void apply(int p, int v)
     case P_BSTRK1: bell_strk1 = (float)v / 10000.0f; break;
     case P_BOCTCH: bell_octch = (float)v / 100.0f; break;
     case P_BHUM: bell_hum = v * 10; break;
+    case P_PRISE:
+    case P_PHANG:
+    case P_PFALL: breath_set(); break;
+    case P_PBREATH: pad_breath = (float)v / 10.0f; break;
+    case P_PQ1: pad_q1 = (float)v / 100.0f; break;
+    case P_PQ2: pad_q2 = (float)v / 100.0f; break;
+    case P_PF2MIX: pad_f2 = (float)v / 100.0f; break;
+    case P_PBODY: pad_body = (float)v / 100.0f; break;
+    case P_PTRI: w_tri = (float)v / 100.0f; break;
+    case P_PSAW: w_saw = (float)v / 100.0f; break;
+    case P_PSINE: w_sine = (float)v / 100.0f; break;
+    case P_RIDX0: rh_i0 = (float)v / 100.0f; break;
+    case P_RIDXB: rh_ib = (float)v / 100.0f; break;
+    case P_RIDXS: rh_is = (float)v / 100.0f; break;
+    case P_RH2: rh_h2 = (float)v / 100.0f; break;
+    case P_PCUT: pad_cut = (float)v; break;
+    case P_PSPREAD:
+        pad_spread = (float)v / 100.0f;
+        {
+            int i;
+            for (i = 0; i < EN_NPAD; i++)
+                pad[i].pan = PAD_PAN[i] * pad_spread;
+        }
+        break;
+    case P_PLO:
+    case P_PHI:
+        if (nsteps) {
+            pad_retarget();
+            pad_handoff();
+        }
+        break;
     case P_TUNE: tunefac = fm_exp2f((float)v * (1.0f / 1200.0f)); break;
     case P_TEMPO:
         tempo_set();
@@ -1389,7 +1442,7 @@ void en_init(void)
     }
     for (i = 0; i < EN_NPAD; i++) {
         pad[i].note = pad[i].target = (float)(50 + 7 * i);
-        pad[i].pan = PAD_PAN[i];
+        pad[i].pan = PAD_PAN[i] * pad_spread;
         pad[i].amp = 0.0f;
         pad[i].ph[0] = 0.0f;
         pad[i].ph[1] = 0.37f;
@@ -1530,7 +1583,7 @@ static float plp[4];
 
 static void pad_bus(uint32_t n)
 {
-    const float fc = fm_clampf(700.0f * fm_exp2f(bright * 0.03f + 0.6f * arcm), 300.0f, 9000.0f);
+    const float fc = fm_clampf(pad_cut * fm_exp2f(bright * 0.03f + 0.6f * arcm), 300.0f, 9000.0f);
     const float c = 1.0f - fm_expf(-FM_TWO_PI * fc * (1.0f / EN_SR));
     uint32_t j;
     for (j = 0; j < n; j++) {
@@ -1579,11 +1632,11 @@ static void render_pad(uint32_t n)
                 br = breath(v->t);
                 tgt = br * v->peak * pad_gain * v->hf;
                 /* the Rhodes blooms: more overtones as the breath swells (index in turns) */
-                idx = (0.04f + 0.1f * bright * 0.01f + 0.1f * br) * (1.0f + 0.4f * arcm);
+                idx = (rh_i0 + rh_ib * bright * 0.01f + rh_is * br) * (1.0f + 0.4f * arcm);
             }
             if (!v->voices) {                    /* FM, the modulator at the carrier's pitch: a Rhodes */
                 float m = sine(p0) * idx;
-                x = (sine(p0 + m + 1.0f) + 0.12f * sine(2.0f * p0)) * 1.2f;   /* one carrier: no beating */
+                x = (sine(p0 + m + 1.0f) + rh_h2 * sine(2.0f * p0)) * 1.2f;   /* one carrier: no beating */
                 p0 += v->inc[0];
                 if (p0 >= 1.0f)
                     p0 -= 1.0f;
@@ -1594,7 +1647,7 @@ static void render_pad(uint32_t n)
                 continue;
             }
             /* as Discreet Music's Synthi: a mellow triangle (a sine's neighbour), a little saw in it */
-            x = (p0 < 0.5f ? 4.0f * p0 - 1.0f : 3.0f - 4.0f * p0) * 1.4f + 0.45f * blep_saw(p0, v->inc[0]) + 0.6f * sine(p0);
+            x = (p0 < 0.5f ? 4.0f * p0 - 1.0f : 3.0f - 4.0f * p0) * w_tri + w_saw * blep_saw(p0, v->inc[0]) + w_sine * sine(p0);
             p0 += v->inc[0];
             if (p0 >= 1.0f)
                 p0 -= 1.0f;
@@ -1612,7 +1665,7 @@ static void render_pad(uint32_t n)
             s3 = 2.0f * v2 - s3;
             b2 = v1 * v->c2[3];
             amp += (tgt - amp) * 0.01f;
-            x = (b1 + 0.5f * b2 + 0.45f * l1) * amp;
+            x = (b1 + pad_f2 * b2 + pad_body * l1) * amp;
             padl[j] += x * gl;                   /* to the pad's bus: smoothed and chorused below */
             padr[j] += x * gr;
         }
