@@ -36,6 +36,7 @@ void project_defaults(void)
     memset(&proj, 0, sizeof proj);
     proj.magic = PROJ_MAGIC;
     proj.format = PROJ_FORMAT;
+    proj.npar = P_NPARAMS;
     for (i = 0; i < NPIECES; i++)
         recipe(i, &proj.slot[i]);
     for (i = 0; i < P_NPARAMS; i++)
@@ -76,9 +77,10 @@ static int project_valid(void)                  /* an older format: the recipes 
     return 1;
 }
 
-/* format 3 (0.9 before the layer pages): 23 settings a piece. Carried over: each piece's own, the
- * new ones from its recipe */
+/* The older formats: format 3 (0.9 before the layer pages) saved 23 settings a piece, format 4 the 28 up to Hats.
+ * Carried over: each piece's own, the new ones from its recipe */
 #define V3_NPARAMS (P_PADTONE + 1)
+#define V4_NPARAMS (P_HATS + 1)
 typedef struct {
     int16_t par[V3_NPARAMS];
     uint16_t pool;
@@ -91,25 +93,71 @@ typedef struct {
     slot_v3_t slot[NPIECES];
     uint8_t rsv[16];
 } project_v3_t;
+typedef struct {
+    int16_t par[V4_NPARAMS];
+    uint16_t pool;
+} slot_v4_t;
+typedef struct {
+    uint32_t magic, format;
+    int16_t par[V4_NPARAMS];
+    uint16_t pool;
+    uint8_t leds, piece, rsv0[2];
+    slot_v4_t slot[NPIECES];
+    uint8_t rsv[16];
+} project_v4_t;
 
-static void from_v3(const project_v3_t *o)
+/* an older project: its n settings (the playing piece's, and each slot's) over the recipes */
+static void from_old(int n, const int16_t *cur, uint16_t pool, uint8_t leds, uint8_t piece, const int16_t *slot_par,
+                     const uint16_t *slot_pool, int stride)
 {
     slot_t r;
     int i, p;
     proj.magic = PROJ_MAGIC;
     proj.format = PROJ_FORMAT;
-    proj.pool = o->pool;
-    proj.leds = o->leds;
-    proj.piece = o->piece < NPIECES ? o->piece : 0;
+    proj.npar = P_NPARAMS;
+    proj.pool = pool;
+    proj.leds = leds;
+    proj.piece = piece < NPIECES ? piece : 0;
     for (i = 0; i < NPIECES; i++) {
         recipe(i, &r);
         for (p = 0; p < P_NPARAMS; p++)
-            proj.slot[i].par[p] = p < V3_NPARAMS ? o->slot[i].par[p] : r.par[p];
-        proj.slot[i].pool = o->slot[i].pool;
+            proj.slot[i].par[p] = p < n ? slot_par[i * stride + p] : r.par[p];
+        proj.slot[i].pool = slot_pool[i];
     }
     recipe(proj.piece, &r);
     for (p = 0; p < P_NPARAMS; p++)
-        proj.par[p] = p < V3_NPARAMS ? o->par[p] : r.par[p];
+        proj.par[p] = p < n ? cur[p] : r.par[p];
+}
+
+static void from_v3(const project_v3_t *o)
+{
+    uint16_t sp[NPIECES];
+    int i;
+    for (i = 0; i < NPIECES; i++)
+        sp[i] = o->slot[i].pool;
+    from_old(V3_NPARAMS, o->par, o->pool, o->leds, o->piece, o->slot[0].par, sp, (int)(sizeof o->slot[0] / 2));
+}
+
+static void from_v4(const project_v4_t *o)
+{
+    uint16_t sp[NPIECES];
+    int i;
+    for (i = 0; i < NPIECES; i++)
+        sp[i] = o->slot[i].pool;
+    from_old(V4_NPARAMS, o->par, o->pool, o->leds, o->piece, o->slot[0].par, sp, (int)(sizeof o->slot[0] / 2));
+}
+
+/* settings this build has and the saved project (format 5) does not: their defaults, everywhere */
+static void fill_new(void)
+{
+    int i, p;
+    for (p = proj.npar; p < P_NPARAMS; p++) {
+        proj.par[p] = en_param_info(p)->def;
+        for (i = 0; i < NPIECES; i++)
+            proj.slot[i].par[p] = en_param_info(p)->def;
+    }
+    if (proj.npar < P_NPARAMS)
+        proj.npar = P_NPARAMS;
 }
 
 int project_load(void)
@@ -117,14 +165,23 @@ int project_load(void)
     static union {
         project_t now;
         project_v3_t v3;
+        project_v4_t v4;
     } buf;
     int n;
     memset(&buf, 0, sizeof buf);
     n = plat_store_load(OBJ_PROJ, &buf, sizeof buf);
-    if (n >= 8 && buf.now.magic == PROJ_MAGIC && buf.now.format == 3u)
+    if (n >= 8 && buf.now.magic == PROJ_MAGIC && buf.now.format == 3u) {
         from_v3(&buf.v3);
-    else
+    } else if (n >= 8 && buf.now.magic == PROJ_MAGIC && buf.now.format == 4u) {
+        from_v4(&buf.v4);
+    } else {
         proj = buf.now;
+        if (n >= 8 && proj.magic == PROJ_MAGIC && proj.format == PROJ_FORMAT && proj.npar >= V4_NPARAMS &&
+            proj.npar <= PROJ_NPAR_MAX)
+            fill_new();
+        else
+            proj.format = 0;
+    }
     if (n >= 8 && project_valid())
         return 0;
     project_defaults();

@@ -1,0 +1,16 @@
+# a project saved before the project grew (format 4: 28 settings, no count) loads with them; a setting added
+# since takes its default; saved again it is format 5, and reloads whole
+wait 300
+turn PRESET 3
+expect piece 3
+storev4 41
+reboot
+wait 300
+expect piece 3
+expect par0 41
+expect par27 65
+tap SAVE
+reboot
+wait 300
+expect par0 41
+expect par27 65

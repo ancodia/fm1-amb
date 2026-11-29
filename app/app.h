@@ -20,25 +20,28 @@
 enum { OBJ_PROJ, OBJ_PANEL, OBJ_NOBJ };
 #define APP_STORE_MAP {0xFC000u, 0xDC000u}
 #define PROJ_MAGIC 0x314F4E45u           /* "ENO1" */
-#define PROJ_FORMAT 4u                   /* 4: the bass's and the pulse's own settings (3 is carried over;
-                                          * older formats give the recipes) */
+#define PROJ_FORMAT 5u                   /* 5: room for PROJ_NPAR_MAX settings and the count saved, so a new setting
+                                          * needs no new format (3 and 4 are carried over; older give the recipes) */
+#define PROJ_NPAR_MAX 160                /* settings a piece can hold (P_NPARAMS must not pass it) */
 #define NPIECES EN_NPIECES
 
+_Static_assert(P_NPARAMS <= PROJ_NPAR_MAX, "more settings than the project has room for");
 typedef struct {
-    int16_t par[P_NPARAMS];
+    int16_t par[PROJ_NPAR_MAX];
     uint16_t pool;
 } slot_t;
 
 typedef struct {
     uint32_t magic, format;
-    int16_t par[P_NPARAMS];              /* the piece playing, as it is now (amb.h P_*) */
+    int16_t par[PROJ_NPAR_MAX];          /* the piece playing, as it is now (amb.h P_*) */
     uint16_t pool;                       /* its scale, relative to the root (bit 0 = the root) */
     uint8_t leds;                        /* lights: 0 off, 1 keys and the buttons' glow, 2 keys only */
     uint8_t piece;                       /* which piece */
-    uint8_t rsv0[2];
+    uint16_t npar;                       /* how many settings were saved: those after it take their defaults */
     slot_t slot[NPIECES];                /* every piece as it was left (Tune and MIDI out are global) */
     uint8_t rsv[16];                     /* room to grow */
 } project_t;
+_Static_assert(sizeof(project_t) <= 3840, "the project must fit one stored object (plat.h PLAT_STORE_MAX)");
 
 extern project_t proj;
 
