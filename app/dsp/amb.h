@@ -78,6 +78,9 @@ enum {
     P_PTRI, P_PSAW, P_PSINE,                          /* Voices' waveform: triangle, saw and sine levels (%) */
     P_RIDX0, P_RIDXB, P_RIDXS, P_RH2,                 /* Rhodes: index base, with Bright, with the breath (%), its second harmonic (%) */
     P_PCUT, P_PSPREAD, P_PLO, P_PHI,                  /* the pad's low-pass base (Hz), its voices' spread (%), the register (MIDI) */
+    P_KLVL, P_CLVL, P_OLVL, P_HMETAL, P_HNOISE,       /* pulse: the thump's, the closed and open hats' level (%), the hats' metal and noise (%) */
+    P_GBREST, P_GLREST, P_ARCT,                       /* generative: the bass's and the loops' chance to rest with Evolve (%), the arc's time to turn (s) */
+    P_CW0, P_CW1, P_CW2, P_CW3, P_CW4, P_CW5, P_CW6,  /* how often the chord moves to each degree of a seven-note scale (x0.1) */
     P_NPARAMS
 };
 typedef struct {

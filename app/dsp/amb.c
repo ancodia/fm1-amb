@@ -56,6 +56,11 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Wave tri", 0, 200, 140}, {"Wave saw", 0, 200, 45}, {"Wave sine", 0, 200, 60},
     {"Rhodes idx", 0, 40, 4}, {"Rhodes br", 0, 40, 10}, {"Rhodes sw", 0, 40, 10}, {"Rhodes 2nd", 0, 60, 12},
     {"Pad cut", 200, 4000, 700}, {"Pad spread", 0, 100, 100}, {"Pad low", 36, 60, 48}, {"Pad high", 65, 90, 77},
+    {"Kick lvl", 0, 200, 100}, {"Closed lvl", 0, 200, 20}, {"Open lvl", 0, 200, 14}, {"Hat metal", 0, 100, 50},
+    {"Hat noise", 0, 100, 60},
+    {"Bass rest", 0, 100, 30}, {"Loop rest", 0, 100, 15}, {"Arc time", 5, 120, 35},
+    {"Move I", 0, 100, 40}, {"Move II", 0, 100, 20}, {"Move III", 0, 100, 10}, {"Move IV", 0, 100, 30},
+    {"Move V", 0, 100, 30}, {"Move VI", 0, 100, 30}, {"Move VII", 0, 100, 4},
 };
 const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 
@@ -301,7 +306,7 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 /* ------------------------------------------------------------ commands --- */
 enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW };
 #define QN 256u                                /* a power of two; project_apply posts every param at once */
-_Static_assert(QN >= 2u * P_NPARAMS + 16u, "the command queue must hold a whole project_apply burst");
+_Static_assert(QN >= P_NPARAMS + 16u, "the command queue must hold a whole project_apply burst");
 static uint32_t q[QN];
 static volatile uint32_t q_w, q_r;
 static void post(uint32_t c, int a, int b)
@@ -601,6 +606,7 @@ static drum_t drum[EN_NDRUM];
 static uint8_t drum_pos[EN_NDRUM];
 static uint32_t drum_pat[EN_NDRUM];
 static float pulse_vol, swing, hat_f = 0.9f, hat_open = 0.42f;
+static float kick_lvl = 1.0f, closed_lvl = 0.2f, open_lvl = 0.14f, hat_metal = 0.5f, hat_noise = 0.6f;   /* P_KLVL.. */
 static float kick_drop = 2.2f, kick_glide = 0.0012f, kick_t = 0.45f, hat_t = 0.06f, choke_t = 0.02f;   /* P_KDROP.. */
 static float step_len, pulse_left;               /* a sixteenth, in samples; to the next MIDI clock pulse */
 static uint32_t noise = 22222u;
@@ -670,13 +676,15 @@ static void drift_reset(void)
     fifth_done = 0;
 }
 
+static float move_w[7] = {4.0f, 2.0f, 1.0f, 3.0f, 3.0f, 3.0f, 0.4f};   /* P_CW0.. */
+static float rest_bass = 0.3f, rest_loop = 0.15f, arc_k = 1.0f / (35.0f * EN_SR);   /* P_GBREST.. */
+
 static void chord_change(void)                  /* to another degree: the near, strong moves first */
 {
-    static const float W7[7] = {4.0f, 2.0f, 1.0f, 3.0f, 3.0f, 3.0f, 0.4f};
     float w[12], sum = 0.0f, r;
     int i;
     for (i = 0; i < nsteps; i++) {
-        w[i] = i == deg ? 0.0f : nsteps == 7 ? W7[i] : i == 0 ? 3.0f : 1.5f;
+        w[i] = i == deg ? 0.0f : nsteps == 7 ? move_w[i] : i == 0 ? 3.0f : 1.5f;
         sum += w[i];
     }
     r = frand() * sum;
@@ -692,7 +700,7 @@ static void chord_change(void)                  /* to another degree: the near, 
     pad_leave();
     bass_to(chord_pcs[0]);
     /* Evolve: the bass sometimes sits a chord out, more often when the arc is sparse */
-    bass.rest = frand() < evolve * 0.3f + 0.25f * fm_maxf(-arcm, 0.0f);
+    bass.rest = frand() < evolve * rest_bass + 0.25f * fm_maxf(-arcm, 0.0f);
     drift_reset();
 }
 
@@ -767,7 +775,7 @@ static void loop_pass(int l)                    /* the end of a pass: grow, prun
         loop_add(l);
     for (; c > t && (s = loop_pick(l)) >= 0; c--)
         loop_note[l][s] = -1;
-    loop_rest[l] = frand() < evolve * 0.15f + 0.15f * fm_maxf(-arcm, 0.0f);
+    loop_rest[l] = frand() < evolve * rest_loop + 0.15f * fm_maxf(-arcm, 0.0f);
     if (frand() < evolve * 0.7f && (s = loop_pick(l)) >= 0) {
         if (frand() < 0.5f) {
             loop_note[l][s] = (int8_t)rand_offset();             /* another note */
@@ -1337,6 +1345,14 @@ static void apply(int p, int v)
             pad_handoff();
         }
         break;
+    case P_KLVL: kick_lvl = (float)v / 100.0f; break;
+    case P_CLVL: closed_lvl = (float)v / 100.0f; break;
+    case P_OLVL: open_lvl = (float)v / 100.0f; break;
+    case P_HMETAL: hat_metal = (float)v / 100.0f; break;
+    case P_HNOISE: hat_noise = (float)v / 100.0f; break;
+    case P_GBREST: rest_bass = (float)v / 100.0f; break;
+    case P_GLREST: rest_loop = (float)v / 100.0f; break;
+    case P_ARCT: arc_k = 1.0f / ((float)v * EN_SR); break;
     case P_TUNE: tunefac = fm_exp2f((float)v * (1.0f / 1200.0f)); break;
     case P_TEMPO:
         tempo_set();
@@ -1354,7 +1370,9 @@ static void apply(int p, int v)
             en_midi_out(0xB0, 123, 0);
         break;
     default:
-        if (p >= P_LPAN0 && p < P_LPAN0 + EN_NLOOP)
+        if (p >= P_CW0 && p < P_CW0 + 7)
+            move_w[p - P_CW0] = (float)v / 10.0f;
+        else if (p >= P_LPAN0 && p < P_LPAN0 + EN_NLOOP)
             loop_pan[p - P_LPAN0] = (float)v / 100.0f;
         else if (p >= P_LREG0 && p < P_LREG0 + EN_NLOOP)
             loop_base[p - P_LREG0] = (uint8_t)v;
@@ -1779,7 +1797,7 @@ static void render_hat(drum_t *v, uint32_t n, float g, float pl, float pr)
             in += v->mph[k] < 0.5f ? 0.25f : -0.25f;
         }
         noise = noise * 1664525u + 1013904223u;
-        in = 0.5f * in + 0.6f * (float)(int32_t)noise * (1.0f / 2147483648.0f);
+        in = hat_metal * in + hat_noise * (float)(int32_t)noise * (1.0f / 2147483648.0f);
         hp = in - x2 - 0.8f * x1;
         x1 += hat_f * hp;
         x2 += hat_f * x1;
@@ -1807,7 +1825,7 @@ static void render_drums(uint32_t n)
     if (v->on) {
         float ph = v->ph, inc = v->inc, amp = v->amp, att = v->att;
         for (j = 0; j < n; j++) {
-            float x = sine(ph) * amp * att * g;
+            float x = sine(ph) * amp * att * (g * kick_lvl);
             mixl[j] += x;
             mixr[j] += x;
             rsend[j] += x * 0.1f;
@@ -1824,8 +1842,8 @@ static void render_drums(uint32_t n)
         v->att = att;
         v->on = amp > 0.0005f;
     }
-    render_hat(&drum[1], n, g * 0.2f, 0.6f, 1.0f);    /* closed: a little right */
-    render_hat(&drum[2], n, g * 0.14f, 1.0f, 0.7f);   /* open: a little left */
+    render_hat(&drum[1], n, g * closed_lvl, 0.6f, 1.0f);    /* closed: a little right */
+    render_hat(&drum[2], n, g * open_lvl, 1.0f, 0.7f);   /* open: a little left */
 }
 
 static void render_chunk(int32_t *out, uint32_t n, float gain)
@@ -1866,7 +1884,7 @@ static void control(uint32_t n)                 /* once a chunk: the slow things
         arc_left -= n;
     }
     if (en_playing)
-        arc += (fm_clampf(arc_tgt, -1.0f, 1.0f) - arc) * (float)n * (1.0f / (35.0f * EN_SR));
+        arc += (fm_clampf(arc_tgt, -1.0f, 1.0f) - arc) * (float)n * arc_k;
     arcm = arc * motion;
     en_arc = arcm;
     pl_decay += ((en_frozen ? 0.9995f : pl_decay_t) - pl_decay) * 0.002f;

@@ -349,6 +349,7 @@ int main(int argc, char **argv)
              * the modulator ratios only where Bell tone picks them (the first at 0, the last at 100), the pad's two colours'
              * own settings only in that colour */
             int heard = 0, secs = p == P_BREL ? 150 : 30, cp = -1, cv = 0;
+            int slow = p == P_GBREST || (p >= P_CW0 && p <= P_CW0 + 6);
             unsigned long base;
             if (p == P_RAT0 || p == P_RAT0 + 4) {
                 cp = P_BTONE;
@@ -358,6 +359,11 @@ int main(int argc, char **argv)
                 cv = 1;
             } else if (p >= P_RIDX0 && p <= P_RH2) {      /* and the index is the Rhodes' */
                 cp = P_PADTONE;
+                cv = 0;
+            }
+            if (slow) {                                   /* the chord's choices: many changes (Drift 0), the 7-note Dorian */
+                secs = 300;
+                cp = P_DRIFT;
                 cv = 0;
             }
             base = hash_run(self, -1, 0, secs, cp, cv);
