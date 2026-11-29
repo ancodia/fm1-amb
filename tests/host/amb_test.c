@@ -104,9 +104,30 @@ static unsigned long hash_run(const char *self, int p, int v, int secs, int cp, 
     return h;
 }
 
+/* "amb_test --map": the settings as a markdown table (docs/REMOTE.md's, tools/gen_remote_doc.sh) */
+static int map_main(void)
+{
+    int p;
+    printf("| # | Setting | Group | Range | Default | CC | NRPN |\n|---|---|---|---|---|---|---|\n");
+    for (p = 0; p < P_NPARAMS; p++) {
+        const en_param_t *pi = en_param_info(p);
+        int cc = rc_cc_of(p);
+        char cs[8];
+        if (cc >= 0)
+            snprintf(cs, sizeof cs, "%d", cc);
+        else
+            snprintf(cs, sizeof cs, "-");
+        printf("| %d | %s | %s | %d..%d | %d | %s | %d/%d |\n", p, pi->name, RC_GROUP_NAME[rc_group(p)], pi->lo, pi->hi, pi->def,
+               cs, p >> 7, p & 0x7F);
+    }
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     const char *self = argv[0];
+    if (argc == 2 && !strcmp(argv[1], "--map"))
+        return map_main();
     if (argc == 7 && !strcmp(argv[1], "--hash"))
         return hash_main(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]), atoi(argv[5]), atoi(argv[6]));
     int pcs[4], n, i;
