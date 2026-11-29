@@ -40,25 +40,25 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Root", "Tune", "MIDI out", "Lights"},
 };
 
-/* the screen's colours: the cover of Ambient 1: Music for Airports (1978), as the web app and the site.
- * The map's paper, its ink; the land's greens for the pad (the chord) and the scale, its rivers for the
- * bells; the bass and the pulse in darker inks. Each layer has a pale tint for the shapes at rest. */
-#define K_BG RGB(246, 238, 181)
-#define K_PANEL RGB(255, 251, 224)
-#define K_LINE RGB(208, 214, 150)
-#define K_DIM RGB(112, 106, 58)
-#define K_TEXT RGB(29, 27, 2)
-#define K_ACC RGB(64, 128, 124)          /* the accent: the page, the knob being turned, a message's word */
-#define K_BELL RGB(84, 153, 149)
-#define K_BELL_T RGB(176, 214, 206)
-#define K_PAD RGB(112, 142, 62)
-#define K_PAD_T RGB(208, 220, 146)
-#define K_PULSE RGB(70, 66, 28)
-#define K_PULSE_T RGB(214, 214, 160)
-#define K_BASS RGB(138, 128, 52)
-#define K_BASS_T RGB(222, 218, 160)
-#define K_FROST RGB(60, 132, 160)
-#define K_FROST_T RGB(170, 210, 216)
+/* the screen's colours: dark, for a dim room and a glance that does not glare. Near-black paper, light ink; the layers keep
+ * the hues of the cover of Ambient 1: Music for Airports (1978): the pad's greens, the bells' river, the bass in ochre,
+ * the pulse in sand. Each layer has a dark tint for the shapes at rest, and the layer's own colour for the ones that sound. */
+#define K_BG RGB(13, 15, 16)
+#define K_PANEL RGB(27, 31, 31)
+#define K_LINE RGB(48, 56, 52)
+#define K_DIM RGB(128, 134, 118)
+#define K_TEXT RGB(222, 224, 206)
+#define K_ACC RGB(94, 182, 176)          /* the accent: the page, the knob being turned, a message's word */
+#define K_BELL RGB(96, 176, 170)
+#define K_BELL_T RGB(26, 50, 48)
+#define K_PAD RGB(142, 184, 84)
+#define K_PAD_T RGB(34, 46, 24)
+#define K_PULSE RGB(214, 190, 132)
+#define K_PULSE_T RGB(52, 46, 30)
+#define K_BASS RGB(196, 168, 74)
+#define K_BASS_T RGB(48, 42, 20)
+#define K_FROST RGB(96, 172, 204)
+#define K_FROST_T RGB(24, 44, 52)
 
 static struct {
     uint8_t view;
@@ -635,7 +635,7 @@ static int batt(void) { return batt_host > -2 ? batt_host : plat_battery(); }
 #else
 #define batt() plat_battery()
 #endif
-#define K_LOW RGB(196, 84, 52)                 /* the battery at one bar or none */
+#define K_LOW RGB(228, 98, 64)                 /* the battery at one bar or none */
 #define BATT_W 20                              /* the body 18 wide and its nub */
 /* lying down at the header's right, its middle on the beat light's: three bars, rust at one or none; a
  * bolt instead on USB power; nothing until it is read */
