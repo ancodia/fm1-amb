@@ -183,6 +183,8 @@ export const LAYERS = [
       c("MIDI out", "Send notes", "onoff", "Sends the generated notes out over MIDI.", { toggle: true }),
       c("Ctl chan", "Control channel", "chan", "The MIDI channel the editor and your DAW use to change settings."),
       c("CC out", "Echo changes", "onoff", "Sends panel changes out so the editor and DAW lanes follow.", { toggle: true })] },
+    { t: "Sound out", h: "The FM-1 always sends its sound over USB-C as a USB audio input, for your computer to record or play.", c: [
+      c("Audio out", "Output", "onoff", "USB only turns the speaker and headphones off while a computer is connected: the sound goes over USB, and the MASTER knob sets its level. Unplugged, the speaker plays again.", { toggle: true, names: ["Speaker + USB", "USB only"] })] },
   ] },
 ];
 

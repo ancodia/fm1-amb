@@ -97,4 +97,14 @@ for (let m = 1; m < MACHINES.length; m++) {
 }
 check(kitSettings(KITS[0], true).filter(([n]) => /T[123] (machine|pitch|follow|decay|sweep|sweep t|colour|shape|tone|level|pan|reverb|echo|chokes|note)$/.test(n)).every(([n, v]) => v === byName.get(n).def), "the first kit is the firmware's defaults (its sounds)");
 check(TRACK_NOTE.every((v, i) => v === byName.get(`T${i + 1} note`).def), "the tracks' usual notes are the defaults");
+{ // USB audio: the FM-1 is picked by name; a recording is a valid 16-bit stereo WAV; the Audio out setting is placed
+  const { pickInput, wavBlob } = await import("../../web/editor/listen.js");
+  const ins = [{ kind: "audioinput", label: "Default", deviceId: "a" }, { kind: "audiooutput", label: "AMB-1 FM-1", deviceId: "o" }, { kind: "audioinput", label: "AMB-1 FM-1 Analog Stereo", deviceId: "b" }];
+  check(pickInput(ins)?.deviceId === "b" && pickInput(ins.slice(0, 2)) === null, "the FM-1's audio input is picked by name, an output is not");
+  const w = new Uint8Array(await wavBlob([[Float32Array.of(0, 1, -1), Float32Array.of(0.5, 2, -2)]], 44100).arrayBuffer()), dv = new DataView(w.buffer);
+  check(w.length === 44 + 12 && String.fromCharCode(...w.slice(0, 4)) === "RIFF" && dv.getUint32(40, true) === 12 && dv.getUint16(22, true) === 2 && dv.getUint32(24, true) === 44100, "the WAV header");
+  check(dv.getInt16(44 + 4, true) === 32767 && dv.getInt16(44 + 6, true) === 32767 && dv.getInt16(44 + 10, true) === -32767 && dv.getInt16(44 + 2, true) === 16384, "the WAV samples, clipped");
+  check(byName.get("Audio out")?.global && byName.get("Audio out").hi === 1, "Audio out is a global on/off setting");
+  check(placed().includes("Audio out"), "Audio out is placed in the layout");
+}
 console.log(fails ? "EDITOR TESTS FAILED" : "editor ok"); process.exit(fails ? 1 : 0);

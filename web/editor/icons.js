@@ -8,6 +8,8 @@ const P = {
   pulse: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7" opacity=".5"/><circle cx="12" cy="12" r="10.500" opacity=".25"/>',
   space: '<path d="M3 12c0-5 4-9 9-9"/><path d="M7 12c0-2.800 2.200-5 5-5"/><circle cx="12" cy="12" r="1.600"/><path d="M12 21c5 0 9-4 9-9"/><path d="M12 17c2.800 0 5-2.200 5-5"/>',
   device: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+  listen: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.500"/><rect x="17" y="14" width="4" height="6" rx="1.500"/>',
+  record: '<circle cx="12" cy="12" r="6"/>',
   speaker: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9c1.500 1.500 1.500 4.500 0 6M18.500 6.500c3 3 3 8 0 11"/>',
   muted: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>',
   solo: '<circle cx="12" cy="12" r="9"/><path d="M15 9c-1-1.200-5-1.500-5 0.800s5 1.400 5 3.700-4 2-5 .8"/>',

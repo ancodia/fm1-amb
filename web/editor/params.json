@@ -260,5 +260,6 @@
 {"i":258,"name":"T6 acc hi","group":5,"global":0,"retired":0,"cc":127,"lo":0,"hi":255,"def":0},
 {"i":259,"name":"T6 steps","group":5,"global":0,"retired":0,"cc":127,"lo":1,"hi":16,"def":16},
 {"i":260,"name":"T6 gen hits","group":5,"global":0,"retired":0,"cc":127,"lo":0,"hi":16,"def":0},
-{"i":261,"name":"T6 gen turn","group":5,"global":0,"retired":0,"cc":127,"lo":0,"hi":15,"def":0}
+{"i":261,"name":"T6 gen turn","group":5,"global":0,"retired":0,"cc":127,"lo":0,"hi":15,"def":0},
+{"i":262,"name":"Audio out","group":0,"global":1,"retired":0,"cc":127,"lo":0,"hi":1,"def":0}
 ]}

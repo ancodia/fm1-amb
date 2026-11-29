@@ -3,6 +3,7 @@
 // what the panel changes comes back and moves the controls. Pieces to and from JSON.
 import * as P from "./proto.js";
 import { Sim, connect, readTable, readValues } from "./device.js";
+import { Listener } from "./listen.js";
 import { LAYERS, LOOPS, MUTES, LEVELS, FMT, CHOICE, others, KIT_NAMES } from "./layout.js";
 import { renderKit } from "./kit.js";
 import { icon } from "./icons.js";
@@ -49,7 +50,7 @@ function control(d, color) {
   const out = el("output");
   const opt = d.o || {};
   if (opt.toggle) {
-    const tg = el("span", "tg"), names = d.f === "tone" ? ["Rhodes", "Voices"] : ["Off", "On"];
+    const tg = el("span", "tg"), names = opt.names || (d.f === "tone" ? ["Rhodes", "Voices"] : ["Off", "On"]);
     const bs = names.map((nm, k) => { const b = el("button", "", nm); b.type = "button"; b.onclick = (e) => { e.preventDefault(); put(d.n, k); }; tg.append(b); return b; });
     row.append(l, tg);
     reg(d.n, (v) => { bs.forEach((b, k) => b.setAttribute("aria-pressed", String(v === k))); row.classList.toggle("changed", v !== p.def); });
@@ -181,7 +182,7 @@ async function open(d) {
     d.onEcho((i, v) => setValue(i, v, false));
     muteUser = MUTES.map(([n]) => (val(n) ? 1 : 0)); solo = -1;
     const sel = $("#piece"); sel.textContent = ""; for (let k = 0; k < table.npieces; k++) sel.append(new Option("Piece " + (k + 1), k));
-    $("#conn").hidden = true; $("#tools").hidden = false; $("#body").hidden = false; $("#hint").hidden = false;
+    L.stop(); $("#listen").hidden = d instanceof Sim; listenUi(); $("#conn").hidden = true; $("#tools").hidden = false; $("#body").hidden = false; $("#hint").hidden = false;
     rail(); mixer(); show(current);
     status(`${d.name}: ${table.params.length} settings.` + (table.version < 2 ? " This firmware is older than the editor: install the latest for the drum kit." : ""));
   } catch (e) { status(e.message, true); }
@@ -212,6 +213,33 @@ $("#load").onchange = async (e) => {
     status(`Loaded ${n} settings from ${f.name}.`);
   } catch (err) { status(err.message, true); }
   e.target.value = "";
+};
+// ---- listening: the FM-1's USB audio, played here (and recorded)
+const L = new Listener(); let meterOn = false;
+function meter() {
+  if (!L.on) { meterOn = false; document.querySelectorAll("#meter i").forEach((i) => i.style.setProperty("--v", 0)); return; }
+  L.level().forEach((v, k) => document.querySelectorAll("#meter i")[k].style.setProperty("--v", Math.min(1, v)));
+  requestAnimationFrame(meter);
+}
+function listenUi() {
+  $("#lbtn").innerHTML = icon("listen", 16) + (L.on ? "Listening" : "Listen"); $("#lbtn").setAttribute("aria-pressed", String(L.on));
+  $("#lctl").hidden = !L.on; $("#rbtn").innerHTML = icon("record", 16) + (L.recording ? "Stop and save" : "Record"); $("#rbtn").classList.toggle("rec", L.recording);
+}
+$("#lbtn").onclick = async () => {
+  if (L.on) { L.stop(); listenUi(); return; }
+  try {
+    status("Opening the FM-1's audio…"); const name = await L.start(); L.volume(+$("#lvol").value); listenUi(); if (!meterOn) { meterOn = true; meter(); }
+    status(`Listening to ${name}.`);
+    if (val("Audio out") === 0 && confirm("The FM-1's speaker is on too, so you would hear it twice. Switch it to USB only (speaker off) while you listen?")) put("Audio out", 1);
+  } catch (e) { L.stop(); listenUi(); status(e.message, true); }
+};
+$("#lvol").oninput = (e) => L.volume(+e.target.value);
+$("#rbtn").onclick = async () => {
+  try {
+    if (!L.recording) { await L.record(); status("Recording…"); }
+    else { const b = L.stopRecording(), a = document.createElement("a"); status(b ? "Saved the recording." : "Nothing was recorded."); if (b) { a.href = URL.createObjectURL(b); a.download = ($("#pname").value || "amb1") + ".wav"; a.click(); } }
+  } catch (e) { status(e.message, true); }
+  listenUi();
 };
 $("#piece").onchange = (e) => {
   if (dev.send) dev.send([0xC0 | ((dev.ctlch || 16) - 1), +e.target.value]);

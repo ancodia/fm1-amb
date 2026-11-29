@@ -1,7 +1,7 @@
 # Remote control
 
 A DAW, a controller or the editor can set every sound setting of AMB-1 over USB MIDI, and sees what the panel changes.
-There are 262 settings. The panel shows 28 of them; the rest (the pad's breath and formants, the bells' FM, the bass, the
+There are 263 settings. The panel shows 28 of them; the rest (the pad's breath and formants, the bells' FM, the bass, the
 drum kit, the echo, tape and plate, the generative odds) are set from the computer only, and are kept with each piece.
 
 This file's table is made from the code (`tools/gen_remote_doc.sh`): it is what this build does. The list in
@@ -64,6 +64,15 @@ Nothing varies, nothing rests. Hits does nothing in Custom mode. The mode, the p
 The nine settings the thump and hats had before the kit (Kick drop, Kick glide, Kick decay, Hat decay, Kick lvl, Closed lvl, Open
 lvl, Hat metal, Hat noise) are **retired**: they keep their numbers (so no other number moves) and do nothing. A project saved before the
 kit has them, and they become the same settings of tracks 1 to 3 when it is loaded. `Hat choke` is still the time a cut-short hit takes.
+
+## Sound over USB
+
+The FM-1 is also a USB audio input ("AMB-1 FM-1", 44.1 kHz, stereo): a computer can record or play what it makes, with no extra
+setup. The recording is taken before the MASTER knob unless **Audio out** is set to *USB only* (setting 262, global, on/off):
+then the speaker and the headphones are silent while a computer has the FM-1 set up, the whole sound goes over USB, and MASTER
+sets its level. With no computer there (unplugged, or a charger) the speaker plays whatever is set, so the FM-1 can't be left
+silent. The panel's header shows **USB** while the speaker is off. The editor's **Listen** button plays the USB audio in the
+browser (and **Record** saves it as a WAV); it offers to switch to USB only so the sound isn't heard twice.
 
 ## Not yet
 
