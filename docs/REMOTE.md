@@ -179,3 +179,7 @@ The notes of a DAW playing the pad, bells, bass or drums directly (planned: each
 | 122 | Move VII | Gen | 0..100 | 4 | - | 0/122 |
 | 123 | Ctl chan | Global | 1..16 | 16 | - | 0/123 |
 | 124 | CC out | Global | 0..1 | 1 | - | 0/124 |
+| 125 | Mute pad | Pad | 0..1 | 0 | - | 0/125 |
+| 126 | Mute bells | Bells | 0..1 | 0 | - | 0/126 |
+| 127 | Mute bass | Bass | 0..1 | 0 | - | 0/127 |
+| 128 | Mute pulse | Pulse | 0..1 | 0 | - | 1/0 |

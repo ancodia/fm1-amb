@@ -62,6 +62,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Move I", 0, 100, 40}, {"Move II", 0, 100, 20}, {"Move III", 0, 100, 10}, {"Move IV", 0, 100, 30},
     {"Move V", 0, 100, 30}, {"Move VI", 0, 100, 30}, {"Move VII", 0, 100, 4},
     {"Ctl chan", 1, 16, 16}, {"CC out", 0, 1, 1},
+    {"Mute pad", 0, 1, 0}, {"Mute bells", 0, 1, 0}, {"Mute bass", 0, 1, 0}, {"Mute pulse", 0, 1, 0},
 };
 const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 
@@ -366,7 +367,9 @@ static int irand(int n) { return n > 0 ? (int)((rnd() >> 8) % (uint32_t)n) : 0; 
 
 static void midi(uint32_t st, uint32_t d1, uint32_t d2)
 {
-    if (par[P_MIDI])
+    static const int8_t LAYER[16] = {0, 1, 2, -1, -1, -1, -1, -1, -1, 3, -1, -1, -1, -1, -1, -1};
+    int l = LAYER[st & 0xFu];
+    if (par[P_MIDI] && !((st & 0xF0u) == 0x90u && d2 && l >= 0 && par[P_MPAD + l]))   /* a muted layer plays no new notes */
         en_midi_out(st, d1, d2);
 }
 
@@ -427,6 +430,7 @@ typedef struct {
 } pad_t;
 static pad_t pad[EN_NPAD];
 static float pad_gate, pad_gain, pad_vol, bright, swell;
+static float mute_g[4] = {1.0f, 1.0f, 1.0f, 1.0f};   /* each layer's mute gain (pad, bells, bass, pulse): slewed to 0 or 1, in render blocks */
 static float pad_breath = 4.0f, pad_q1 = 0.45f, pad_q2 = 0.3f, pad_f2 = 0.5f, pad_body = 0.45f, w_tri = 1.4f, w_saw = 0.45f,
              w_sine = 0.6f, rh_i0 = 0.04f, rh_ib = 0.1f, rh_is = 0.1f, rh_h2 = 0.12f, pad_cut = 700.0f, pad_spread = 1.0f;   /* P_PBREATH.. */
 static const float PAD_PAN[EN_NPAD] = {-0.55f, -0.18f, 0.18f, 0.55f};
@@ -1629,7 +1633,7 @@ static void render_pad(uint32_t n)
     uint32_t j0;
     for (j0 = 0; j0 < n; j0++)
         padl[j0] = padr[j0] = 0.0f;
-    const float g = pad_vol * 0.5f;
+    const float g = pad_vol * mute_g[0] * 0.5f;
     pad_gain += (pad_gate - pad_gain) * fm_minf((float)n / ((pad_gate > 0.0f ? 2.0f : 5.0f) * EN_SR), 1.0f);
     for (i = 0; i < EN_NPAD; i++) {
         pad_t *v = &pad[i];
@@ -1706,7 +1710,7 @@ static void render_pad(uint32_t n)
 static void render_bass(uint32_t n)
 {
     uint32_t j;
-    const float g = bass_vol * 0.42f, tgt = en_playing && !bass.rest ? 1.0f : 0.0f,
+    const float g = bass_vol * mute_g[2] * 0.42f, tgt = en_playing && !bass.rest ? 1.0f : 0.0f,
                 rate = tgt > 0.0f ? bass_atk : bass_rel;
     float ph = bass.ph, amp = bass.amp, inc;
     if (amp < 1e-5f && !en_playing) {
@@ -1735,7 +1739,7 @@ static void render_bass(uint32_t n)
 static void render_bells(uint32_t n)
 {
     int i;
-    const float g = bell_vol * 0.62f, arate = bell_strk0 + bell_strk1 * fm_minf(btone * 2.0f, 1.0f);
+    const float g = bell_vol * mute_g[1] * 0.62f, arate = bell_strk0 + bell_strk1 * fm_minf(btone * 2.0f, 1.0f);
     for (i = 0; i < NBELL; i++) {
         bell_t *v = &bell[i];
         float cph = v->cph, mph = v->mph, amp = v->amp, idx = v->idx, att = v->att;
@@ -1820,7 +1824,7 @@ static void render_hat(drum_t *v, uint32_t n, float g, float pl, float pr)
 static void render_drums(uint32_t n)
 {
     uint32_t j;
-    const float g = pulse_vol * 1.1f;
+    const float g = pulse_vol * mute_g[3] * 1.1f;
     drum_t *v;
     v = &drum[0];                                /* thump: a sine falling to its note */
     if (v->on) {
@@ -1853,6 +1857,10 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     const float rg = rev_send * rev_in_gain * (1.0f - 0.25f * arcm), eg = echo_send;
     for (j = 0; j < n; j++)
         mixl[j] = mixr[j] = rsend[j] = esend[j] = 0.0f;
+    for (j = 0; j < 4; j++) {                    /* a mute: the layer's gain to 0 (or back) in about 40 ms, a block at a time */
+        const float t = par[P_MPAD + j] ? 0.0f : 1.0f, st = (float)n / (0.04f * EN_SR);
+        mute_g[j] = mute_g[j] < t - st ? mute_g[j] + st : mute_g[j] > t + st ? mute_g[j] - st : t;
+    }
     render_pad(n);
     render_bass(n);
     render_bells(n);

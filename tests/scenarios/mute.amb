@@ -1,0 +1,16 @@
+# a mute is a performance switch: set from the computer (NRPN 126, Mute bells), kept through a piece change, never saved
+wait 300
+midi BF 63 00
+midi BF 62 7E
+midi BF 06 00
+midi BF 26 01
+wait 100
+expect par126 1
+midi CF 02 00
+wait 200
+expect piece 2
+expect par126 1
+tap SAVE
+reboot
+wait 300
+expect par126 0

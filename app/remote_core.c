@@ -26,9 +26,14 @@
 enum { RC_GLOBAL, RC_MACRO, RC_PAD, RC_BELLS, RC_BASS, RC_PULSE, RC_SPACE, RC_GEN, RC_NGROUPS };
 static const char *const RC_GROUP_NAME[RC_NGROUPS] = {"Global", "Macro", "Pad", "Bells", "Bass", "Pulse", "Space", "Gen"};
 
+/* a setting that is not part of a piece: the player's (the editor leaves it out of a piece's file) */
+static int rc_global(int p) { return p == P_TUNE || p == P_MIDI || p == P_CTLCH || p == P_CCOUT || (p >= P_MPAD && p <= P_MPULSE); }
+
 /* a setting's group, for the editor's layout */
 static int rc_group(int p)
 {
+    if (p >= P_MPAD && p <= P_MPULSE)
+        return RC_PAD + (p - P_MPAD);               /* pad, bells, bass, pulse: the groups are in that order */
     if (p == P_CTLCH || p == P_CCOUT || p == P_TUNE || p == P_MIDI)
         return RC_GLOBAL;
     if (p < P_NRECIPE) {
@@ -188,7 +193,7 @@ static int rc_sysex(const uint8_t *in, uint32_t n, const int16_t *cur, uint8_t *
         pi = en_param_info(i);
         BEGIN(0x02);
         rc_put2(o, i), o += 2;
-        *o++ = (uint8_t)(i == P_TUNE || i == P_MIDI || i == P_CTLCH || i == P_CCOUT);
+        *o++ = (uint8_t)rc_global(i);
         *o++ = (uint8_t)rc_group(i);
         k = rc_cc_of(i);
         *o++ = (uint8_t)(k < 0 ? 127 : k);

@@ -116,7 +116,7 @@ static int map_main(int json)
         for (p = 0; p < P_NPARAMS; p++) {
             const en_param_t *pi = en_param_info(p);
             printf("%s{\"i\":%d,\"name\":\"%s\",\"group\":%d,\"global\":%d,\"cc\":%d,\"lo\":%d,\"hi\":%d,\"def\":%d}",
-                   p ? ",\n" : "", p, pi->name, rc_group(p), p == P_TUNE || p == P_MIDI || p == P_CTLCH || p == P_CCOUT,
+                   p ? ",\n" : "", p, pi->name, rc_group(p), rc_global(p),
                    rc_cc_of(p) < 0 ? 127 : rc_cc_of(p), pi->lo, pi->hi, pi->def);
         }
         printf("\n]}\n");
@@ -479,6 +479,39 @@ int main(int argc, char **argv)
             uint8_t s2[3] = {0x7D, 0x42, 0x01};                         /* not ours */
             CHECK(rc_sysex(s1, 8, cur, o, &n, &sets) && o[3] == 0x7F && o[4] == 2 && sets.n == 0, "a short SET is refused");
             CHECK(!rc_sysex(s2, 3, cur, o, &n, &sets) && n == 0, "another's frame was taken");
+        }
+    }
+
+    /* mutes: each layer alone is heard, then silent a moment after its mute, and heard again after the unmute */
+    {
+        static const int LVL[4] = {P_PAD, P_BELLS, P_BASS, P_PULSE}, MUTE[4] = {P_MPAD, P_MBELLS, P_MBASS, P_MPULSE};
+        int l, k;
+        float heard;
+        for (l = 0; l < 4; l++) {
+            for (i = 0; i < P_NPARAMS; i++)
+                en_set(i, en_param_info(i)->def);
+            for (k = 0; k < 4; k++)
+                en_set(LVL[k], k == l ? 100 : 0);
+            en_set(P_HITS, 100);
+            en_play(1);
+            sum2 = 0.0f;
+            run(60.0f);
+            heard = sum2;
+            CHECK(heard > 1e-3f, "layer %d is heard alone (%g)", l, (double)heard);
+            en_set(MUTE[l], 1);
+            run(0.5f);                                   /* the ramp, and what is still ringing */
+            run(8.0f);
+            sum2 = 0.0f;
+            run(20.0f);
+            CHECK(sum2 < heard * 1e-3f, "layer %d muted is silent (%g of %g)", l, (double)sum2, (double)heard);
+            en_set(MUTE[l], 0);
+            run(5.0f);
+            sum2 = 0.0f;
+            run(60.0f);
+            CHECK(sum2 > heard * 0.05f, "layer %d unmuted is heard again (%g of %g)", l, (double)sum2, (double)heard);
+            en_set(MUTE[l], 0);
+            en_play(0);
+            run(40.0f);
         }
     }
 

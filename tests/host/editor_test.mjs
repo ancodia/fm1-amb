@@ -9,12 +9,12 @@ const check = (ok, what) => { if (!ok) { console.log("FAIL", what); fails++; } }
 const hex = (a) => a.map((b) => b.toString(16).padStart(2, "0")).join(" ").toUpperCase();
 check(hex(P.hello()) === "F0 7D 41 01 F7", "hello frame");
 check(hex(P.set([[1, 77]])) === hex([0xF0, 0x7D, 0x41, 4, 0, 1, 0, 1, 0x40, 0, 0x4D, 0xF7]).replace("40 00", "40 00"), "set frame as in remote.amb");
-const h = P.parse([0xF0, 0x7D, 0x41, 1, 1, 0, 0x7D, 0, 0x1C, 8, 0xF7]);   // the firmware's HELLO reply in remote.amb
-check(h.cmd === "hello" && h.nparams === 125 && h.nrecipe === 28 && h.npieces === 8, "firmware's hello parses: " + JSON.stringify(h));
+const h = P.parse([0xF0, 0x7D, 0x41, 1, 1, 1, 1, 0, 0x1C, 8, 0xF7]);   // the firmware's HELLO reply in remote.amb
+check(h.cmd === "hello" && h.nparams === 129 && h.nrecipe === 28 && h.npieces === 8, "firmware's hello parses: " + JSON.stringify(h));
 check(table.params.length === h.nparams, "params.json is as long as the firmware's table (rebuild it: tools/gen_editor_params.sh)");
 const d = new Sim(table);
 const t = await readTable(d);
-check(t.params.length === 125 && t.params.every((p, i) => p.i === i && p.name === table.params[i].name && p.lo === table.params[i].lo && p.hi === table.params[i].hi && p.def === table.params[i].def && p.group === table.params[i].group), "INFO for every setting matches the table");
+check(t.params.length === 129 && t.params.every((p, i) => p.i === i && p.name === table.params[i].name && p.lo === table.params[i].lo && p.hi === table.params[i].hi && p.def === table.params[i].def && p.group === table.params[i].group), "INFO for every setting matches the table");
 const v0 = await readValues(d);
 check(v0.every((v, i) => v === table.params[i].def), "GET gives the defaults");
 const r = P.parse(await d.ask(P.set([[1, 77], [30, 700], [2, 99999], [500, 1]])));

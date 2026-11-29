@@ -9,7 +9,7 @@ project_t proj;
 
 const char *piece_name(int i) { return en_piece_name(i); }
 
-static int global_par(int p) { return p == P_TUNE || p == P_MIDI || p == P_CTLCH || p == P_CCOUT; }
+static int global_par(int p) { return p == P_TUNE || p == P_MIDI || p == P_CTLCH || p == P_CCOUT || (p >= P_MPAD && p <= P_MPULSE); }
 
 static void recipe(int i, slot_t *s) { en_piece(i, s->par, &s->pool); }
 
@@ -182,8 +182,11 @@ int project_load(void)
         else
             proj.format = 0;
     }
-    if (n >= 8 && project_valid())
+    if (n >= 8 && project_valid()) {
+        for (n = P_MPAD; n <= P_MPULSE; n++)         /* a mute is a performance switch: a start is never silent */
+            proj.par[n] = 0;
         return 0;
+    }
     project_defaults();
     return -1;
 }

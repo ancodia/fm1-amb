@@ -123,5 +123,9 @@
 {"i":121,"name":"Move VI","group":7,"global":0,"cc":127,"lo":0,"hi":100,"def":30},
 {"i":122,"name":"Move VII","group":7,"global":0,"cc":127,"lo":0,"hi":100,"def":4},
 {"i":123,"name":"Ctl chan","group":0,"global":1,"cc":127,"lo":1,"hi":16,"def":16},
-{"i":124,"name":"CC out","group":0,"global":1,"cc":127,"lo":0,"hi":1,"def":1}
+{"i":124,"name":"CC out","group":0,"global":1,"cc":127,"lo":0,"hi":1,"def":1},
+{"i":125,"name":"Mute pad","group":2,"global":1,"cc":127,"lo":0,"hi":1,"def":0},
+{"i":126,"name":"Mute bells","group":3,"global":1,"cc":127,"lo":0,"hi":1,"def":0},
+{"i":127,"name":"Mute bass","group":4,"global":1,"cc":127,"lo":0,"hi":1,"def":0},
+{"i":128,"name":"Mute pulse","group":5,"global":1,"cc":127,"lo":0,"hi":1,"def":0}
 ]}
