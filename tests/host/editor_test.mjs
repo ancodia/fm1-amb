@@ -101,6 +101,10 @@ check(TRACK_NOTE.every((v, i) => v === byName.get(`T${i + 1} note`).def), "the t
   const { pickInput, wavBlob } = await import("../../web/editor/listen.js");
   const ins = [{ kind: "audioinput", label: "Default", deviceId: "a" }, { kind: "audiooutput", label: "AMB-1 FM-1", deviceId: "o" }, { kind: "audioinput", label: "AMB-1 FM-1 Analog Stereo", deviceId: "b" }];
   check(pickInput(ins)?.deviceId === "b" && pickInput(ins.slice(0, 2)) === null, "the FM-1's audio input is picked by name, an output is not");
+  const lin = [{ kind: "audioinput", label: "Built-in Microphone", deviceId: "m" }, { kind: "audioinput", label: "pid.codes Test PID Analog Stereo", deviceId: "p" }, { kind: "audioinput", label: "AMB-1 FM-1 (1209:0001)", deviceId: "q" }];
+  check(pickInput(lin.slice(0, 2))?.deviceId === "p", "the FM-1 under its USB ID's name (Linux)");
+  check(pickInput(lin, "AMB-1 FM-1 (1209:0001)")?.deviceId === "q" && pickInput(lin, "gone")?.deviceId === "p", "a remembered input wins, a stale one is ignored");
+  check(pickInput(lin.slice(0, 1)) === null && pickInput([{ kind: "audioinput", label: "x (1209:0001)", deviceId: "default" }]) === null, "only a laptop microphone: none; the default alias is not a device");
   const w = new Uint8Array(await wavBlob([[Float32Array.of(0, 1, -1), Float32Array.of(0.5, 2, -2)]], 44100).arrayBuffer()), dv = new DataView(w.buffer);
   check(w.length === 44 + 12 && String.fromCharCode(...w.slice(0, 4)) === "RIFF" && dv.getUint32(40, true) === 12 && dv.getUint16(22, true) === 2 && dv.getUint32(24, true) === 44100, "the WAV header");
   check(dv.getInt16(44 + 4, true) === 32767 && dv.getInt16(44 + 6, true) === 32767 && dv.getInt16(44 + 10, true) === -32767 && dv.getInt16(44 + 2, true) === 16384, "the WAV samples, clipped");

@@ -3,10 +3,16 @@
 // The browser takes the sound from the FM-1's audio device; nothing here talks to the firmware, except that Listen
 // offers to switch the FM-1 to "USB only" (its speaker off) so the sound is not heard twice.
 
-const NAME = /amb-?1|fm-?1/i;
+// The FM-1's USB audio is named by its USB ID on some systems (Linux: "pid.codes Test PID", the shared test ID 1209:0001)
+const NAME = /amb-?1|fm-?1|1209:0001|pid\.codes/i;
 
-// The audio input that is the FM-1: the first whose label matches (labels need the microphone permission), else null
-export function pickInput(devices) { return devices.find((d) => d.kind === "audioinput" && NAME.test(d.label)) || null; }
+// The audio inputs (labels need the microphone permission), and the one that is the FM-1: the one chosen before
+// (`remembered`, a label), else the first whose label matches, else null
+export const inputs = (devices) => devices.filter((d) => d.kind === "audioinput" && d.deviceId !== "default" && d.deviceId !== "communications");
+export function pickInput(devices, remembered) {
+  const l = inputs(devices);
+  return (remembered && l.find((d) => d.label === remembered)) || l.find((d) => NAME.test(d.label)) || null;
+}
 
 // A 16-bit stereo WAV from chunks [[left, right], ...] of Float32Array
 export function wavBlob(chunks, rate) {
@@ -30,21 +36,22 @@ export class Listener {
   constructor() { this.ctx = null; this.stream = null; this.rec = null; this.gain = null; this.an = []; this.vol = 0.8; }
   get on() { return !!this.ctx; }
   get recording() { return !!this.rec; }
-  async start() {
+  async start(want) {           // want: a device's id, else the FM-1 is picked; -> { id, label, list }
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser cannot take audio in (use Chrome or Edge on localhost or https).");
     const probe = await navigator.mediaDevices.getUserMedia({ audio: true });      // the permission, so the devices have names
     probe.getTracks().forEach((t) => t.stop());
-    const dev = pickInput(await navigator.mediaDevices.enumerateDevices());
-    if (!dev) throw new Error("No FM-1 audio input found. Plug it in over USB, and in the browser's site settings let this page use the AMB-1 as its input.");
+    const all = await navigator.mediaDevices.enumerateDevices(), list = inputs(all);
+    const dev = want ? list.find((d) => d.deviceId === want) : pickInput(all, localStorage.getItem("amb1.listenInput"));
+    if (!dev) { const e = new Error(list.length ? "Pick the FM-1 in the list (on Linux it may be called “pid.codes Test PID”)." : "No audio input found. Plug the FM-1 in over USB."); e.list = list; throw e; }
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: dev.deviceId }, channelCount: 2, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    const ctx = this.ctx = new AudioContext({ latencyHint: "interactive", sampleRate: 44100 });
+    const ctx = this.ctx = new AudioContext({ latencyHint: "interactive" });     // the device's own rate (Firefox refuses another)
     const src = ctx.createMediaStreamSource(this.stream), split = ctx.createChannelSplitter(2);
     this.gain = ctx.createGain(); this.gain.gain.value = this.vol;
     src.connect(this.gain).connect(ctx.destination);
     src.connect(split);
     this.an = [0, 1].map((k) => { const a = ctx.createAnalyser(); a.fftSize = 1024; split.connect(a, k); return a; });
     this.src = src; this.label = dev.label;
-    return dev.label;
+    return { id: dev.deviceId, label: dev.label, list };
   }
   volume(v) { this.vol = v; if (this.gain) this.gain.gain.value = v; }
   level() {                          // peak of each channel, 0..1

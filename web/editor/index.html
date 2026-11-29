@@ -14,7 +14,8 @@
   <button id="reset" class="quiet"></button>
  </div>
  <div id="listen" hidden>
-  <button id="lbtn" class="quiet" title="Hear the FM-1 through this computer, over its USB audio"></button>
+  <button id="lbtn" class="quiet" title="Hear the FM-1 through this computer, over its USB audio. The browser asks to use a microphone: to it, the FM-1 is one."></button>
+  <select id="lin" aria-label="Audio input" title="The audio input that is the FM-1" hidden></select>
   <span id="lctl" hidden><input id="lvol" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Listening volume">
    <span id="meter" aria-hidden="true"><i></i><i></i></span><button id="rbtn" class="quiet"></button></span>
  </div>

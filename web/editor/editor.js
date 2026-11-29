@@ -225,14 +225,19 @@ function listenUi() {
   $("#lbtn").innerHTML = icon("listen", 16) + (L.on ? "Listening" : "Listen"); $("#lbtn").setAttribute("aria-pressed", String(L.on));
   $("#lctl").hidden = !L.on; $("#rbtn").innerHTML = icon("record", 16) + (L.recording ? "Stop and save" : "Record"); $("#rbtn").classList.toggle("rec", L.recording);
 }
-$("#lbtn").onclick = async () => {
-  if (L.on) { L.stop(); listenUi(); return; }
+function inputList(list, id) {                    // the audio inputs, the chosen one selected
+  const s = $("#lin"); s.textContent = ""; list.forEach((d) => { const o = new Option(d.label || "Audio input", d.deviceId); s.append(o); }); if (id) s.value = id; s.hidden = !list.length;
+}
+async function listen(want) {
   try {
-    status("Opening the FM-1's audio…"); const name = await L.start(); L.volume(+$("#lvol").value); listenUi(); if (!meterOn) { meterOn = true; meter(); }
-    status(`Listening to ${name}.`);
-    if (val("Audio out") === 0 && confirm("The FM-1's speaker is on too, so you would hear it twice. Switch it to USB only (speaker off) while you listen?")) put("Audio out", 1);
-  } catch (e) { L.stop(); listenUi(); status(e.message, true); }
-};
+    status("Opening the FM-1's audio…"); const r = await L.start(want); L.volume(+$("#lvol").value); listenUi(); if (!meterOn) { meterOn = true; meter(); }
+    inputList(r.list, r.id); localStorage.setItem("amb1.listenInput", r.label);
+    status(`Listening to ${r.label}.`);
+    if (!want && val("Audio out") === 0 && confirm("The FM-1's speaker is on too, so you would hear it twice. Switch it to USB only (speaker off) while you listen?")) put("Audio out", 1);
+  } catch (e) { L.stop(); listenUi(); if (e.list) inputList(e.list); status(e.message, true); }
+}
+$("#lbtn").onclick = () => { if (L.on) { L.stop(); listenUi(); } else listen(); };
+$("#lin").onchange = (e) => { if (L.on) L.stop(); listen(e.target.value); };
 $("#lvol").oninput = (e) => L.volume(+e.target.value);
 $("#rbtn").onclick = async () => {
   try {
