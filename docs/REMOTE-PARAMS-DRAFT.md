@@ -1,5 +1,15 @@
 # Remote sound control: parameter inventory (draft, M1)
 
+**Status: M1 is built.** 123 settings (`P_NPARAMS`), 95 of them remote-only (`P_NRECIPE` onward in `app/dsp/amb.h`; the
+table is `PARAMS[]` in `app/dsp/amb.c`, which is the source of truth: the names below are the plan, that table is what
+exists). Every default is the constant it replaced and all eight pieces render byte-identical to before; `tests/host/amb_test.c`
+checks that each remote-only setting changes the audio at one of its ends.
+
+Left out on purpose: the pad's detune and vibrato (`inc[1]`/`ph[1]` and `vib` are computed and never used, so a param would do
+nothing), the drums' pattern lengths (the screen draws them), the hats' left/right gains (not a pan law), the loops'
+lengths (the screen draws them), the arc's period, the Echoplex's delay, and the control/source params (M2 and M4).
+
+
 Each row is a hardcoded constant in `app/dsp/amb.c` that becomes a parameter. "Default" is the value that reproduces
 today's sound. `Map` says how the integer value becomes the constant, so the default can be checked. All are
 per piece unless marked **G** (global, like Tune and MIDI out today: add them to `global_par()` in `project.c`).
