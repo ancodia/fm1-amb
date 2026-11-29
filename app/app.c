@@ -18,7 +18,15 @@ void app_init(void)
     project_load();                      /* defaults when nothing (or another format) is saved */
     project_apply();
 }
-void app_render(int32_t *lr, uint32_t n, uint32_t gain_q12) { en_render(lr, n, gain_q12); }
+volatile uint8_t app_spk_mute;
+void app_render(int32_t *lr, uint32_t n, uint32_t gain_q12)
+{
+    if (app_spk_mute) {                  /* USB only: the render is at full level (the platform's "full"); MASTER sets it here */
+        const uint32_t m = plat_master();
+        gain_q12 = m * m >> 12;
+    }
+    en_render(lr, n, gain_q12);
+}
 void app_panic(void)
 {
     en_play(0);

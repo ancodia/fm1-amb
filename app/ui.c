@@ -672,7 +672,7 @@ static void draw_header(void)
     uint32_t h = hash(hash(hash(2166136261u, proj.piece | (uint32_t)proj.par[P_ROOT] << 8 | (uint32_t)proj.pool << 12),
                            en_playing | ui.dirty << 4 | (uint32_t)msg << 5 | (uint32_t)en_ext << 6 | (uint32_t)proj.par[P_MODE] << 8),
                       (uint32_t)proj.par[P_TEMPO] | (ui.view == V_SETUP ? plat_cpu_pct() << 8 : 0u) |
-                      (uint32_t)(batt() + 1) << 24);
+                      (uint32_t)(batt() + 1) << 24 | (uint32_t)app_spk_mute << 23);
     if (msg)
         h = hash(hash(h, (uint32_t)ui.msg[0][0] << 8 | ui.msg[0][1]), ui.msg_until);
     if (en_playing)
@@ -690,6 +690,11 @@ static void draw_header(void)
             x -= BATT_W;
             draw_batt(x, batt());
             x -= 6;
+        }
+        if (app_spk_mute) {                        /* the speaker is off: the sound goes over USB */
+            x -= text_w(&FONT_XS, "USB");
+            cv_text(x, 8, &FONT_XS, "USB", K_ACC);
+            x -= 8;
         }
         if (ui.dirty) {                            /* unsaved */
             cv_round(x - 5, 12, 5, 5, 2, K_DIM);
@@ -1467,9 +1472,26 @@ void ui_init(void)
     sp_tp.play_t = plat_ms();
 }
 
+/* Audio out: USB only counts while a computer has the FM-1 set up (a charger or no cable: the speaker plays, so a saved
+ * USB only can never leave the FM-1 silent). The order matters for the render (it runs between the two stores). */
+static void usb_sound(void)
+{
+    const int on = proj.par[P_AOUT] && plat_usb_session() != 0u;
+    if (on == (app_spk_mute != 0))
+        return;
+    if (on) {
+        plat_usb_audio_full(1);
+        app_spk_mute = 1;
+    } else {
+        app_spk_mute = 0;
+        plat_usb_audio_full(0);
+    }
+}
+
 void ui_frame(void)
 {
     input();
+    usb_sound();
     remote_tick();                               /* what the panel changed, to the computer */
     autosave();
     draw_header();

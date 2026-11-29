@@ -80,6 +80,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     TRK(4, 0, 52, 0, 180, 15, 30, 60, 40, 50, 60, 0, 15, 5, 0, 38, 0x10, 0x10, 0, 0, 16, 0, 0),
     TRK(5, 0, 64, 0, 250, 10, 12, 40, 40, 50, 50, 20, 20, 10, 0, 39, 0, 0, 0, 0, 16, 0, 0),
     TRK(6, 0, 72, 0, 120, 10, 12, 50, 50, 50, 50, -20, 20, 10, 0, 37, 0, 0, 0, 0, 16, 0, 0),
+    {"Audio out", 0, 1, 0},
 };
 const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 

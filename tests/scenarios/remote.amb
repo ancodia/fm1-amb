@@ -40,7 +40,7 @@ expect_out USB BF 02 72
 sysex_out
 sysex F0 7D 41 01 F7
 wait 50
-expect_sysex F0 7D 41 01 02 02 06 00 1C 08 F7
+expect_sysex F0 7D 41 01 02 02 07 00 1C 08 F7
 # SET Bells (index 1) to 77: 77 + 2^20 as three 7-bit bytes is 40 00 4D
 sysex F0 7D 41 04 00 01 00 01 40 00 4D F7
 wait 50

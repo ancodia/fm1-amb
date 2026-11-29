@@ -97,6 +97,12 @@ void app_frame(void);
 void app_input_only(void);
 void app_say(const char *a, const char *b);
 
+/* Audio out "USB only" (P_AOUT, ui.c usb_sound): the speaker and headphones get no sound while a computer has the FM-1, and
+ * the USB audio input the whole of it (fm1-base's "USB audio full": the render at full level, MASTER after the tap). The
+ * gain for the speaker is APP_GAIN: 0 while muted; app_render then takes MASTER's gain itself, so MASTER is the USB level. */
+extern volatile uint8_t app_spk_mute;
+#define APP_GAIN(m) (app_spk_mute ? 0u : ((m) * (m) >> 12))
+
 /* the host simulator's part (app/host.c): AMB-1's checks, its commands, the screen reader's dump */
 #define APP_HOST_EXPECT
 int app_expect(const char *what, int *got);
