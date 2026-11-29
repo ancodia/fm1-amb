@@ -22,12 +22,18 @@ static int fails;
     } while (0)
 
 static uint32_t midi_count;
+#define NCAP 4096
+static int cap_n, cap_clk, cap_step[NCAP], cap_note[NCAP], cap_vel[NCAP];   /* the drum notes out: at which sixteenth, which, how hard */
 void en_midi_out(uint32_t st, uint32_t d1, uint32_t d2)
 {
-    (void)st;
-    (void)d1;
-    (void)d2;
     midi_count++;
+    if (st == 0xF8u)
+        cap_clk++;
+    else if (st == 0x99u && cap_n < NCAP) {
+        cap_step[cap_n] = cap_clk / 6;
+        cap_note[cap_n] = (int)d1;
+        cap_vel[cap_n++] = (int)d2;
+    }
 }
 
 static uint32_t pat(const char *s)
@@ -104,6 +110,81 @@ static unsigned long hash_run(const char *self, int p, int v, int secs, int cp, 
     return h;
 }
 
+/* "amb_test --kit SECS P=V ...": a fresh engine, the drums alone (MIDI out on), the settings given, SECS rendered; prints the audio's
+ * hash, rms, peak and NaNs, then the drum notes out as step:note:velocity */
+static int kit_main(int secs, int n, char **kv)
+{
+    int b2, j, k;
+    uint32_t h = 2166136261u;
+    double e = 0.0, pk = 0.0;
+    int nan = 0;
+    en_init();
+    en_set(P_MIDI, 1);
+    en_set(P_PAD, 0);
+    en_set(P_BELLS, 0);
+    en_set(P_BASS, 0);
+    en_set(P_PULSE, 100);
+    for (k = 0; k < n; k++)
+        en_set(atoi(kv[k]), atoi(strchr(kv[k], '=') + 1));
+    en_play(1);
+    for (b2 = 0; b2 < secs * 44100 / 256; b2++) {
+        en_render(buf, 256, 2048);
+        for (j = 0; j < 512; j++) {
+            double x = (double)buf[j] / 8388608.0;
+            h = (h ^ (uint32_t)buf[j]) * 16777619u;
+            e += x * x;
+            nan += x != x;
+            if (fabs(x) > pk)
+                pk = fabs(x);
+        }
+    }
+    printf("%lu %g %g %d %d", (unsigned long)h, sqrt(e / (secs * 44100 / 256 * 512.0)), pk, nan, cap_n);
+    for (k = 0; k < cap_n; k++)
+        printf(" %d:%d:%d", cap_step[k], cap_note[k], cap_vel[k]);
+    printf("\n");
+    return 0;
+}
+
+typedef struct {
+    unsigned long hash;
+    double rms, peak;
+    int nan, n, step[NCAP], note[NCAP], vel[NCAP];
+} kit_t;
+static kit_t KA, KB, KC;                          /* three results to hold at once */
+static const kit_t *kit_run(const char *self, int secs, const char *pairs, kit_t *out)   /* pairs: "130=1 135=4" (setting=value) */
+{
+    char cmd[1024], *t;
+    static char line[NCAP * 12];
+    FILE *f;
+    int k = 0;
+    kit_t *const kit_out_p = out;
+    memset(out, 0, sizeof *out);
+    snprintf(cmd, sizeof cmd, "\"%s\" --kit %d %s", self, secs, pairs);
+    f = popen(cmd, "r");
+    if (!f || !fgets(line, sizeof line, f)) {
+        if (f)
+            pclose(f);
+        return kit_out_p;
+    }
+    pclose(f);
+    t = strtok(line, " \n");
+    for (; t; t = strtok(0, " \n"), k++) {
+        if (k == 0)
+            kit_out_p->hash = strtoul(t, 0, 10);
+        else if (k == 1)
+            kit_out_p->rms = atof(t);
+        else if (k == 2)
+            kit_out_p->peak = atof(t);
+        else if (k == 3)
+            kit_out_p->nan = atoi(t);
+        else if (k == 4)
+            kit_out_p->n = atoi(t);
+        else if (k - 5 < NCAP)
+            sscanf(t, "%d:%d:%d", &kit_out_p->step[k - 5], &kit_out_p->note[k - 5], &kit_out_p->vel[k - 5]);
+    }
+    return kit_out_p;
+}
+
 /* "amb_test --map": the settings as a markdown table (docs/REMOTE.md's, tools/gen_remote_doc.sh) */
 static int map_main(int json)
 {
@@ -115,8 +196,8 @@ static int map_main(int json)
         printf("],\"params\":[\n");
         for (p = 0; p < P_NPARAMS; p++) {
             const en_param_t *pi = en_param_info(p);
-            printf("%s{\"i\":%d,\"name\":\"%s\",\"group\":%d,\"global\":%d,\"cc\":%d,\"lo\":%d,\"hi\":%d,\"def\":%d}",
-                   p ? ",\n" : "", p, pi->name, rc_group(p), rc_global(p),
+            printf("%s{\"i\":%d,\"name\":\"%s\",\"group\":%d,\"global\":%d,\"retired\":%d,\"cc\":%d,\"lo\":%d,\"hi\":%d,\"def\":%d}",
+                   p ? ",\n" : "", p, pi->name, rc_group(p), rc_global(p), rc_retired(p),
                    rc_cc_of(p) < 0 ? 127 : rc_cc_of(p), pi->lo, pi->hi, pi->def);
         }
         printf("\n]}\n");
@@ -144,6 +225,8 @@ int main(int argc, char **argv)
         return map_main(0);
     if (argc == 2 && !strcmp(argv[1], "--json"))
         return map_main(1);
+    if (argc >= 3 && !strcmp(argv[1], "--kit"))
+        return kit_main(atoi(argv[2]), argc - 3, argv + 3);
     if (argc == 7 && !strcmp(argv[1], "--hash"))
         return hash_main(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]), atoi(argv[5]), atoi(argv[6]));
     int pcs[4], n, i;
@@ -383,6 +466,8 @@ int main(int argc, char **argv)
         again = hash_run(self, -1, 0, 30, -1, 0);
         CHECK(first == again && first, "two fresh renders differ: the test cannot tell a setting's effect");
         for (p = P_NRECIPE; p < P_CTLCH; p++) {      /* (the control channel and CC out are heard by the computer, not the ear) */
+            if (rc_retired(p))                        /* the kit's tracks have their own (below) */
+                continue;
             /* some are heard only in a setting's company: the bass's release when it sits a chord out (long),
              * the modulator ratios only where Bell tone picks them (the first at 0, the last at 100), the pad's two colours'
              * own settings only in that colour */
@@ -442,9 +527,15 @@ int main(int argc, char **argv)
         CHECK(rc_nrpn_cc(&nr, 38, 10, &np, &nv) && nv == 50 + 650, "NRPN lsb: %d", nv);
         rc_nrpn_cc(&nr, 101, 0, &np, &nv);
         CHECK(!rc_nrpn_cc(&nr, 6, 5, &np, &nv), "an RPN's data entry took a setting");
-        rc_nrpn_cc(&nr, 99, 1, &np, &nv);
+        rc_nrpn_cc(&nr, 99, 2, &np, &nv);                /* the third bank: 256 + */
+        rc_nrpn_cc(&nr, 98, 3, &np, &nv);
+        CHECK(rc_nrpn_cc(&nr, 6, 0, &np, &nv) && np == 259 && nv == en_param_info(np)->lo, "NRPN in the third bank: %d", np);
+        rc_nrpn_cc(&nr, 99, 2, &np, &nv);
         rc_nrpn_cc(&nr, 98, 120, &np, &nv);
         CHECK(!rc_nrpn_cc(&nr, 6, 0, &np, &nv), "a setting past the last was taken");
+        rc_nrpn_cc(&nr, 99, 3, &np, &nv);
+        rc_nrpn_cc(&nr, 98, 0, &np, &nv);
+        CHECK(!rc_nrpn_cc(&nr, 6, 0, &np, &nv), "a fourth bank was taken");
     }
     {   /* SysEx: every setting's INFO says what the table does; GET carries the values; bad frames are refused */
         static uint8_t o[RC_MAX + 8];
@@ -472,14 +563,15 @@ int main(int argc, char **argv)
             int cnt = P_NPARAMS < RC_GET_MAX ? P_NPARAMS : RC_GET_MAX, first = P_NPARAMS > 100 ? 100 : 0;
             cur[P_KDECAY] = 2000;
             cur[P_TUNE] = -50;
-            cur[P_NPARAMS - 1] = 321;
             CHECK(rc_sysex(g, 3, cur, o, &n, &sets) && (int)n == 4 + 4 + 3 * cnt + 1 && rc_get2(o + 4) == 0 && rc_get2(o + 6) == cnt,
                   "GET length %u", n);
             CHECK(rc_get3(o + 8 + 3 * P_KDECAY) == 2000 && rc_get3(o + 8 + 3 * P_TUNE) == -50, "GET values");
             g2[3] = (uint8_t)(first >> 7), g2[4] = (uint8_t)(first & 0x7F);             /* from `first`, as many as it can */
             g2[5] = 1, g2[6] = 0;                                                       /* 128 asked for */
-            CHECK(rc_sysex(g2, 7, cur, o, &n, &sets) && rc_get2(o + 4) == first && rc_get2(o + 6) == P_NPARAMS - first &&
-                      rc_get3(o + 8 + 3 * (P_NPARAMS - 1 - first)) == 321,
+            cnt = P_NPARAMS - first < RC_GET_MAX ? P_NPARAMS - first : RC_GET_MAX;
+            cur[first + cnt - 1] = 321;
+            CHECK(rc_sysex(g2, 7, cur, o, &n, &sets) && rc_get2(o + 4) == first && rc_get2(o + 6) == cnt &&
+                      rc_get3(o + 8 + 3 * (cnt - 1)) == 321,
                   "GET of a range: %d from %d", rc_get2(o + 6), rc_get2(o + 4));
             g2[3] = 3, g2[4] = 0;                                                       /* from past the last: none */
             CHECK(rc_sysex(g2, 7, cur, o, &n, &sets) && rc_get2(o + 4) == P_NPARAMS && rc_get2(o + 6) == 0 && o[n - 1] == 0xF7,
@@ -523,6 +615,115 @@ int main(int argc, char **argv)
             en_set(MUTE[l], 0);
             en_play(0);
             run(40.0f);
+        }
+    }
+
+    /* the drum kit: the drawn patterns play as drawn (lengths, accents), each machine is heard and answers its settings,
+     * a hit can cut another track short, the retired settings do nothing, and the editor's audition plays */
+    {
+        char a[1024];
+        const kit_t *r, *r0 = &KB, *r1 = &KC;
+        int k, m, bad_step, bad_note, nacc = 0, nplain = 0, accsum = 0, plainsum = 0;
+#define TK(t, k) P_TRK(t, k)
+        snprintf(a, sizeof a, "%d=1 %d=0 %d=0 %d=1 %d=0", P_DMODE, TK(1, DP_MACH), TK(2, DP_MACH), TK(0, DP_HLO), TK(0, DP_HHI));
+        r = kit_run(self, 30, a, &KA);                    /* drawn: the kick on step 1 of 16 */
+        for (k = 0, bad_step = bad_note = 0; k < r->n; k++) {
+            bad_step += r->step[k] % 16 != 0;
+            bad_note += r->note[k] != 36;
+        }
+        CHECK(r->n >= 7 && !bad_step && !bad_note, "drawn kick on step 1: %d hits, %d off the step, %d not the kick", r->n, bad_step, bad_note);
+        snprintf(a, sizeof a, "%d=1 %d=0 %d=0 %d=1 %d=0 %d=5", P_DMODE, TK(1, DP_MACH), TK(2, DP_MACH), TK(0, DP_HLO), TK(0, DP_HHI), TK(0, DP_STEPS));
+        r = kit_run(self, 30, a, &KA);                    /* a track of 5 steps: a hit every 5 sixteenths */
+        for (k = 0, bad_step = 0; k < r->n; k++)
+            bad_step += r->step[k] % 5 != 0;
+        CHECK(r->n >= 25 && !bad_step, "5 steps: %d hits, %d off the grid of 5", r->n, bad_step);
+        snprintf(a, sizeof a, "%d=1 %d=0 %d=0 %d=3 %d=0 %d=1", P_DMODE, TK(1, DP_MACH), TK(2, DP_MACH), TK(0, DP_HLO), TK(0, DP_HHI), TK(0, DP_ALO));
+        r = kit_run(self, 60, a, &KA);                    /* steps 1 and 2 hit, step 1 accented */
+        for (k = 0; k < r->n; k++) {
+            if (r->step[k] % 16 == 0)
+                accsum += r->vel[k], nacc++;
+            else if (r->step[k] % 16 == 1)
+                plainsum += r->vel[k], nplain++;
+        }
+        CHECK(nacc >= 10 && nplain >= 10 && accsum / nacc > plainsum / nplain + 15, "accent: %d hits at %d, %d plain at %d", nacc,
+              nacc ? accsum / nacc : 0, nplain, nplain ? plainsum / nplain : 0);
+        snprintf(a, sizeof a, "%d=1 %d=0", P_DMODE, P_HITS);
+        r0 = kit_run(self, 20, a, &KB);
+        snprintf(a, sizeof a, "%d=1 %d=100", P_DMODE, P_HITS);
+        r1 = kit_run(self, 20, a, &KC);
+        CHECK(r0->n > 0 && r0->hash == r1->hash, "drawn patterns follow Hits (%d notes)", r0->n);
+        snprintf(a, sizeof a, "%d=0 %d=100", P_DMODE, P_HITS);
+        r = kit_run(self, 30, a, &KA);                    /* generated: the thump and the hats, as ever */
+        for (k = 0, bad_note = 0; k < r->n; k++)
+            bad_note += r->note[k] != 36 && r->note[k] != 42 && r->note[k] != 46;
+        CHECK(r->n > 20 && !bad_note, "generated drums: %d notes, %d not the thump or hats", r->n, bad_note);
+
+        /* each machine on track 4: heard, bounded, and every setting that means something to it changes the sound */
+        {
+            static const char *const MN[DM_N] = {"off", "kick", "snare", "metal", "fm", "tone", "noise"};
+            static const int USES[DM_N][8] = {{-1}, {DP_PITCH, DP_DECAY, DP_SWEEP, DP_SWEEPT, DP_COLOUR, DP_SHAPE, -1},
+                                              {DP_PITCH, DP_DECAY, DP_SWEEP, DP_SWEEPT, DP_COLOUR, DP_SHAPE, DP_TONE, -1},
+                                              {DP_PITCH, DP_DECAY, DP_COLOUR, DP_SHAPE, DP_TONE, -1},
+                                              {DP_PITCH, DP_DECAY, DP_SWEEP, DP_SWEEPT, DP_COLOUR, DP_SHAPE, -1},
+                                              {DP_PITCH, DP_DECAY, DP_SWEEP, DP_SWEEPT, DP_COLOUR, DP_SHAPE, -1},
+                                              {DP_DECAY, DP_COLOUR, DP_SHAPE, DP_TONE, -1}};
+            char base[512];
+            (void)0;
+            for (m = DM_KICK; m < DM_N; m++) {
+                snprintf(base, sizeof base, "%d=1 %d=0 %d=0 %d=0 %d=%d %d=1 %d=0 %d=100 %d=100", P_DMODE, TK(0, DP_MACH), TK(1, DP_MACH),
+                         TK(2, DP_MACH), TK(3, DP_MACH), m, TK(3, DP_HLO), TK(3, DP_HHI), TK(3, DP_LEVEL), P_PULSE);
+                r0 = kit_run(self, 8, base, &KB);
+                CHECK(r0->n >= 2 && r0->rms > 1e-4 && r0->peak < 1.0 && !r0->nan && r0->note[0] == 38,
+                      "machine %s: %d hits, rms %g, peak %g, %d NaN", MN[m], r0->n, r0->rms, r0->peak, r0->nan);
+                for (k = 0; USES[m][k] >= 0; k++) {
+                    const en_param_t *pi = en_param_info(TK(3, USES[m][k]));
+                    unsigned long h0 = r0->hash;
+                    int lo = pi->lo < 0 ? 0 : pi->lo, heard = 0;
+                    for (bad_step = 0; bad_step < 2; bad_step++) {
+                        snprintf(a, sizeof a, "%s %d=%d", base, TK(3, USES[m][k]), bad_step ? pi->hi : lo);
+                        heard |= kit_run(self, 8, a, &KC)->hash != h0;
+                    }
+                    CHECK(heard, "machine %s: %s changes nothing at either end", MN[m], pi->name);
+                }
+            }
+            snprintf(a, sizeof a, "%s %d=0", base, TK(3, DP_LEVEL));
+            CHECK(kit_run(self, 8, a, &KC)->rms < 1e-6, "a track at level 0 is heard");
+        }
+
+        /* a closed hat shuts the open one: T2 (step 4) chokes T3 (step 1, a long open hat) */
+        snprintf(a, sizeof a, "%d=1 %d=0 %d=1 %d=0 %d=8 %d=0 %d=3000 %d=16 %d=16 %d=0 %d=200", P_DMODE, TK(0, DP_MACH), TK(2, DP_HLO),
+                 TK(2, DP_HHI), TK(1, DP_HLO), TK(1, DP_HHI), TK(2, DP_DECAY), TK(1, DP_STEPS), TK(2, DP_STEPS), TK(1, DP_LEVEL), TK(2, DP_LEVEL));
+        r1 = kit_run(self, 10, a, &KC);
+        snprintf(a + strlen(a), sizeof a - strlen(a), " %d=0", TK(1, DP_CHOKES));
+        r0 = kit_run(self, 10, a, &KB);
+        CHECK(r0->rms > 0 && r1->rms < r0->rms * 0.99 && r1->hash != r0->hash, "a closed hat chokes the open one: rms %g with, %g without", r1->rms, r0->rms);
+
+        /* the retired settings are ignored (their values live on in a save, and become the tracks'; see project.c) */
+        r0 = kit_run(self, 20, "", &KB);
+        snprintf(a, sizeof a, "%d=2000 %d=0 %d=100 %d=10 %d=200", P_KDECAY, P_KLVL, P_HMETAL, P_HNOISE, P_KDROP);
+        r1 = kit_run(self, 20, a, &KC);
+        CHECK(r0->hash && r0->hash == r1->hash, "the retired settings changed the sound");
+
+        /* the audition: a hit with the engine stopped */
+        for (k = 0; k < P_NPARAMS; k++)
+            en_set(k, en_param_info(k)->def);
+        en_play(0);
+        run(20.0f);
+        sum2 = 0.0f;
+        run(0.3f);
+        CHECK(sum2 < 1e-9f, "not silent before the audition (%g)", (double)sum2);
+        en_trigger(0, 100);
+        sum2 = 0.0f;
+        run(0.5f);
+        CHECK(sum2 > 1e-5f, "the audition plays a hit (%g)", (double)sum2);
+        {
+            static uint8_t o[RC_MAX + 8];
+            static rc_sets_t sets;
+            static int16_t cur[P_NPARAMS];
+            uint8_t t1[5] = {0x7D, 0x41, 0x05, 3, 90}, t2[5] = {0x7D, 0x41, 0x05, 9, 90};
+            uint32_t n;
+            CHECK(rc_sysex(t1, 5, cur, o, &n, &sets) && sets.trig == 3 && sets.trig_vel == 90 && o[3] == 0x05 && o[4] == 3 && n == 6, "TRIG");
+            CHECK(rc_sysex(t2, 5, cur, o, &n, &sets) && sets.trig == -1 && o[3] == 0x7F && o[4] == 3, "TRIG of a track that is not there");
         }
     }
 

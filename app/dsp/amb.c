@@ -20,8 +20,16 @@ const uint16_t EN_MODE_POOL[EN_NMODES] = {
     B(0, 2, 4, 5, 7, 9, 10), B(0, 2, 3, 5, 7, 8, 10), B(0, 2, 4, 7, 9, 9, 9),  B(0, 3, 5, 7, 10, 10, 10)};
 #undef B
 const uint8_t EN_LOOP_LEN[EN_NLOOP] = {13, 17, 23, 29};
-const uint8_t EN_DRUM_N[EN_NDRUM] = {16, 12, 7};
+volatile uint8_t en_drum_len[EN_NDRUM] = {16, 12, 7, 16, 16, 16};
 
+/* a drum track's settings, in DP_ order */
+#define TRK(n, mach, pitch, follow, decay, sweep, sweept, colour, shape, tone, level, pan, rev, echo, chokes, note, hlo, hhi, alo, ahi, steps, ghits, gturn) \
+    {"T" #n " machine", 0, 6, mach}, {"T" #n " pitch", 0, 127, pitch}, {"T" #n " follow", 0, 1, follow}, {"T" #n " decay", -1, 4000, decay}, \
+    {"T" #n " sweep", 10, 80, sweep}, {"T" #n " sweep t", 1, 200, sweept}, {"T" #n " colour", 0, 100, colour}, {"T" #n " shape", 0, 100, shape}, \
+    {"T" #n " tone", -1, 100, tone}, {"T" #n " level", 0, 200, level}, {"T" #n " pan", -100, 100, pan}, {"T" #n " reverb", 0, 100, rev}, \
+    {"T" #n " echo", 0, 100, echo}, {"T" #n " chokes", 0, 6, chokes}, {"T" #n " note", 0, 127, note}, {"T" #n " hits lo", 0, 255, hlo}, \
+    {"T" #n " hits hi", 0, 255, hhi}, {"T" #n " acc lo", 0, 255, alo}, {"T" #n " acc hi", 0, 255, ahi}, {"T" #n " steps", 1, 16, steps}, \
+    {"T" #n " gen hits", 0, 16, ghits}, {"T" #n " gen turn", 0, 15, gturn}
 static const en_param_t PARAMS[P_NPARAMS] = {
     {"Pad", 0, 100, 60},      {"Bells", 0, 100, 65},    {"Bass", 0, 100, 45},     {"Pulse", 0, 100, 40},
     {"Density", 0, 100, 40},  {"Evolve", 0, 100, 35},   {"Drift", 0, 100, 25},    {"Hits", 0, 100, 35},
@@ -63,6 +71,15 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Move V", 0, 100, 30}, {"Move VI", 0, 100, 30}, {"Move VII", 0, 100, 4},
     {"Ctl chan", 1, 16, 16}, {"CC out", 0, 1, 1},
     {"Mute pad", 0, 1, 0}, {"Mute bells", 0, 1, 0}, {"Mute bass", 0, 1, 0}, {"Mute pulse", 0, 1, 0},
+    {"Drum mode", 0, 1, 0},
+    /*  machine pitch follow decay sweep sweept colour shape tone level pan rev echo chokes note  hlo hhi alo ahi steps ghits gturn
+     *  T1 the thump, T2 the closed hat (it chokes T3), T3 the open hat: what the Pulse layer always played; T4..T6 are off */
+    TRK(1, 1, 36, 1, 450, 22, 12, 0, 0, -1, 100, 0, 10, 0, 0, 36, 0x11, 0x11, 1, 0, 16, 5, 0),
+    TRK(2, 3, 60, 0, 60, 10, 12, 50, 60, -1, 20, 40, 20, 8, 3, 42, 0x44, 0x44, 0, 0, 12, 7, 2),
+    TRK(3, 3, 60, 0, -1, 10, 12, 50, 60, -1, 14, -30, 20, 8, 0, 46, 0, 0, 0, 0, 7, 3, 3),
+    TRK(4, 0, 52, 0, 180, 15, 30, 60, 40, 50, 60, 0, 15, 5, 0, 38, 0x10, 0x10, 0, 0, 16, 0, 0),
+    TRK(5, 0, 64, 0, 250, 10, 12, 40, 40, 50, 50, 20, 20, 10, 0, 39, 0, 0, 0, 0, 16, 0, 0),
+    TRK(6, 0, 72, 0, 120, 10, 12, 50, 50, 50, 50, -20, 20, 10, 0, 37, 0, 0, 0, 0, 16, 0, 0),
 };
 const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 
@@ -306,8 +323,8 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW };
-#define QN 256u                                /* a power of two; project_apply posts every param at once */
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_TRIG };   /* at most 16 */
+#define QN 512u                                /* a power of two; project_apply posts every param at once */
 _Static_assert(QN >= P_NPARAMS + 16u, "the command queue must hold a whole project_apply burst");
 static uint32_t q[QN];
 static volatile uint32_t q_w, q_r;
@@ -316,7 +333,7 @@ static void post(uint32_t c, int a, int b)
     uint32_t w = q_w;
     if (w - q_r >= QN)
         return;                                   /* full: dropped (never: QN holds a whole burst) */
-    q[w % QN] = c << 24 | ((uint32_t)a & 0xFFu) << 16 | ((uint32_t)b & 0xFFFFu);
+    q[w % QN] = c << 28 | ((uint32_t)a & 0xFFFu) << 16 | ((uint32_t)b & 0xFFFFu);   /* command 4 bits, setting 12, value 16 */
     BARRIER();
     q_w = w + 1;
 }
@@ -329,6 +346,7 @@ void en_seed(uint32_t s) { post(C_SEED, 0, (int)(s & 0xFFFFu)); }
 void en_panic(void) { post(C_PANIC, 0, 0); }
 void en_clock(int msg) { post(C_CLOCK, msg, 0); }
 void en_regrow(void) { post(C_REGROW, 0, 0); }
+void en_trigger(int track, int vel) { post(C_TRIG, track, vel); }
 
 /* -------------------------------------------------------------- state --- */
 volatile uint8_t en_playing, en_frozen, en_ext;
@@ -603,20 +621,19 @@ static int bell_hum = 2600;
 
 /* ----------------------------------------------------------------- pulse --- */
 typedef struct {
-    float ph, inc, inc_end, amp, adec, idx, x1, x2, att, mph[4], pend;
+    float ph, ph2, inc, inc_end, amp, adec, namp, ndec, idx, x1, x2, att, mph[4], pend, pmul;
+    float a, b;                                 /* what the machine needs, set when it fires (see drum_fire) */
     int32_t wait;                               /* swing: samples until a hit that waits (pend: its velocity) */
-    uint8_t on, note;
+    int32_t bgap;                               /* noise: samples to the next burst of a clap */
+    uint8_t on, note, mach, bleft;
 } drum_t;
 static drum_t drum[EN_NDRUM];
 static uint8_t drum_pos[EN_NDRUM];
-static uint32_t drum_pat[EN_NDRUM];
-static float pulse_vol, swing, hat_f = 0.9f, hat_open = 0.42f;
-static float kick_lvl = 1.0f, closed_lvl = 0.2f, open_lvl = 0.14f, hat_metal = 0.5f, hat_noise = 0.6f;   /* P_KLVL.. */
-static float kick_drop = 2.2f, kick_glide = 0.0012f, kick_t = 0.45f, hat_t = 0.06f, choke_t = 0.02f;   /* P_KDROP.. */
+static uint32_t drum_pat[EN_NDRUM], drum_acc[EN_NDRUM];   /* a track's hits, and which of them are accents */
+static float pulse_vol, swing, hat_f = 0.9f, hat_open = 0.42f, choke_t = 0.02f;
+static float dr_lvl[EN_NDRUM], dr_pl[EN_NDRUM], dr_pr[EN_NDRUM], dr_rs[EN_NDRUM], dr_es[EN_NDRUM], dr_hf[EN_NDRUM];   /* P_TRK's, as the render uses them */
 static float step_len, pulse_left;               /* a sixteenth, in samples; to the next MIDI clock pulse */
 static uint32_t noise = 22222u;
-static const uint8_t DRUM_KMAX[EN_NDRUM] = {5, 7, 3};
-static const uint8_t DRUM_GM[EN_NDRUM] = {36, 42, 46};          /* kick, closed hat, open hat */
 /* the hats' metal: four square waves at the 808's inharmonic ratios (Hz / EN_SR) */
 static const float HAT_INC[4] = {304.4f / EN_SR, 369.6f / EN_SR, 522.7f / EN_SR, 800.0f / EN_SR};
 
@@ -849,28 +866,61 @@ static void bell_ring(int l, int slot)
 }
 
 /* ---------------------------------------------------------------- pulse --- */
-static const uint8_t DRUM_ROT[EN_NDRUM] = {0, 2, 3};
 static int drum_k[EN_NDRUM], drum_kb[EN_NDRUM], drum_rot[EN_NDRUM], pulse_rest;   /* rest: bars left */
 
 static void drum_publish(int d)
 {
-    drum_pat[d] = en_euclid(drum_k[d], EN_DRUM_N[d], drum_rot[d]);
+    drum_pat[d] = en_euclid(drum_k[d], en_drum_len[d], drum_rot[d]);
     en_drum_pat[d] = drum_pat[d];
 }
 
-static void drums_pattern(void)                 /* Hits: the patterns' home */
+/* a track's settings as the render uses them (its machine, pitch and so on are read when it fires) */
+static void drum_cfg(int d)
+{
+    const int b = P_TRK(d, 0), pan = par[b + DP_PAN], tone = par[b + DP_TONE];
+    dr_lvl[d] = (float)par[b + DP_LEVEL] / 100.0f;
+    dr_pl[d] = pan > 0 ? (float)(100 - pan) / 100.0f : 1.0f;
+    dr_pr[d] = pan < 0 ? (float)(100 + pan) / 100.0f : 1.0f;
+    dr_rs[d] = (float)par[b + DP_REVERB] / 100.0f;
+    dr_es[d] = (float)par[b + DP_ECHO] / 100.0f;
+    dr_hf[d] = tone < 0 ? hat_f : 0.55f + 0.0070f * (float)tone;   /* a metal track's high-pass: Hats', or its own */
+}
+
+static void drums_pattern(void)                 /* Hits (or the drawn patterns): the patterns' home */
 {
     int d;
     for (d = 0; d < EN_NDRUM; d++) {
-        drum_kb[d] = drum_k[d] = (par[P_HITS] * DRUM_KMAX[d] + 50) / 100;
-        drum_rot[d] = DRUM_ROT[d];
-        drum_publish(d);
+        const int b = P_TRK(d, 0), n = par[b + DP_STEPS];
+        const uint32_t all = (1u << n) - 1u;
+        en_drum_len[d] = (uint8_t)n;
+        if (par[P_DMODE]) {                      /* drawn: the masks as they are (past the length, nothing) */
+            drum_kb[d] = drum_k[d] = 0;
+            drum_pat[d] = (uint32_t)(par[b + DP_HHI] << 8 | par[b + DP_HLO]) & all;
+            drum_acc[d] = (uint32_t)(par[b + DP_AHI] << 8 | par[b + DP_ALO]) & all;
+            en_drum_pat[d] = drum_pat[d];
+        } else {
+            drum_kb[d] = drum_k[d] = (par[P_HITS] * par[b + DP_GHITS] + 50) / 100;
+            drum_rot[d] = par[b + DP_GTURN];
+            drum_acc[d] = 1u;                    /* the first step of the ring is the accent */
+            drum_publish(d);
+        }
+        if (drum_pos[d] >= n)
+            drum_pos[d] = 0;
     }
 }
 
 static void drums_evolve(void)                  /* a bar: a pattern turns, or gains or loses a hit */
 {
-    int d = irand(EN_NDRUM), n = EN_DRUM_N[d];
+    int d, c = 0, n, i;
+    for (i = 0; i < EN_NDRUM; i++)
+        c += par[P_TRK(i, DP_GHITS)] > 0;        /* the tracks that have a generated pattern */
+    if (!c)
+        return;
+    c = irand(c);
+    for (d = 0; d < EN_NDRUM; d++)
+        if (par[P_TRK(d, DP_GHITS)] > 0 && c-- == 0)
+            break;
+    n = en_drum_len[d];
     if (!drum_kb[d])
         return;
     if (frand() < 0.5f) {
@@ -883,31 +933,74 @@ static void drums_evolve(void)                  /* a bar: a pattern turns, or ga
     drum_publish(d);
 }
 
+/* a hit: the track's machine starts. Its settings are read now; a: colour or noise, b: shape or the filter, as each needs */
 static void drum_fire(int d, float vel)
 {
     drum_t *v = &drum[d];
+    const int b = P_TRK(d, 0), m = par[b + DP_MACH], dec = par[b + DP_DECAY], ck = par[b + DP_CHOKES], tone = par[b + DP_TONE];
+    const float colour = (float)par[b + DP_COLOUR] / 100.0f, shape = (float)par[b + DP_SHAPE] / 100.0f;
+    const float dsec = dec < 0 ? hat_open : (float)dec / 1000.0f;        /* auto: the Hats knob's open hat */
+    const float f = mtof((float)(par[b + DP_PITCH] + (par[b + DP_FOLLOW] ? chord_pcs[0] : 0)));
+    const float drop = (float)par[b + DP_SWEEP] / 10.0f;
+    if (m == DM_OFF)
+        return;
+    v->mach = (uint8_t)m;
     v->on = 1;
     v->amp = vel;
     v->att = 0.0f;
-    switch (d) {
-    case 0: {                                   /* thump: the chord's root, low, falling into place */
-        float f = mtof((float)(36 + chord_pcs[0]));
-        v->note = DRUM_GM[0];
-        v->inc = f * kick_drop * (1.0f / EN_SR);
+    v->adec = fm_expf(-6.9f / (dsec * EN_SR));
+    switch (m) {
+    case DM_KICK:                               /* thump: a sine falling to its note */
+        v->inc = f * drop * (1.0f / EN_SR);
         v->inc_end = f * (1.0f / EN_SR);
-        v->adec = fm_expf(-6.9f / (kick_t * EN_SR));
+        v->a = colour * vel;                    /* a click on the hit */
+        v->b = shape;                           /* drive */
+        v->idx = 1.0f;
+        break;
+    case DM_SNARE:                              /* a body and noise: a short tone and a hiss that dies sooner */
+        v->ph = 0.0f;
+        v->inc = f * drop * (1.0f / EN_SR);
+        v->inc_end = f * (1.0f / EN_SR);
+        v->namp = vel;
+        v->ndec = fm_expf(-6.9f / (dsec * (1.0f - 0.75f * shape) * EN_SR));
+        v->x1 = v->x2 = 0.0f;
+        v->a = colour;
+        v->b = 0.15f + 0.0070f * (float)(tone < 0 ? 50 : tone);
+        break;
+    case DM_METAL:                              /* a hat, a cymbal, a bell cluster: the metal and noise, high-passed */
+        v->pmul = par[b + DP_PITCH] == 60 ? 1.0f : fm_exp2f((float)(par[b + DP_PITCH] - 60) * (1.0f / 12.0f));
+        v->a = colour;
+        v->b = shape;
+        break;
+    case DM_FM:                                 /* two sines, the second bending the first: a blip, a clave, a bell */
+        v->ph = v->ph2 = 0.0f;
+        v->inc = f * drop * (1.0f / EN_SR);
+        v->inc_end = f * (1.0f / EN_SR);
+        v->a = 0.5f + 4.0f * shape;             /* the modulator's ratio */
+        v->b = colour * 8.0f;                   /* the index, falling with the sound */
+        v->idx = v->b;
+        break;
+    case DM_TONE:                               /* a sine with a 2nd and 3rd harmonic: a pluck, a mallet, a tom */
+        v->ph = 0.0f;
+        v->inc = f * drop * (1.0f / EN_SR);
+        v->inc_end = f * (1.0f / EN_SR);
+        v->a = colour * 0.5f;
+        v->b = shape * 0.35f;
+        break;
+    default:                                    /* noise through a band: a shaker, a clap (Shape: bursts) */
+        v->x1 = v->x2 = 0.0f;
+        v->a = 0.02f + 0.0085f * (float)(tone < 0 ? 50 : tone);
+        v->b = 1.2f - 0.011f * (float)par[b + DP_COLOUR];
+        v->idx = vel;
+        v->bleft = (uint8_t)(shape > 0.66f ? 2 : shape > 0.33f ? 1 : 0);
+        v->bgap = 397;
         break;
     }
-    case 1:                                     /* closed hat: short; it chokes the open one */
-        v->note = DRUM_GM[1];
-        v->adec = fm_expf(-6.9f / (hat_t * EN_SR));
-        drum[2].adec = fm_expf(-6.9f / (choke_t * EN_SR));
-        break;
-    default:                                    /* open hat: a long, soft "tss" */
-        v->note = DRUM_GM[2];
-        v->adec = fm_expf(-6.9f / (hat_open * EN_SR));
-        break;
+    if (ck > 0 && ck - 1 != d) {                /* it cuts another track short (a closed hat shuts the open one) */
+        drum[ck - 1].adec = fm_expf(-6.9f / (choke_t * EN_SR));
+        drum[ck - 1].ndec = drum[ck - 1].adec;
     }
+    v->note = (uint8_t)par[b + DP_NOTE];
     en_drum_glow[d] = 1.0f;
     midi(0x99, v->note, (uint32_t)(vel * 100.0f));
     midi(0x89, v->note, 0);
@@ -950,7 +1043,10 @@ static void tick(void)
 {
     int d, l;
     const float pa = fm_clampf(1.0f + 1.3f * arcm, 0.3f, 1.15f);   /* the arc: the pulse fades (never out) */
-    if ((sixteenth & 15u) == 0u) {              /* a bar: Evolve's rests and turns */
+    if ((sixteenth & 15u) == 0u && par[P_DMODE]) {   /* drawn patterns play as drawn: no rests, no turns */
+        pulse_rest = 0;
+        en_pulse_rest = 0;
+    } else if ((sixteenth & 15u) == 0u) {       /* a bar: Evolve's rests and turns */
         if (pulse_rest > 0)
             pulse_rest--;
         else if (frand() < evolve * 0.015f)
@@ -960,10 +1056,10 @@ static void tick(void)
             drums_evolve();
     }
     for (d = 0; d < EN_NDRUM; d++) {
-        if (drum_pat[d] >> drum_pos[d] & 1u && !pulse_rest)
-            drum_hit(d, ((drum_pos[d] == 0 ? 0.95f : 0.6f) + 0.25f * frand()) * pa, (int)(sixteenth & 1u));
+        if (drum_pat[d] >> drum_pos[d] & 1u && !pulse_rest && par[P_TRK(d, DP_MACH)])
+            drum_hit(d, ((drum_acc[d] >> drum_pos[d] & 1u ? 0.95f : 0.6f) + 0.25f * frand()) * pa, (int)(sixteenth & 1u));
         en_drum_pos[d] = drum_pos[d];
-        if (++drum_pos[d] >= EN_DRUM_N[d])
+        if (++drum_pos[d] >= en_drum_len[d])
             drum_pos[d] = 0;
     }
     if ((sixteenth & 3u) == 0u) {               /* the loops step in quarter notes */
@@ -1242,7 +1338,8 @@ static void apply(int p, int v)
     case P_BELLS: bell_vol = (float)(v * v) * 0.0001f; break;
     case P_BASS: bass_vol = (float)(v * v) * 0.0001f; break;
     case P_PULSE: pulse_vol = (float)(v * v) * 0.0001f; break;
-    case P_HITS: drums_pattern(); break;
+    case P_HITS:
+    case P_DMODE: drums_pattern(); break;
     case P_BASSOCT:
         if (nsteps)
             bass_to(bass.midi_note % 12);
@@ -1252,6 +1349,11 @@ static void apply(int p, int v)
     case P_HATS:
         hat_f = 0.55f + 0.0070f * (float)v;               /* the high-pass: ~4 kHz dark .. ~10 kHz bright */
         hat_open = 0.6f - 0.0035f * (float)v;             /* the open hat: long and soft .. short and crisp */
+        {
+            int d;
+            for (d = 0; d < EN_NDRUM; d++)
+                drum_cfg(d);
+        }
         break;
     case P_DRIFT:
         if (drift_total > 0.0f) {                /* keep the progress, at the new pace */
@@ -1285,10 +1387,6 @@ static void apply(int p, int v)
                     }
         }
         break;
-    case P_KDROP: kick_drop = (float)v / 10.0f; break;
-    case P_KGLIDE: kick_glide = (float)v / 10000.0f; break;
-    case P_KDECAY: kick_t = (float)v / 1000.0f; break;
-    case P_HDECAY: hat_t = (float)v / 1000.0f; break;
     case P_CHOKE: choke_t = (float)v / 1000.0f; break;
     case P_BFUND: bass_f = (float)v / 100.0f; break;
     case P_BSUB: bass_s = (float)v / 100.0f; break;
@@ -1350,11 +1448,6 @@ static void apply(int p, int v)
             pad_handoff();
         }
         break;
-    case P_KLVL: kick_lvl = (float)v / 100.0f; break;
-    case P_CLVL: closed_lvl = (float)v / 100.0f; break;
-    case P_OLVL: open_lvl = (float)v / 100.0f; break;
-    case P_HMETAL: hat_metal = (float)v / 100.0f; break;
-    case P_HNOISE: hat_noise = (float)v / 100.0f; break;
     case P_GBREST: rest_bass = (float)v / 100.0f; break;
     case P_GLREST: rest_loop = (float)v / 100.0f; break;
     case P_ARCT: arc_k = 1.0f / ((float)v * EN_SR); break;
@@ -1389,6 +1482,11 @@ static void apply(int p, int v)
             loop_rat[p - P_LRAT0] = (int8_t)v;
         else if (p >= P_RAT0 && p < P_RAT0 + 5)
             ratio[p - P_RAT0] = (float)v / 100.0f;
+        else if (p >= P_DTRK && p <= P_DEND) {
+            drum_cfg((p - P_DTRK) / DP_N);
+            if ((p - P_DTRK) % DP_N >= DP_HLO)
+                drums_pattern();
+        }
         break;
     }
 }
@@ -1545,15 +1643,19 @@ static void drain(void)
 {
     while (q_r != q_w) {
         uint32_t c = q[q_r % QN];
-        int a = (int)(c >> 16 & 0xFFu), b = (int)(int16_t)(c & 0xFFFFu);
+        int a = (int)(c >> 16 & 0xFFFu), b = (int)(int16_t)(c & 0xFFFFu);
         BARRIER();
         q_r++;
-        switch (c >> 24) {
+        switch (c >> 28) {
         case C_SET:
             if (a < P_NPARAMS)
                 apply(a, b);
             break;
         case C_POOL: pool_set((uint32_t)b & 0xFFFu); break;
+        case C_TRIG:                             /* a hit from the editor: to hear a track's sound */
+            if (a < EN_NDRUM)
+                drum_fire(a, (float)(b < 0 ? 0 : b > 127 ? 127 : b) / 100.0f);
+            break;
         case C_PLAY:
             if (a && !en_playing)
                 play_start(1);
@@ -1784,33 +1886,68 @@ static void render_bells(uint32_t n)
     }
 }
 
+/* the drum machines: each adds its voice to the mix, as the track's level, pan and sends say */
+#define DRUM_OUT(j, x, d)                                                                                              \
+    do {                                                                                                               \
+        mixl[j] += (x) * dr_pl[d];                                                                                     \
+        mixr[j] += (x) * dr_pr[d];                                                                                     \
+        rsend[j] += (x) * dr_rs[d];                                                                                    \
+        esend[j] += (x) * dr_es[d];                                                                                    \
+    } while (0)
+
+static void render_kick(drum_t *v, uint32_t n, float g, int d)   /* a sine falling to its note; a click and drive if asked */
+{
+    uint32_t j;
+    float ph = v->ph, inc = v->inc, amp = v->amp, att = v->att, cl = v->idx;
+    const float glide = (float)par[P_TRK(d, DP_SWEEPT)] / 10000.0f, lvl = g * dr_lvl[d], click = v->a, drive = v->b * 3.0f;
+    for (j = 0; j < n; j++) {
+        float x = sine(ph) * amp * att * lvl;
+        if (click > 0.0f) {                     /* a few milliseconds of noise on the front */
+            noise = noise * 1664525u + 1013904223u;
+            x += (float)(int32_t)noise * (1.0f / 2147483648.0f) * click * cl * lvl;
+            cl *= 0.992f;
+        }
+        if (drive > 0.0f)
+            x = x * (1.0f + drive) / (1.0f + drive * (x < 0.0f ? -x : x));
+        DRUM_OUT(j, x, d);
+        ph += inc;
+        if (ph >= 1.0f)
+            ph -= 1.0f;
+        inc += (v->inc_end - inc) * glide;
+        amp *= v->adec;
+        att += (1.0f - att) * 0.02f;
+    }
+    v->ph = ph;
+    v->inc = inc;
+    v->amp = amp;
+    v->att = att;
+    v->idx = cl;
+    v->on = amp > 0.0005f;
+}
+
 /* a hat: the metal and noise, high-passed (Chamberlin SVF, ~4 to 10 kHz by Hats); no pitch, little echo */
-static void render_hat(drum_t *v, uint32_t n, float g, float pl, float pr)
+static void render_metal(drum_t *v, uint32_t n, float g, int d)
 {
     uint32_t j;
     int k;
     float x1, x2, amp, att;
-    if (!v->on)
-        return;
+    const float lvl = g * dr_lvl[d], hf = dr_hf[d], metal = v->a, nz = v->b;
     x1 = v->x1, x2 = v->x2, amp = v->amp, att = v->att;
     for (j = 0; j < n; j++) {
         float in = 0.0f, hp, x;
         for (k = 0; k < 4; k++) {
-            v->mph[k] += HAT_INC[k];
+            v->mph[k] += HAT_INC[k] * v->pmul;
             if (v->mph[k] >= 1.0f)
                 v->mph[k] -= 1.0f;
             in += v->mph[k] < 0.5f ? 0.25f : -0.25f;
         }
         noise = noise * 1664525u + 1013904223u;
-        in = hat_metal * in + hat_noise * (float)(int32_t)noise * (1.0f / 2147483648.0f);
+        in = metal * in + nz * (float)(int32_t)noise * (1.0f / 2147483648.0f);
         hp = in - x2 - 0.8f * x1;
-        x1 += hat_f * hp;
-        x2 += hat_f * x1;
-        x = hp * amp * att * g;
-        mixl[j] += x * pl;
-        mixr[j] += x * pr;
-        rsend[j] += x * 0.2f;
-        esend[j] += x * 0.08f;
+        x1 += hf * hp;
+        x2 += hf * x1;
+        x = hp * amp * att * lvl;
+        DRUM_OUT(j, x, d);
         amp *= v->adec;
         att += (1.0f - att) * 0.3f;
     }
@@ -1821,34 +1958,137 @@ static void render_hat(drum_t *v, uint32_t n, float g, float pl, float pr)
     v->on = amp > 0.0005f;
 }
 
-static void render_drums(uint32_t n)
+static void render_snare(drum_t *v, uint32_t n, float g, int d)   /* a falling sine, and noise through a high-pass */
 {
     uint32_t j;
-    const float g = pulse_vol * mute_g[3] * 1.1f;
-    drum_t *v;
-    v = &drum[0];                                /* thump: a sine falling to its note */
-    if (v->on) {
-        float ph = v->ph, inc = v->inc, amp = v->amp, att = v->att;
-        for (j = 0; j < n; j++) {
-            float x = sine(ph) * amp * att * (g * kick_lvl);
-            mixl[j] += x;
-            mixr[j] += x;
-            rsend[j] += x * 0.1f;
-            ph += inc;
-            if (ph >= 1.0f)
-                ph -= 1.0f;
-            inc += (v->inc_end - inc) * kick_glide;
-            amp *= v->adec;
-            att += (1.0f - att) * 0.02f;
-        }
-        v->ph = ph;
-        v->inc = inc;
-        v->amp = amp;
-        v->att = att;
-        v->on = amp > 0.0005f;
+    float ph = v->ph, inc = v->inc, amp = v->amp, namp = v->namp, att = v->att, x1 = v->x1, x2 = v->x2;
+    const float glide = (float)par[P_TRK(d, DP_SWEEPT)] / 10000.0f, lvl = g * dr_lvl[d], f = v->b;
+    const float bodyg = 0.7f * (1.0f - 0.5f * v->a), noiseg = 0.7f * v->a;
+    for (j = 0; j < n; j++) {
+        float in, hp, x;
+        noise = noise * 1664525u + 1013904223u;
+        in = (float)(int32_t)noise * (1.0f / 2147483648.0f);
+        hp = in - x2 - 0.8f * x1;
+        x1 += f * hp;
+        x2 += f * x1;
+        x = (sine(ph) * amp * bodyg + hp * namp * noiseg) * att * lvl;
+        DRUM_OUT(j, x, d);
+        ph += inc;
+        if (ph >= 1.0f)
+            ph -= 1.0f;
+        inc += (v->inc_end - inc) * glide;
+        amp *= v->adec;
+        namp *= v->ndec;
+        att += (1.0f - att) * 0.3f;
     }
-    render_hat(&drum[1], n, g * closed_lvl, 0.6f, 1.0f);    /* closed: a little right */
-    render_hat(&drum[2], n, g * open_lvl, 1.0f, 0.7f);   /* open: a little left */
+    v->ph = ph;
+    v->inc = inc;
+    v->amp = amp;
+    v->namp = namp;
+    v->att = att;
+    v->x1 = fm_flush(x1);
+    v->x2 = fm_flush(x2);
+    v->on = amp > 0.0005f || namp > 0.0005f;
+}
+
+static void render_fm(drum_t *v, uint32_t n, float g, int d)   /* two sines, the second bending the first, the bend falling away */
+{
+    uint32_t j;
+    float ph = v->ph, ph2 = v->ph2, inc = v->inc, amp = v->amp, att = v->att, idx = v->idx;
+    const float glide = (float)par[P_TRK(d, DP_SWEEPT)] / 10000.0f, lvl = g * dr_lvl[d], ratio = v->a;
+    for (j = 0; j < n; j++) {
+        float x = sine(ph + 16.0f + idx * sine(ph2)) * amp * att * lvl * 0.8f;
+        DRUM_OUT(j, x, d);
+        ph += inc;
+        ph -= (float)(int)ph;
+        ph2 += inc * ratio;
+        ph2 -= (float)(int)ph2;
+        inc += (v->inc_end - inc) * glide;
+        amp *= v->adec;
+        idx *= v->adec;
+        att += (1.0f - att) * 0.2f;
+    }
+    v->ph = ph;
+    v->ph2 = ph2;
+    v->inc = inc;
+    v->amp = amp;
+    v->idx = idx;
+    v->att = att;
+    v->on = amp > 0.0005f;
+}
+
+static void render_tone(drum_t *v, uint32_t n, float g, int d)   /* a sine and its 2nd and 3rd harmonics */
+{
+    uint32_t j;
+    float ph = v->ph, inc = v->inc, amp = v->amp, att = v->att;
+    const float glide = (float)par[P_TRK(d, DP_SWEEPT)] / 10000.0f, lvl = g * dr_lvl[d], h2 = v->a, h3 = v->b,
+                norm = 0.8f / (1.0f + h2 + h3);
+    for (j = 0; j < n; j++) {
+        float x = (sine(ph) + h2 * sine(ph * 2.0f) + h3 * sine(ph * 3.0f)) * norm * amp * att * lvl;
+        DRUM_OUT(j, x, d);
+        ph += inc;
+        ph -= (float)(int)ph;
+        inc += (v->inc_end - inc) * glide;
+        amp *= v->adec;
+        att += (1.0f - att) * 0.2f;
+    }
+    v->ph = ph;
+    v->inc = inc;
+    v->amp = amp;
+    v->att = att;
+    v->on = amp > 0.0005f;
+}
+
+static void render_noise(drum_t *v, uint32_t n, float g, int d)   /* noise through a resonant band; a clap is bursts of it */
+{
+    uint32_t j;
+    float x1 = v->x1, x2 = v->x2, amp = v->amp, att = v->att;
+    const float lvl = g * dr_lvl[d], f = v->a, q = v->b, fast = fm_expf(-6.9f / (0.006f * EN_SR)), mk = 0.5f + 0.8f * q;
+    int32_t bgap = v->bgap;
+    uint8_t bleft = v->bleft;
+    for (j = 0; j < n; j++) {
+        float in, hp, x;
+        if (bleft && --bgap <= 0) {             /* the next burst of the clap */
+            amp = v->idx;
+            bgap = 397;
+            bleft--;
+        }
+        noise = noise * 1664525u + 1013904223u;
+        in = (float)(int32_t)noise * (1.0f / 2147483648.0f);
+        hp = in - x2 - q * x1;
+        x1 += f * hp;
+        x2 += f * x1;
+        x = x1 * mk * 0.5f * amp * att * lvl;
+        DRUM_OUT(j, x, d);
+        amp *= bleft ? fast : v->adec;
+        att += (1.0f - att) * 0.3f;
+    }
+    v->x1 = fm_flush(x1);
+    v->x2 = fm_flush(x2);
+    v->amp = amp;
+    v->att = att;
+    v->bgap = bgap;
+    v->bleft = bleft;
+    v->on = amp > 0.0005f || bleft;
+}
+
+static void render_drums(uint32_t n)
+{
+    const float g = pulse_vol * mute_g[3] * 1.1f;
+    int d;
+    for (d = 0; d < EN_NDRUM; d++) {
+        drum_t *v = &drum[d];
+        if (!v->on)
+            continue;
+        switch (v->mach) {
+        case DM_KICK: render_kick(v, n, g, d); break;
+        case DM_SNARE: render_snare(v, n, g, d); break;
+        case DM_METAL: render_metal(v, n, g, d); break;
+        case DM_FM: render_fm(v, n, g, d); break;
+        case DM_TONE: render_tone(v, n, g, d); break;
+        default: render_noise(v, n, g, d); break;
+        }
+    }
 }
 
 static void render_chunk(int32_t *out, uint32_t n, float gain)

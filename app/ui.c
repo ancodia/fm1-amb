@@ -824,11 +824,13 @@ static void draw_meters(void)                    /* left: the four layers */
     }
 }
 
-static void draw_pulse(void)                     /* right: the three Euclidean rings */
+static void draw_pulse(void)                     /* right: a ring a track (the first three right, the rest to their left) */
 {
     int d;
     for (d = 0; d < EN_NDRUM; d++) {
-        int32_t cx = 212, cy = 52 + d * 34, s, n = EN_DRUM_N[d];
+        int32_t cx = d < 3 ? 218 : 188, cy = 52 + (d % 3) * 34, s, n = en_drum_len[d];
+        if (!proj.par[P_TRK(d, DP_MACH)])        /* a track that is off has no ring */
+            continue;
         int g = q16(en_drum_glow[d]);
         uint32_t p = en_drum_pat[d];
         for (s = 0; s < n; s++) {
@@ -913,8 +915,10 @@ static void draw_main(void)
         for (s = 0; s < EN_LOOP_LEN[i]; s++)
             h = hash(h, (uint32_t)(en_loop_note[i][s] >= 0));
     }
-    for (i = 0; i < EN_NDRUM; i++)
+    for (i = 0; i < EN_NDRUM; i++) {
         h = hash(h, en_drum_pos[i] | (uint32_t)q16(en_drum_glow[i]) << 8 | en_drum_pat[i] << 13 | (uint32_t)en_pulse_rest << 31);
+        h = hash(h, en_drum_len[i] | (uint32_t)proj.par[P_TRK(i, DP_MACH)] << 8);
+    }
     h = hash(h, (uint32_t)(en_drift * 40.0f) | (uint32_t)q16(en_pad_level) << 8 | (uint32_t)q16(en_bass_level) << 13);
     for (i = 0; i < 4; i++)
         h = hash(h, (uint32_t)proj.par[i]);

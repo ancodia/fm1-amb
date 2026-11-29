@@ -12,10 +12,11 @@
  * SysEx: F0 7D 41 CMD ... F7 (7D: non-commercial). A value is three 7-bit bytes, the value + 2^20, most significant
  * first. Commands (to the FM-1 / its answer, which has the same command):
  *   01 HELLO               -> 01 VERSION NPARAMS(2) NRECIPE(2) NPIECES
- *   02 INFO IDX(2)         -> 02 IDX(2) FLAGS GROUP CC LO(3) HI(3) DEF(3) NAME... (CC 127: none; FLAGS bit 0: global)
+ *   02 INFO IDX(2)         -> 02 IDX(2) FLAGS GROUP CC LO(3) HI(3) DEF(3) NAME... (CC 127: none; FLAGS bit 0: global, bit 1: retired)
  *   03 GET [IDX(2) N(2)]   -> 03 IDX(2) N(2) VALUE(3) x N  (the settings now, the piece playing; from IDX, at most
  *                              RC_GET_MAX of them; with no IDX and N: the first RC_GET_MAX)
  *   04 SET N(2) (IDX(2) VALUE(3)) x N   -> 04 N'(2) (how many were taken); each as the knob would
+ *   05 TRIG TRACK VEL      -> 05 TRACK    (a drum track plays once, to hear its sound; VEL 0..127)
  *   7F ERR CODE            (1 unknown command, 2 short, 3 no such setting)
  * 7-bit everywhere; no frame is longer than RC_MAX bytes. */
 #include <stdint.h>
@@ -31,6 +32,10 @@ static const char *const RC_GROUP_NAME[RC_NGROUPS] = {"Global", "Macro", "Pad", 
 /* a setting that is not part of a piece: the player's (the editor leaves it out of a piece's file) */
 static int rc_global(int p) { return p == P_TUNE || p == P_MIDI || p == P_CTLCH || p == P_CCOUT || (p >= P_MPAD && p <= P_MPULSE); }
 
+/* a setting a piece kept before the kit (the thump's and hats' own): its slot stays (the CC map is by position) but the engine
+ * ignores it, and the editor hides it; a save that has it hands it to the kit's tracks (project.c) */
+static int rc_retired(int p) { return (p >= P_KDROP && p <= P_HDECAY) || (p >= P_KLVL && p <= P_HNOISE); }
+
 /* a setting's group, for the editor's layout */
 static int rc_group(int p)
 {
@@ -38,6 +43,8 @@ static int rc_group(int p)
         return RC_PAD + (p - P_MPAD);               /* pad, bells, bass, pulse: the groups are in that order */
     if (p == P_CTLCH || p == P_CCOUT || p == P_TUNE || p == P_MIDI)
         return RC_GLOBAL;
+    if (p >= P_DMODE)
+        return RC_PULSE;                            /* the kit: the drum mode and the six tracks */
     if (p < P_NRECIPE) {
         if (p == P_PAD || p == P_PADTONE)
             return RC_PAD;
@@ -157,6 +164,8 @@ static int rc_get2(const uint8_t *p) { return p[0] << 7 | p[1]; }
 typedef struct {
     int n;
     int16_t p[RC_SETS], v[RC_SETS];                 /* what a SET asks for: the caller applies each as a knob would */
+    int8_t trig;                                    /* a TRIG's track (-1: none) and velocity */
+    uint8_t trig_vel;
 } rc_sets_t;
 
 /* in: the bytes between F0 and F7 (n of them). 1 if the frame is ours (7D 41): out gets the answer, whole with its F0 and
@@ -166,6 +175,7 @@ static int rc_sysex(const uint8_t *in, uint32_t n, const int16_t *cur, uint8_t *
     uint8_t *o = out;
     *out_n = 0;
     sets->n = 0;
+    sets->trig = -1;
     if (n < 3 || in[0] != 0x7D || in[1] != 0x41)
         return 0;
 #define BEGIN(cmd) (*o++ = 0xF0, *o++ = 0x7D, *o++ = 0x41, *o++ = (uint8_t)(cmd))
@@ -195,7 +205,7 @@ static int rc_sysex(const uint8_t *in, uint32_t n, const int16_t *cur, uint8_t *
         pi = en_param_info(i);
         BEGIN(0x02);
         rc_put2(o, i), o += 2;
-        *o++ = (uint8_t)rc_global(i);
+        *o++ = (uint8_t)(rc_global(i) | rc_retired(i) << 1);
         *o++ = (uint8_t)rc_group(i);
         k = rc_cc_of(i);
         *o++ = (uint8_t)(k < 0 ? 127 : k);
@@ -248,6 +258,21 @@ static int rc_sysex(const uint8_t *in, uint32_t n, const int16_t *cur, uint8_t *
         END();
         break;
     }
+    case 0x05:
+        if (n < 5) {
+            ERR(2);
+            break;
+        }
+        if (in[3] >= EN_NDRUM) {
+            ERR(3);
+            break;
+        }
+        sets->trig = (int8_t)in[3];
+        sets->trig_vel = in[4];
+        BEGIN(0x05);
+        *o++ = in[3];
+        END();
+        break;
     default:
         ERR(1);
         break;

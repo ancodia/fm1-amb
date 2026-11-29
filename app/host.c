@@ -6,7 +6,8 @@
  * AMB-1's checks: playing frozen view piece pool dirty sixteenths ext pad_level bass_level chordroot chordN loopnotes
  * parN battery (fm1-base's own: store_writes clocks_out midi_out peak_db_max peak_db_min). Its commands: storev3 N
  * (the project as AMB-1 0.9 before the layer pages wrote it, format 3, the playing piece's Pad at N); storev4 N
- * (the same as format 4, which had 28 settings and no count); battery N (the
+ * (the same as format 4, which had 28 settings and no count); storev5 N (format 5 as it was before the drum kit: 129 settings, the
+ * thump's decay at N); battery N (the
  * battery read as N, plat.h's plat_battery: -1..4; "battery off" the simulator's own, full). */
 
 int app_expect(const char *what, int *got)
@@ -98,6 +99,28 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             o.slot[i].pool = proj.slot[i].pool;
         }
         o.slot[proj.piece].par[P_PAD] = o.par[P_PAD];
+        plat_store_save(OBJ_PROJ, &o, sizeof o);
+        return 1;
+    }
+    if (!strcmp(cmd, "storev5")) {               /* the project as the build before the drum kit wrote it: 129 settings (no kit object), the thump's decay at N */
+        static project_disk_t o;
+        int i, k;
+        memset(&o, 0, sizeof o);
+        o.magic = PROJ_MAGIC;
+        o.format = PROJ_FORMAT;
+        o.npar = P_DMODE;
+        for (k = 0; k < P_DMODE; k++)
+            o.par[k] = proj.par[k];
+        o.par[P_KDECAY] = (int16_t)atoi(a);
+        o.pool = proj.pool;
+        o.leds = proj.leds;
+        o.piece = proj.piece;
+        for (i = 0; i < NPIECES; i++) {
+            for (k = 0; k < P_DMODE; k++)
+                o.slot[i].par[k] = proj.slot[i].par[k];
+            o.slot[i].pool = proj.slot[i].pool;
+        }
+        o.slot[proj.piece].par[P_KDECAY] = o.par[P_KDECAY];
         plat_store_save(OBJ_PROJ, &o, sizeof o);
         return 1;
     }

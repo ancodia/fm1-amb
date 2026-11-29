@@ -33,7 +33,7 @@
 #define EN_SR 44100.0f
 #define EN_NLOOP 4                     /* bell tape loops */
 #define EN_LOOP_MAX 29
-#define EN_NDRUM 3                     /* pulse: thump, closed hat, open hat */
+#define EN_NDRUM 6                     /* pulse: six tracks, each a voice of a chosen machine (T1 the thump, T2 the closed hat, T3 the open hat) */
 #define EN_NPAD 4                      /* pad voices */
 
 /* modes: pools relative to the root (bit i: root + i semitones) */
@@ -43,7 +43,7 @@ extern const char *const EN_MODE_NAME[EN_NMODES];
 extern const uint16_t EN_MODE_POOL[EN_NMODES];
 extern const char *const EN_NOTE_NAME[12];
 extern const uint8_t EN_LOOP_LEN[EN_NLOOP];
-extern const uint8_t EN_DRUM_N[EN_NDRUM];
+extern volatile uint8_t en_drum_len[EN_NDRUM];   /* a track's steps (1..16) */
 
 /* parameters: value ranges in en_param_info() */
 enum {
@@ -83,8 +83,17 @@ enum {
     P_CW0, P_CW1, P_CW2, P_CW3, P_CW4, P_CW5, P_CW6,  /* how often the chord moves to each degree of a seven-note scale (x0.1) */
     P_CTLCH, P_CCOUT,                                 /* the control channel (1..16: CC, NRPN, program change in) and CC out, the player's */
     P_MPAD, P_MBELLS, P_MBASS, P_MPULSE,              /* a layer muted (0/1): the player's, never saved and never changed by a piece */
+    P_DMODE,                                          /* the drums: 0 generated (the Euclidean rings, Hits), 1 the patterns drawn in each track */
+    P_DTRK,                                           /* then six tracks of DP_N settings each: P_TRK(track, DP_*) */
+    P_DEND = P_DTRK + 6 * 22 - 1,
     P_NPARAMS
 };
+/* a drum track's settings (offsets from its first), and what each means by machine (editor: web/editor/kit.js) */
+enum { DM_OFF, DM_KICK, DM_SNARE, DM_METAL, DM_FM, DM_TONE, DM_NOISE, DM_N };
+enum { DP_MACH, DP_PITCH, DP_FOLLOW, DP_DECAY, DP_SWEEP, DP_SWEEPT, DP_COLOUR, DP_SHAPE, DP_TONE, DP_LEVEL, DP_PAN, DP_REVERB,
+       DP_ECHO, DP_CHOKES, DP_NOTE, DP_HLO, DP_HHI, DP_ALO, DP_AHI, DP_STEPS, DP_GHITS, DP_GTURN, DP_N };
+#define P_TRK(t, k) (P_DTRK + (t) * DP_N + (k))
+_Static_assert(P_DEND == P_DTRK + 6 * DP_N - 1, "a track has DP_N settings");
 typedef struct {
     const char *name;
     int16_t lo, hi, def;
@@ -101,6 +110,7 @@ void en_next(void);                            /* the next chord: on the next ba
 void en_freeze(int on);
 void en_seed(uint32_t s);                      /* stir some entropy into the generators */
 void en_panic(void);                           /* everything quiet, now */
+void en_trigger(int track, int vel);           /* a drum track plays once (the editor's audition); vel 0..127 (100: a plain hit) */
 void en_regrow(void);                          /* a new piece: fresh loops, the home chord */
 /* MIDI clock in (as FoMni): ticks drive the 1/16 grid (6 a step) while they keep coming */
 enum { EN_CLK_TICK, EN_CLK_START, EN_CLK_CONTINUE, EN_CLK_STOP };

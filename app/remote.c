@@ -99,6 +99,8 @@ int app_sysex(const uint8_t *p, uint32_t n)
         return 0;
     for (i = 0; i < rc_sets.n; i++)
         remote_set(rc_sets.p[i], rc_sets.v[i]);
+    if (rc_sets.trig >= 0)
+        en_trigger(rc_sets.trig, rc_sets.trig_vel);
     if (out_n)
         plat_sysex_send(rc_reply, out_n);
     return 1;

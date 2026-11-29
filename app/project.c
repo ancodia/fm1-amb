@@ -147,14 +147,37 @@ static void from_v4(const project_v4_t *o)
     from_old(V4_NPARAMS, o->par, o->pool, o->leds, o->piece, o->slot[0].par, sp, (int)(sizeof o->slot[0] / 2));
 }
 
+/* A save from before the drum kit has the thump's and hats' own settings (P_KDROP..P_HNOISE, now retired): they become the
+ * kit's tracks 1 to 3 (the thump, the closed hat, the open hat), so a piece keeps its sound */
+static void legacy_kit(int16_t *par)
+{
+    static const struct { int to, from; } MAP[] = {
+        {P_TRK(0, DP_SWEEP), P_KDROP}, {P_TRK(0, DP_SWEEPT), P_KGLIDE}, {P_TRK(0, DP_DECAY), P_KDECAY}, {P_TRK(0, DP_LEVEL), P_KLVL},
+        {P_TRK(1, DP_DECAY), P_HDECAY}, {P_TRK(1, DP_LEVEL), P_CLVL}, {P_TRK(2, DP_LEVEL), P_OLVL},
+        {P_TRK(1, DP_COLOUR), P_HMETAL}, {P_TRK(2, DP_COLOUR), P_HMETAL}, {P_TRK(1, DP_SHAPE), P_HNOISE}, {P_TRK(2, DP_SHAPE), P_HNOISE},
+    };
+    unsigned i;
+    for (i = 0; i < sizeof MAP / sizeof MAP[0]; i++) {
+        const en_param_t *pi = en_param_info(MAP[i].to);
+        int v = par[MAP[i].from];
+        par[MAP[i].to] = (int16_t)(v < pi->lo ? pi->lo : v > pi->hi ? pi->hi : v);
+    }
+}
+
 /* settings this build has and the saved project (format 5) does not: their defaults, everywhere */
 static void fill_new(void)
 {
     int i, p;
+    const int had = proj.npar;
     for (p = proj.npar; p < P_NPARAMS; p++) {
         proj.par[p] = en_param_info(p)->def;
         for (i = 0; i < NPIECES; i++)
             proj.slot[i].par[p] = en_param_info(p)->def;
+    }
+    if (had > P_HNOISE && had <= P_DMODE) {      /* made before the kit: its pulse settings go to the tracks */
+        legacy_kit(proj.par);
+        for (i = 0; i < NPIECES; i++)
+            legacy_kit(proj.slot[i].par);
     }
     if (proj.npar < P_NPARAMS)
         proj.npar = P_NPARAMS;

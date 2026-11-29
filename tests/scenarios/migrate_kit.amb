@@ -1,0 +1,13 @@
+# a project saved before the drum kit (129 settings, the thump's decay 900 ms) loads with the decay on track 1; saved again, it reloads whole
+wait 300
+storev5 900
+reboot
+wait 300
+expect par30 900
+expect par133 900
+expect par129 0
+tap SAVE
+reboot
+wait 300
+expect par133 900
+expect par129 0

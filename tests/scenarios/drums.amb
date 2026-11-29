@@ -1,0 +1,39 @@
+# the drum kit: the mode and a track's drawn pattern are set from the computer (NRPN), belong to the piece, and are saved
+wait 300
+expect par129 0
+# Drum mode (setting 129: NRPN 1/1) to Custom
+midi BF 63 01
+midi BF 62 01
+midi BF 06 00
+midi BF 26 01
+wait 100
+expect par129 1
+# T4's hits, steps 1-8 (setting 130 + 3 * 22 + 15 = 211: NRPN 1/83) to 0x15
+midi BF 63 01
+midi BF 62 53
+midi BF 06 00
+midi BF 26 15
+wait 100
+expect par211 21
+# another piece has its own: generated
+midi CF 02 00
+wait 200
+expect piece 2
+expect par129 0
+expect par211 16
+midi CF 00 00
+wait 200
+expect piece 0
+expect par129 1
+expect par211 21
+shot custom.png
+# saved (the kit object, then the project), and back after a restart
+tap SAVE
+expect store_writes 2
+reboot
+wait 300
+expect par129 1
+expect par211 21
+midi CF 02 00
+wait 200
+expect par129 0
