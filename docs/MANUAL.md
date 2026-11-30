@@ -327,7 +327,7 @@ own degree: some barely, some wildly. The longer you hold, the more tracks join 
 gets. Let go of either button and the patterns carry on as they were. The stutter plays while the
 garden is growing, and GLO's usual job (the Setup page) is not done.
 
-#### SEL and the top keys: pages and mutes
+#### The top keys: SEL opens, EDIT mutes
 
 Hold **SEL** and press the keys of the top row (the black keys, from F♯3):
 
@@ -335,10 +335,11 @@ Hold **SEL** and press the keys of the top row (the black keys, from F♯3):
   layer's pages.
 - **The next six** (D♯4, F♯4, G♯4, A♯4, C♯5, D♯5) are the six drum tracks. SEL and a key open the Kit page with
   that track selected and highlighted, ready to set up.
-- Hold **SEL and ENV** together and press one of those keys to **mute** that layer or drum track
-  ("mute" shows on a track's row); press it again to bring it back.
 
-The keys play no note while SEL is held, and mutes are not saved with the piece.
+Hold **EDIT** and press one of those same keys to **mute** that layer or drum track ("mute" shows on a track's
+row); press it again to bring it back. EDIT alone (a press and release) is still "next chord on the bar".
+
+The keys play no note while SEL or EDIT is held, and mutes are not saved with the piece.
 
 ### FX: Space
 

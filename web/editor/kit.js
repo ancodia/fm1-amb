@@ -182,7 +182,7 @@ export function renderKit(host, a) {
   for (let t = 1; t <= NTRACKS; t++) {
     const row = el("div", "kit-row"), head = el("button", "kit-head"), cs = [], steps = el("div", "kit-steps");
     head.type = "button"; head.onclick = () => { sel = t; drawSel(); soundCard(); };
-    const mute = el("button", "kit-mute"); mute.type = "button"; mute.title = "Mute this track (on the FM-1: hold SEL and ENV and press its top-row key). Not saved with the piece.";
+    const mute = el("button", "kit-mute"); mute.type = "button"; mute.title = "Mute this track (on the FM-1: hold EDIT and press its top-row key). Not saved with the piece.";
     mute.onclick = () => put(`T${t} mute`, val(`T${t} mute`) ? 0 : 1);
     for (let s = 0; s < 16; s++) {
       const b = el("button", "kit-cell"); b.type = "button"; b.setAttribute("aria-label", `Track ${t} step ${s + 1}`);

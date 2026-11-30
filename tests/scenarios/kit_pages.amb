@@ -57,38 +57,42 @@ spin K1 1
 # and Off again
 spin K2 -1
 expect par196 0
-# SEL + a top-row key opens that layer's pages (and does not mute); with ENV also held it mutes, again unmutes; no note goes in or out of the scale
+# SEL + a top-row key opens that layer's pages and does not mute; EDIT + the key mutes it, again unmutes; no note goes in or out of the scale
 press SEL
 tapkey b0
 expect view 1
 tapkey b0
 expect par125 0
-press ENV
+release SEL
+expect view 1
+press EDIT
 tapkey b0
 expect par125 1
 tapkey b0
 expect par125 0
-release ENV
+release EDIT
 expect view 1
+press SEL
 tapkey b3
 expect view 7
 expect par128 0
-press ENV
+release SEL
+press EDIT
 tapkey b3
 expect par128 1
 tapkey b3
-release ENV
-release SEL
+release EDIT
 expect par128 0
 expect view 7
 expect pool 0x6AD
-# the next six top-row keys are the drum tracks: SEL + key opens the Kit page with that track, SEL + ENV + key mutes it, again unmutes
+# the next six top-row keys are the drum tracks: SEL + key opens the Kit page with that track, EDIT + key mutes it, again unmutes
 press SEL
 tapkey b5
 expect view 8
 tapkey b5
 expect par267 0
-press ENV
+release SEL
+press EDIT
 tapkey b5
 expect par267 1
 tapkey b5
@@ -97,11 +101,7 @@ tapkey b4
 expect par266 1
 tapkey b4
 expect par266 0
-release ENV
-tapkey b4
-expect par266 0
-release SEL
-expect par266 0
+release EDIT
 expect view 8
 expect pool 0x6AD
 # the pad's voice page: Voices (the third piece's pad) is the library's third entry

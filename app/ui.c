@@ -518,7 +518,7 @@ static void step_press(int s)
     set_masks(t, hits, acc);
 }
 
-static void mute_layer(int l)                    /* SEL + a key of the top row, on that layer's pages: its mute */
+static void mute_layer(int l)                    /* EDIT + a key of the top row: that layer's mute */
 {
     static const char *const LAYER[4] = {"PAD", "BELLS", "BASS", "PULSE"};
     knob_set(P_MPAD + l, !proj.par[P_MPAD + l]);
@@ -670,24 +670,21 @@ static void input(void)
         if ((ch & keys) >> i & 1u) {
             /* the top row's black keys (F#3 G#3 A#3 C#4 | D#4 F#4 G#4 A#4 C#5 D#5): the first four are the layers, the next six the drum tracks */
             static const int8_t TOP[NKEYS] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -1, -1, 5, -1, 6, -1, 7, -1, -1, 8, -1, 9, -1, -1, -1, -1};
-            if (btn >> B_SEL & 1u) {             /* with SEL held, those keys open (and with ENV too, mute); nothing else is played */
-                const int mute = btn >> B_ENV & 1u;
-                if (TOP[i] >= 4) {               /* a drum track: opens its Kit page, selected; with ENV, its mute */
-                    const int t = TOP[i] - 4;
-                    if (mute) {
-                        mute_track(t);
-                    } else {
-                        ui.track = (uint8_t)t;
-                        set_view(V_KIT);
-                    }
-                } else if (TOP[i] >= 0) {        /* a layer: opens its pages; with ENV, its mute */
+            if (btn >> B_EDIT & 1u) {            /* with EDIT held, those keys mute (a layer, a drum track); nothing else is played */
+                if (TOP[i] >= 4)
+                    mute_track(TOP[i] - 4);
+                else if (TOP[i] >= 0)
+                    mute_layer(TOP[i]);
+                ui.btn_used |= 1u << B_EDIT;     /* (EDIT's release then does not ask for the next chord) */
+            } else if (btn >> B_SEL & 1u) {      /* with SEL held, those keys open the layer's pages or the drum track's Kit page; nothing else is played */
+                if (TOP[i] >= 4) {
+                    ui.track = (uint8_t)(TOP[i] - 4);
+                    set_view(V_KIT);
+                } else if (TOP[i] >= 0) {
                     static const uint8_t FIRST[4] = {V_PAD, V_BELLS, V_BASS, V_PULSE};
-                    if (mute)
-                        mute_layer(TOP[i]);
-                    else
-                        set_view(FIRST[TOP[i]]);
+                    set_view(FIRST[TOP[i]]);
                 }
-                ui.btn_used |= 1u << B_SEL | (uint32_t)mute << B_ENV;   /* (ENV's release then does not open the Pad page) */
+                ui.btn_used |= 1u << B_SEL;
             } else if (step_mode() && white_step((int)i) >= 0) {   /* the Kit and Drum pages: the white keys are the steps */
                 step_press(white_step((int)i));
             } else {
@@ -1150,7 +1147,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_SEQ: L("THE PULSE"); L("LEVEL, HITS (0: DRAWN), SWING,"); L("VARY. SEL+OCT: ALL THE PAGES"); L("SEL: NEW. KIT KEYS: STEPS"); break;
     case B_FX: L("THE SPACE"); L("ECHO, ECHO TIME, REVERB,"); L("SIZE"); break;
     case B_GLO: L("SETUP"); L("ROOT, TUNE, MIDI OUT, LIGHTS"); L("SEL + GLO HELD: STUTTER"); break;
-    case B_EDIT: L("THE NEXT CHORD,"); L("ON THE NEXT BAR"); break;
+    case B_EDIT: L("THE NEXT CHORD,"); L("ON THE NEXT BAR."); L("+ TOP KEY: MUTE"); break;
     case B_REC: L("FREEZE: THE CHORD HOLDS"); L(" AND THE REVERB RINGS ON"); L("AGAIN: THAW"); break;
     case B_OCTDN: L("THE BELLS AN OCTAVE DOWN"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT+, 5 S: UPDATE MODE"); break;
     case B_OCTUP: L("THE BELLS AN OCTAVE UP"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT-, 5 S: UPDATE MODE"); break;
