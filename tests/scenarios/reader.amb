@@ -14,7 +14,7 @@ wait 300
 said Pad page: Level 60, Swell 60, Bright 40, Colour Rhodes
 tap GLO
 wait 300
-said Setup page: Root D, Tune 0, MIDI out On, Lights On
+said Setup page: Root D, Tune 0, Speaker On, Lights On
 # a knob: its name and value, once it settles
 spin K2 3
 wait 300

@@ -340,8 +340,8 @@ Hold **EDIT** and press one of those same keys to **mute** that layer or drum tr
 row); press it again to bring it back. EDIT alone (a press and release) is still "next chord on the bar".
 
 The keys play no note while SEL or EDIT is held, and mutes are not saved with the piece. While EDIT is held the ten
-keys' lights show the mutes: **lit** is muted, **half lit** is on and sounding, dark is a drum track with no
-machine. (The lights have one colour, so it is brightness that tells them apart.)
+keys' lights show the mutes: **lit** is muted, dark is playing (or a drum track with no machine). The lights
+have one colour and two levels that show, so a key is either lit or not.
 
 #### USB stems
 
@@ -382,11 +382,13 @@ each one a track:
 
 ### GLO: Setup
 
-![The Setup page: ROOT D, TUNE 0, MIDI OUT On, LIGHTS On](img/screen-setup.png "The Setup page")
+![The Setup page: ROOT D, TUNE 0, SPEAKER On, LIGHTS On](img/screen-setup.png "The Setup page")
 
 - **Root** sets the key's root note, and the scale moves with it.
 - **Tune** fine-tunes AMB-1 by up to 50 cents either way.
-- **MIDI out** turns MIDI out on or off.
+- **Speaker** turns the FM-1's own speaker and headphones on or off. Off means the sound goes over
+  USB only, and only while a computer has the FM-1; unplugged, the speaker plays again, so the FM-1
+  is never left silent. (MIDI out is set from the editor.)
 - **Lights** has three settings. With On, the keys light the scale, and the unlit buttons glow
   dimly so you can find them on the black FM-1. With Keys, only the keys light. Off turns the
   lights off.
@@ -519,7 +521,7 @@ The defaults are Garden's; each piece has its own.
 | Space | Size | 0–100 | 80 |
 | Setup | Root | C – B | D |
 | Setup | Tune | −50 – +50 cents | 0 |
-| Setup | MIDI out | Off, On | On |
+| Setup | Speaker | Off, On | On |
 | Setup | Lights | Off, On, Keys | On |
 | ALGORITHM | Mode | 8 modes, or Custom | Dorian |
 

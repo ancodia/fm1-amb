@@ -22,7 +22,7 @@ static const char *const VIEW_NAME[NVIEWS] = {"Garden", "Pad", "Pad voice", "Bel
 #define VB_NONE 0xFFu
 static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_ENV, VB_NONE, B_ARP, VB_NONE, B_LFO, VB_NONE, B_SEQ, VB_NONE, VB_NONE, B_FX, B_GLO};
 /* the four knobs of each page: a parameter, or one of these; and what the knob is called there */
-enum { K_LEDS = 400, K_CPU, K_NONE,              /* the knobs that are not engine settings: above any setting the project can hold */
+enum { K_LEDS = 400, K_CPU, K_SPK, K_NONE,              /* the knobs that are not engine settings: above any setting the project can hold */
        K_TRACK, K_VPAD, K_VBELLS, K_VBASS, K_VDRUM,   /* the drum track being set up; a voice of the pad, bells, bass, or the track's */
        K_THITS, K_TSTEPS, K_TPITCH, K_TDECAY, K_TLEVEL, K_TPAN };   /* the track's own settings, as P_TRK(track, ...) */
 _Static_assert(PROJ_NPAR_MAX < K_LEDS, "a setting's number would be taken for a knob that is not one");
@@ -38,7 +38,7 @@ static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {K_TRACK, K_VDRUM, K_THITS, K_TPAN},
     {K_TSTEPS, K_TPITCH, K_TDECAY, K_TLEVEL},
     {P_ECHO, P_ETIME, P_REVERB, P_SIZE},
-    {P_ROOT, P_TUNE, P_MIDI, K_LEDS},
+    {P_ROOT, P_TUNE, K_SPK, K_LEDS},
 };
 static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Tempo", "Evolve", "Motion", "Drift"},
@@ -52,7 +52,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Track", "Sound", "Fullness", "Pan"},
     {"Steps", "Pitch", "Decay", "Level"},
     {"Echo", "Echo time", "Reverb", "Size"},
-    {"Root", "Tune", "MIDI out", "Lights"},
+    {"Root", "Tune", "Speaker", "Lights"},
 };
 
 /* what a knob does, in a line at the foot of the main screen while it is turned (the new pages; 0: none) */
@@ -68,7 +68,7 @@ static const char *const KNOB_HINT[NVIEWS][4] = {
     {"WHICH DRUM YOU ARE SETTING UP", "COPIES A DRUM SOUND INTO IT", "MOST HITS IT PLAYS, AT HITS 100", "LEFT TO RIGHT"},
     {"THE LENGTH OF ITS LOOP", "THE NOTE IT PLAYS", "HOW LONG IT RINGS", "HOW LOUD THIS TRACK IS"},
     {0, 0, 0, 0},
-    {0, 0, 0, 0},
+    {0, 0, "OFF: SOUND OVER USB ONLY (WHEN CONNECTED)", 0},
 };
 
 /* the screen's colours: dark, for a dim room and a glance that does not glare. Near-black paper, light ink; the layers keep
@@ -227,6 +227,8 @@ static int knob_get(int k)
         return proj.leds;
     if (k == K_CPU)
         return (int)plat_cpu_pct();
+    if (k == K_SPK)                              /* the speaker is Audio out's other side: on unless USB only */
+        return !proj.par[P_AOUT];
     return 0;
 }
 static void knob_range(int k, int *lo, int *hi)
@@ -247,7 +249,7 @@ static void knob_range(int k, int *lo, int *hi)
         *hi = en_param_info(k)->hi;
     } else {
         *lo = 0;
-        *hi = k == K_LEDS ? 2 : k == K_CPU ? 100 : 0;
+        *hi = k == K_LEDS ? 2 : k == K_CPU ? 100 : k == K_SPK ? 1 : 0;
     }
 }
 static const char *knob_name(int k)
@@ -255,7 +257,7 @@ static const char *knob_name(int k)
     k = kres(k);
     if (k < P_NPARAMS)
         return en_param_info(k)->name;
-    return k == K_LEDS ? "Lights" : k == K_CPU ? "CPU" : "";
+    return k == K_LEDS ? "Lights" : k == K_CPU ? "CPU" : k == K_SPK ? "Speaker" : "";
 }
 static void knob_text(int k, char *b)
 {
@@ -286,6 +288,10 @@ static void knob_text(int k, char *b)
         const char *n = v == 2 ? "Keys" : v ? "On" : "Off";
         while ((*b++ = *n++))
             ;
+    } else if (k == K_SPK) {
+        const char *n = v ? "On" : "Off";
+        while ((*b++ = *n++))
+            ;
     } else if (k == K_CPU) {
         itoa_u((uint32_t)v, b);
         while (*b)
@@ -311,6 +317,10 @@ static void knob_set(int k, int v)
             voice_cur(k, &known);
         if (known)
             return;
+    }
+    if (k == K_SPK) {                            /* Audio out, the other way round (USB only counts while a computer has the FM-1) */
+        knob_set(P_AOUT, !v);
+        return;
     }
     if (k == K_TRACK) {                          /* the track to set up: it plays once, to be heard */
         ui.track = (uint8_t)v;
@@ -1146,7 +1156,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_LFO: L("THE BASS"); L("LEVEL, OCTAVE, GLIDE, FIFTH"); L("SEL+OCT: VOICES"); break;
     case B_SEQ: L("THE PULSE"); L("LEVEL, HITS (0: DRAWN), SWING,"); L("VARY. SEL+OCT: ALL THE PAGES"); L("SEL: NEW. KIT KEYS: STEPS"); break;
     case B_FX: L("THE SPACE"); L("ECHO, ECHO TIME, REVERB,"); L("SIZE"); break;
-    case B_GLO: L("SETUP"); L("ROOT, TUNE, MIDI OUT, LIGHTS"); L("SEL + GLO HELD: STUTTER"); break;
+    case B_GLO: L("SETUP"); L("ROOT, TUNE, SPEAKER, LIGHTS"); L("SEL + GLO HELD: STUTTER"); break;
     case B_EDIT: L("THE NEXT CHORD,"); L("ON THE NEXT BAR."); L("+ TOP KEY: MUTE"); break;
     case B_REC: L("FREEZE: THE CHORD HOLDS"); L(" AND THE REVERB RINGS ON"); L("AGAIN: THAW"); break;
     case B_OCTDN: L("THE BELLS AN OCTAVE DOWN"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT+, 5 S: UPDATE MODE"); break;
@@ -1395,7 +1405,7 @@ static void draw_knobs(void)
 
 static void leds(void)
 {
-    uint32_t b = 0, k = 0, mid = 0, i, ap = pool_abs();
+    uint32_t b = 0, k = 0, i, ap = pool_abs();
     b |= 1u << VIEW_BTN[view_first(ui.view)];
     if (en_playing)
         b |= 1u << B_PLAY;
@@ -1415,21 +1425,18 @@ static void leds(void)
             k = (k & ~(1u << WHITE[i])) | lit << WHITE[i];
         }
     }
-    if (ui.btn >> B_EDIT & 1u) {                 /* EDIT held: the top row's ten keys show the mutes. Lit: muted. Half lit: on, and sounding. Dark: a track with no machine */
+    if (ui.btn >> B_EDIT & 1u) {                 /* EDIT held: the top row's ten keys show the mutes. Lit: muted. Dark: playing, or a track with no machine (two levels: a dim one is too hard to tell) */
         static const uint8_t TOPK[10] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22};
         for (i = 0; i < 10; i++) {
             const int muted = i < 4 ? proj.par[P_MPAD + i] : proj.par[P_DMUTE + i - 4];
-            const int live = i < 4 || proj.par[P_TRK(i - 4, DP_MACH)];
             k &= ~(1u << TOPK[i]);
             if (muted)
                 k |= 1u << TOPK[i];
-            else if (live)
-                mid |= 1u << TOPK[i];
         }
     }
     plat_glow(proj.leds == 1);
     plat_leds(b, k);
-    plat_lights_mid(0, mid);                     /* (after plat_leds; 0, 0 when EDIT is not held) */
+    plat_lights_mid(0, 0);                       /* (after plat_leds: no dim keys) */
 }
 
 /* AUTOSAVE: a few seconds after a change, while resting and quiet, nothing touched (a flash erase
@@ -1789,6 +1796,8 @@ static void speak_dump(void)
                     proj.par[k] = (int16_t)x;
                 else if (k == K_LEDS || k == K_CPU)
                     proj.leds = (uint8_t)x;
+                else if (k == K_SPK)
+                    proj.par[P_AOUT] = (int16_t)!x;
                 else if (kres(k) < P_NPARAMS)
                     proj.par[kres(k)] = (int16_t)x;
                 else
