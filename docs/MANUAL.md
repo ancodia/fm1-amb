@@ -327,6 +327,12 @@ own degree: some barely, some wildly. The longer you hold, the more tracks join 
 gets. Let go of either button and the patterns carry on as they were. The stutter plays while the
 garden is growing, and GLO's usual job (the Setup page) is not done.
 
+The stutter has settings of its own, in the editor's Glitch layer (and as parameters in the plug-in):
+**Stutter** is the hold itself (the editor's button, a DAW lane, or SEL + GLO: they all set the same
+switch, and it is never saved), **Depth** how many of the tracks stutter, **Rate** how finely a hit is
+split (Auto goes finer the longer you hold, or always halves, thirds or quarters), **Build-up** how many
+steps it takes to reach full depth, and **Velocity step** how much louder or softer each repeat is.
+
 #### The top keys: SEL opens, EDIT mutes
 
 Hold **SEL** and press the keys of the top row (the black keys, from F♯3):

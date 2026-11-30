@@ -1,0 +1,15 @@
+# The stutter's settings: the hold (never saved), Depth, Rate, Build, Step. From the computer the hold works like SEL + GLO.
+sysex_out
+# SET Stutter (278) to 1: 278 is 02 16, the value 1 + 2^20 is 40 00 01
+sysex F0 7D 41 04 00 01 02 16 40 00 01 F7
+wait 100
+expect par278 1
+expect stutter 0
+sysex F0 7D 41 04 00 01 02 16 40 00 00 F7
+wait 100
+expect par278 0
+# Rate (280) 3 is a quarter; Depth (279) 32
+sysex F0 7D 41 04 00 02 02 18 40 00 03 02 17 40 00 20 F7
+wait 100
+expect par280 3
+expect par279 32

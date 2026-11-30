@@ -10,7 +10,7 @@ import { History } from "./history.js";
 import { icon } from "./icons.js";
 
 const $ = (s) => document.querySelector(s);
-const COLOR = { song: "--song", pad: "--pad", bells: "--bells", bass: "--bass", pulse: "--pulse", space: "--space", device: "--device", other: "--other" };
+const COLOR = { glitch: "--glitch", song: "--song", pad: "--pad", bells: "--bells", bass: "--bass", pulse: "--pulse", space: "--space", device: "--device", other: "--other" };
 let dev = null, table = null, by = new Map(), vals = [], refresh = new Map(), pending = new Map(), timer = 0, current = "song";
 let muteUser = [0, 0, 0, 0], solo = -1, untrackedSet = new Set();
 
@@ -22,7 +22,7 @@ const text = (name, v) => { const p = by.get(name); return (FMT[p.fmt] || FMT.ra
 // new patterns) is one, found by reading the settings back (history.js). The mixer's mutes are the session's, not the piece's.
 const hist = new History();
 let replaying = false;
-const untracked = () => new Set(MUTES.map(([n]) => by.get(n)?.i));
+const untracked = () => new Set([...MUTES.map(([n]) => by.get(n)?.i), by.get("Stutter")?.i]);
 const note = (i, old) => { if (!replaying) { hist.note(i, old, performance.now()); undoUi(); } };
 function undoUi() { $("#undo").disabled = !hist.canUndo; $("#redo").disabled = !hist.canRedo; }
 function step(redoing) {
@@ -162,6 +162,18 @@ function voiceSelect(kind, track, color) {
   return row;
 }
 
+function holdButton(name, color) {                  // a momentary switch: on while the button is held
+  const b = el("button", "hold", "Hold to " + name.toLowerCase()); b.type = "button"; b.style.setProperty("--c", `var(${color})`);
+  const set = (v) => { if (val(name) !== v) put(name, v); };
+  b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); set(1); };
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, () => set(0));
+  b.onkeydown = (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); set(1); } };
+  b.onkeyup = (e) => { if (e.key === " " || e.key === "Enter") set(0); };
+  b.onblur = () => set(0);
+  reg(name, (v) => b.setAttribute("aria-pressed", String(!!v)));
+  return b;
+}
+
 function card(L, k) {
   const color = COLOR[L.id], c = el("section", "card"); c.style.setProperty("--c", `var(${color})`);
   const h = el("h3", "", `<span>${k.t}</span>`), rb = el("button", "", icon("reset", 14)); rb.title = "Reset this card to the defaults"; rb.type = "button";
@@ -171,6 +183,7 @@ function card(L, k) {
   if (k.h) c.append(el("p", "help", k.h));
   if (k.kit && !by.has("Drum mode")) { c.append(el("p", "help", "This firmware has no drum kit. Install the latest AMB-1 firmware to use it.")); return c; }
   if (k.kit) { c.classList.add("wide"); renderKit(c, { el, icon, put, val, reg, control, scoped, audition, regen, voices: version3() ? voiceList : null, takeVoice }); return c; }
+  if (k.hold) c.append(holdButton(k.hold, color));
   if (k.voice != null && version3()) c.append(voiceSelect(k.voice, 0, color));
   if (k.env) envelope(c);
   if (k.bars) {

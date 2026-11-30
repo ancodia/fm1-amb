@@ -202,10 +202,12 @@ tap SEQ
 press SEL
 press GLO
 expect stutter 1
+expect par278 1
 wait 2000
 expect view 7
 release GLO
 expect stutter 0
+expect par278 0
 expect view 7
 release SEL
 expect view 7

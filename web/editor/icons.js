@@ -28,6 +28,7 @@ const P = {
   tone: '<path d="M12 3v12"/><circle cx="12" cy="18" r="2.800"/><path d="M7 7h10"/>',
   noise: '<path d="M2 12h2l1.500-5 2 10 2-12 2 14 2-10 2 7 1.500-4H22"/>',
   off: '<circle cx="12" cy="12" r="8"/><path d="M6.500 17.500l11-11"/>',
+  glitch: '<path d="M3 8h5M10 8h2M15 8h6"/><path d="M3 12h2M7 12h6M16 12h5"/><path d="M3 16h7M12 16h3M18 16h3"/>',
   other: '<circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/>',
 };
 export const icon = (n, size = 20) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || P.other}</svg>`;

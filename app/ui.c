@@ -679,7 +679,7 @@ static void input(void)
                 ui.btn_used |= m | 1u << B_SEL;
             }
             if (i == B_GLO && (btn >> B_SEL & 1u)) {                       /* SEL + GLO held: the drums stutter */
-                en_stutter(1);
+                knob_set(P_STUTTER, 1);
                 ui.stutter = 1;
                 say("STUTTER", 0);
                 ui.btn_used |= m | 1u << B_SEL;
@@ -689,7 +689,7 @@ static void input(void)
         }
     }
     if (ui.stutter && !((btn >> B_GLO & 1u) && (btn >> B_SEL & 1u))) {    /* either let go: the pattern carries on */
-        en_stutter(0);
+        knob_set(P_STUTTER, 0);
         ui.stutter = 0;
     }
     ch = keys ^ ui.keys;

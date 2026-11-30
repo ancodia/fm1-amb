@@ -95,6 +95,8 @@ enum {
     P_CLKIN,                                          /* MIDI clock, start, stop and song position in: 0 ignored, 1 followed; global */
     P_PADIN, P_BELLIN, P_BASSIN,                      /* a layer's notes in, on its MIDI out channel (1, 2, 3): 0 off, 1 played (the layer is a sound module), 2 guide (the notes steer the garden); global */
     P_DRUMIN,                                         /* the drum tracks' notes in (channel 10, a track's Note): 0 off, 1 played; global */
+    P_STUTTER,                                        /* the stutter held (0/1): the player's, never saved; the panel's SEL + GLO sets it too */
+    P_STDEPTH, P_STRATE, P_STBUILD, P_STSTEP,         /* the stutter's: how many tracks (%), the division (0 auto, 1 halves, 2 thirds, 3 quarters), steps to full, a repeat's velocity step (%); global */
     P_NPARAMS
 };
 /* a drum track's settings (offsets from its first), and what each means by machine (editor: web/editor/kit.js) */

@@ -84,7 +84,7 @@ browser (and **Record** saves it as a WAV); it offers to switch to USB only so t
 
 ## Not yet
 
-The notes of a DAW playing the pad, bells, bass or drums directly: done (Pad / Bells / Bass / Drums in, MIDI chapter of the manual).
+The notes of a DAW playing the pad, bells, bass or drums directly (planned: each layer a source, generated or MIDI).
 
 ## The settings
 
@@ -93,15 +93,15 @@ The notes of a DAW playing the pad, bells, bass or drums directly: done (Pad / B
 | 0 | Pad | Pad | 0..100 | 60 | 2 | 0/0 |
 | 1 | Bells | Bells | 0..100 | 65 | 3 | 0/1 |
 | 2 | Bass | Bass | 0..100 | 45 | 4 | 0/2 |
-| 3 | Pulse | Pulse | 0..100 | 40 | 5 | 0/3 |
+| 3 | Pulse | Drums | 0..100 | 40 | 5 | 0/3 |
 | 4 | Density | Macro | 0..100 | 40 | 8 | 0/4 |
 | 5 | Evolve | Macro | 0..100 | 35 | 9 | 0/5 |
 | 6 | Drift | Macro | 0..100 | 25 | 11 | 0/6 |
-| 7 | Hits | Pulse | 0..100 | 35 | 12 | 0/7 |
-| 8 | Echo | Space | 0..100 | 45 | 13 | 0/8 |
-| 9 | Echo time | Space | 0..5 | 3 | 14 | 0/9 |
-| 10 | Reverb | Space | 0..100 | 65 | 15 | 0/10 |
-| 11 | Size | Space | 0..100 | 80 | 16 | 0/11 |
+| 7 | Hits | Drums | 0..100 | 35 | 12 | 0/7 |
+| 8 | Echo | FX | 0..100 | 45 | 13 | 0/8 |
+| 9 | Echo time | FX | 0..5 | 3 | 14 | 0/9 |
+| 10 | Reverb | FX | 0..100 | 65 | 15 | 0/10 |
+| 11 | Size | FX | 0..100 | 80 | 16 | 0/11 |
 | 12 | Bright | Macro | 0..100 | 40 | 17 | 0/12 |
 | 13 | Swell | Macro | 0..100 | 60 | 18 | 0/13 |
 | 14 | Bell tone | Bells | 0..100 | 50 | 19 | 0/14 |
@@ -116,34 +116,34 @@ The notes of a DAW playing the pad, bells, bass or drums directly: done (Pad / B
 | 23 | Bass oct | Bass | -1..1 | 0 | 28 | 0/23 |
 | 24 | Glide | Bass | 0..100 | 20 | 29 | 0/24 |
 | 25 | Fifth | Bass | 0..100 | 35 | 30 | 0/25 |
-| 26 | Swing | Pulse | 0..100 | 0 | 31 | 0/26 |
-| 27 | Hats | Pulse | 0..100 | 50 | 70 | 0/27 |
-| 28 | Kick drop | Pulse | 10..60 | 22 | 71 | 0/28 |
-| 29 | Kick glide | Pulse | 2..100 | 12 | 72 | 0/29 |
-| 30 | Kick decay | Pulse | 50..2000 | 450 | 73 | 0/30 |
-| 31 | Hat decay | Pulse | 10..400 | 60 | 74 | 0/31 |
-| 32 | Hat choke | Pulse | 5..100 | 20 | 75 | 0/32 |
+| 26 | Swing | Drums | 0..100 | 0 | 31 | 0/26 |
+| 27 | Hats | Drums | 0..100 | 50 | 70 | 0/27 |
+| 28 | Kick drop | Drums | 10..60 | 22 | 71 | 0/28 |
+| 29 | Kick glide | Drums | 2..100 | 12 | 72 | 0/29 |
+| 30 | Kick decay | Drums | 50..2000 | 450 | 73 | 0/30 |
+| 31 | Hat decay | Drums | 10..400 | 60 | 74 | 0/31 |
+| 32 | Hat choke | Drums | 5..100 | 20 | 75 | 0/32 |
 | 33 | Bass sine | Bass | 0..100 | 75 | 76 | 0/33 |
 | 34 | Bass sub | Bass | 0..100 | 45 | 77 | 0/34 |
 | 35 | Bass 2nd | Bass | 0..60 | 12 | 78 | 0/35 |
 | 36 | Bass atk | Bass | 10..8000 | 2500 | 79 | 0/36 |
 | 37 | Bass rel | Bass | 50..10000 | 4000 | 80 | 0/37 |
 | 38 | Bass verb | Bass | 0..50 | 8 | 81 | 0/38 |
-| 39 | Echo fb | Space | -1..95 | -1 | 82 | 0/39 |
-| 40 | Plate dec | Space | -1..995 | -1 | 83 | 0/40 |
-| 41 | Plate damp | Space | 0..95 | 45 | 84 | 0/41 |
-| 42 | Plate bw | Space | 10..100 | 60 | 85 | 0/42 |
-| 43 | Plate mod | Space | 0..100 | 100 | 86 | 0/43 |
-| 44 | Plex fb | Space | 0..90 | 55 | 87 | 0/44 |
-| 45 | Plex tone | Space | 5..100 | 35 | 88 | 0/45 |
-| 46 | Tape tone | Space | 10..100 | 55 | 89 | 0/46 |
-| 47 | Tape low | Space | 0..30 | 3 | 90 | 0/47 |
-| 48 | Wow | Space | 0..20 | 3 | 91 | 0/48 |
-| 49 | Echo>plate | Space | 0..100 | 35 | 92 | 0/49 |
-| 50 | Echo ret | Space | 0..150 | 75 | 93 | 0/50 |
-| 51 | Plex ret | Space | 0..150 | 30 | 94 | 0/51 |
-| 52 | Plate ret | Space | 0..200 | 130 | 95 | 0/52 |
-| 53 | Drive | Space | 10..150 | 36 | 96 | 0/53 |
+| 39 | Echo fb | FX | -1..95 | -1 | 82 | 0/39 |
+| 40 | Plate dec | FX | -1..995 | -1 | 83 | 0/40 |
+| 41 | Plate damp | FX | 0..95 | 45 | 84 | 0/41 |
+| 42 | Plate bw | FX | 10..100 | 60 | 85 | 0/42 |
+| 43 | Plate mod | FX | 0..100 | 100 | 86 | 0/43 |
+| 44 | Plex fb | FX | 0..90 | 55 | 87 | 0/44 |
+| 45 | Plex tone | FX | 5..100 | 35 | 88 | 0/45 |
+| 46 | Tape tone | FX | 10..100 | 55 | 89 | 0/46 |
+| 47 | Tape low | FX | 0..30 | 3 | 90 | 0/47 |
+| 48 | Wow | FX | 0..20 | 3 | 91 | 0/48 |
+| 49 | Echo>plate | FX | 0..100 | 35 | 92 | 0/49 |
+| 50 | Echo ret | FX | 0..150 | 75 | 93 | 0/50 |
+| 51 | Plex ret | FX | 0..150 | 30 | 94 | 0/51 |
+| 52 | Plate ret | FX | 0..200 | 130 | 95 | 0/52 |
+| 53 | Drive | FX | 10..150 | 36 | 96 | 0/53 |
 | 54 | Bell idx | Bells | 0..100 | 15 | 97 | 0/54 |
 | 55 | Bell idx+ | Bells | 10..120 | 65 | 102 | 0/55 |
 | 56 | Bell fade | Bells | 10..2000 | 350 | 103 | 0/56 |
@@ -198,11 +198,11 @@ The notes of a DAW playing the pad, bells, bass or drums directly: done (Pad / B
 | 105 | Pad spread | Pad | 0..100 | 100 | - | 0/105 |
 | 106 | Pad low | Pad | 36..60 | 48 | - | 0/106 |
 | 107 | Pad high | Pad | 65..90 | 77 | - | 0/107 |
-| 108 | Kick lvl | Pulse | 0..200 | 100 | - | 0/108 |
-| 109 | Closed lvl | Pulse | 0..200 | 20 | - | 0/109 |
-| 110 | Open lvl | Pulse | 0..200 | 14 | - | 0/110 |
-| 111 | Hat metal | Pulse | 0..100 | 50 | - | 0/111 |
-| 112 | Hat noise | Pulse | 0..100 | 60 | - | 0/112 |
+| 108 | Kick lvl | Drums | 0..200 | 100 | - | 0/108 |
+| 109 | Closed lvl | Drums | 0..200 | 20 | - | 0/109 |
+| 110 | Open lvl | Drums | 0..200 | 14 | - | 0/110 |
+| 111 | Hat metal | Drums | 0..100 | 50 | - | 0/111 |
+| 112 | Hat noise | Drums | 0..100 | 60 | - | 0/112 |
 | 113 | Bass rest | Gen | 0..100 | 30 | - | 0/113 |
 | 114 | Loop rest | Gen | 0..100 | 15 | - | 0/114 |
 | 115 | Arc time | Gen | 5..120 | 35 | - | 0/115 |
@@ -218,153 +218,158 @@ The notes of a DAW playing the pad, bells, bass or drums directly: done (Pad / B
 | 125 | Mute pad | Pad | 0..1 | 0 | - | 0/125 |
 | 126 | Mute bells | Bells | 0..1 | 0 | - | 0/126 |
 | 127 | Mute bass | Bass | 0..1 | 0 | - | 0/127 |
-| 128 | Mute pulse | Pulse | 0..1 | 0 | - | 1/0 |
-| 129 | Drum mode | Pulse | 0..1 | 0 | - | 1/1 |
-| 130 | T1 machine | Pulse | 0..6 | 1 | - | 1/2 |
-| 131 | T1 pitch | Pulse | 0..127 | 36 | - | 1/3 |
-| 132 | T1 follow | Pulse | 0..1 | 1 | - | 1/4 |
-| 133 | T1 decay | Pulse | -1..4000 | 450 | - | 1/5 |
-| 134 | T1 sweep | Pulse | 10..80 | 22 | - | 1/6 |
-| 135 | T1 sweep t | Pulse | 1..200 | 12 | - | 1/7 |
-| 136 | T1 colour | Pulse | 0..100 | 0 | - | 1/8 |
-| 137 | T1 shape | Pulse | 0..100 | 0 | - | 1/9 |
-| 138 | T1 tone | Pulse | -1..100 | -1 | - | 1/10 |
-| 139 | T1 level | Pulse | 0..200 | 100 | - | 1/11 |
-| 140 | T1 pan | Pulse | -100..100 | 0 | - | 1/12 |
-| 141 | T1 reverb | Pulse | 0..100 | 10 | - | 1/13 |
-| 142 | T1 echo | Pulse | 0..100 | 0 | - | 1/14 |
-| 143 | T1 chokes | Pulse | 0..6 | 0 | - | 1/15 |
-| 144 | T1 note | Pulse | 0..127 | 36 | - | 1/16 |
-| 145 | T1 hits lo | Pulse | 0..255 | 17 | - | 1/17 |
-| 146 | T1 hits hi | Pulse | 0..255 | 17 | - | 1/18 |
-| 147 | T1 acc lo | Pulse | 0..255 | 1 | - | 1/19 |
-| 148 | T1 acc hi | Pulse | 0..255 | 0 | - | 1/20 |
-| 149 | T1 steps | Pulse | 1..16 | 16 | - | 1/21 |
-| 150 | T1 gen hits | Pulse | 0..16 | 5 | - | 1/22 |
-| 151 | T1 gen turn | Pulse | 0..15 | 0 | - | 1/23 |
-| 152 | T2 machine | Pulse | 0..6 | 3 | - | 1/24 |
-| 153 | T2 pitch | Pulse | 0..127 | 60 | - | 1/25 |
-| 154 | T2 follow | Pulse | 0..1 | 0 | - | 1/26 |
-| 155 | T2 decay | Pulse | -1..4000 | 60 | - | 1/27 |
-| 156 | T2 sweep | Pulse | 10..80 | 10 | - | 1/28 |
-| 157 | T2 sweep t | Pulse | 1..200 | 12 | - | 1/29 |
-| 158 | T2 colour | Pulse | 0..100 | 50 | - | 1/30 |
-| 159 | T2 shape | Pulse | 0..100 | 60 | - | 1/31 |
-| 160 | T2 tone | Pulse | -1..100 | -1 | - | 1/32 |
-| 161 | T2 level | Pulse | 0..200 | 20 | - | 1/33 |
-| 162 | T2 pan | Pulse | -100..100 | 40 | - | 1/34 |
-| 163 | T2 reverb | Pulse | 0..100 | 20 | - | 1/35 |
-| 164 | T2 echo | Pulse | 0..100 | 8 | - | 1/36 |
-| 165 | T2 chokes | Pulse | 0..6 | 3 | - | 1/37 |
-| 166 | T2 note | Pulse | 0..127 | 42 | - | 1/38 |
-| 167 | T2 hits lo | Pulse | 0..255 | 68 | - | 1/39 |
-| 168 | T2 hits hi | Pulse | 0..255 | 68 | - | 1/40 |
-| 169 | T2 acc lo | Pulse | 0..255 | 0 | - | 1/41 |
-| 170 | T2 acc hi | Pulse | 0..255 | 0 | - | 1/42 |
-| 171 | T2 steps | Pulse | 1..16 | 12 | - | 1/43 |
-| 172 | T2 gen hits | Pulse | 0..16 | 7 | - | 1/44 |
-| 173 | T2 gen turn | Pulse | 0..15 | 2 | - | 1/45 |
-| 174 | T3 machine | Pulse | 0..6 | 3 | - | 1/46 |
-| 175 | T3 pitch | Pulse | 0..127 | 60 | - | 1/47 |
-| 176 | T3 follow | Pulse | 0..1 | 0 | - | 1/48 |
-| 177 | T3 decay | Pulse | -1..4000 | -1 | - | 1/49 |
-| 178 | T3 sweep | Pulse | 10..80 | 10 | - | 1/50 |
-| 179 | T3 sweep t | Pulse | 1..200 | 12 | - | 1/51 |
-| 180 | T3 colour | Pulse | 0..100 | 50 | - | 1/52 |
-| 181 | T3 shape | Pulse | 0..100 | 60 | - | 1/53 |
-| 182 | T3 tone | Pulse | -1..100 | -1 | - | 1/54 |
-| 183 | T3 level | Pulse | 0..200 | 14 | - | 1/55 |
-| 184 | T3 pan | Pulse | -100..100 | -30 | - | 1/56 |
-| 185 | T3 reverb | Pulse | 0..100 | 20 | - | 1/57 |
-| 186 | T3 echo | Pulse | 0..100 | 8 | - | 1/58 |
-| 187 | T3 chokes | Pulse | 0..6 | 0 | - | 1/59 |
-| 188 | T3 note | Pulse | 0..127 | 46 | - | 1/60 |
-| 189 | T3 hits lo | Pulse | 0..255 | 0 | - | 1/61 |
-| 190 | T3 hits hi | Pulse | 0..255 | 0 | - | 1/62 |
-| 191 | T3 acc lo | Pulse | 0..255 | 0 | - | 1/63 |
-| 192 | T3 acc hi | Pulse | 0..255 | 0 | - | 1/64 |
-| 193 | T3 steps | Pulse | 1..16 | 7 | - | 1/65 |
-| 194 | T3 gen hits | Pulse | 0..16 | 3 | - | 1/66 |
-| 195 | T3 gen turn | Pulse | 0..15 | 3 | - | 1/67 |
-| 196 | T4 machine | Pulse | 0..6 | 0 | - | 1/68 |
-| 197 | T4 pitch | Pulse | 0..127 | 52 | - | 1/69 |
-| 198 | T4 follow | Pulse | 0..1 | 0 | - | 1/70 |
-| 199 | T4 decay | Pulse | -1..4000 | 180 | - | 1/71 |
-| 200 | T4 sweep | Pulse | 10..80 | 15 | - | 1/72 |
-| 201 | T4 sweep t | Pulse | 1..200 | 30 | - | 1/73 |
-| 202 | T4 colour | Pulse | 0..100 | 60 | - | 1/74 |
-| 203 | T4 shape | Pulse | 0..100 | 40 | - | 1/75 |
-| 204 | T4 tone | Pulse | -1..100 | 50 | - | 1/76 |
-| 205 | T4 level | Pulse | 0..200 | 60 | - | 1/77 |
-| 206 | T4 pan | Pulse | -100..100 | 0 | - | 1/78 |
-| 207 | T4 reverb | Pulse | 0..100 | 15 | - | 1/79 |
-| 208 | T4 echo | Pulse | 0..100 | 5 | - | 1/80 |
-| 209 | T4 chokes | Pulse | 0..6 | 0 | - | 1/81 |
-| 210 | T4 note | Pulse | 0..127 | 38 | - | 1/82 |
-| 211 | T4 hits lo | Pulse | 0..255 | 16 | - | 1/83 |
-| 212 | T4 hits hi | Pulse | 0..255 | 16 | - | 1/84 |
-| 213 | T4 acc lo | Pulse | 0..255 | 0 | - | 1/85 |
-| 214 | T4 acc hi | Pulse | 0..255 | 0 | - | 1/86 |
-| 215 | T4 steps | Pulse | 1..16 | 16 | - | 1/87 |
-| 216 | T4 gen hits | Pulse | 0..16 | 0 | - | 1/88 |
-| 217 | T4 gen turn | Pulse | 0..15 | 0 | - | 1/89 |
-| 218 | T5 machine | Pulse | 0..6 | 0 | - | 1/90 |
-| 219 | T5 pitch | Pulse | 0..127 | 64 | - | 1/91 |
-| 220 | T5 follow | Pulse | 0..1 | 0 | - | 1/92 |
-| 221 | T5 decay | Pulse | -1..4000 | 250 | - | 1/93 |
-| 222 | T5 sweep | Pulse | 10..80 | 10 | - | 1/94 |
-| 223 | T5 sweep t | Pulse | 1..200 | 12 | - | 1/95 |
-| 224 | T5 colour | Pulse | 0..100 | 40 | - | 1/96 |
-| 225 | T5 shape | Pulse | 0..100 | 40 | - | 1/97 |
-| 226 | T5 tone | Pulse | -1..100 | 50 | - | 1/98 |
-| 227 | T5 level | Pulse | 0..200 | 50 | - | 1/99 |
-| 228 | T5 pan | Pulse | -100..100 | 20 | - | 1/100 |
-| 229 | T5 reverb | Pulse | 0..100 | 20 | - | 1/101 |
-| 230 | T5 echo | Pulse | 0..100 | 10 | - | 1/102 |
-| 231 | T5 chokes | Pulse | 0..6 | 0 | - | 1/103 |
-| 232 | T5 note | Pulse | 0..127 | 39 | - | 1/104 |
-| 233 | T5 hits lo | Pulse | 0..255 | 0 | - | 1/105 |
-| 234 | T5 hits hi | Pulse | 0..255 | 0 | - | 1/106 |
-| 235 | T5 acc lo | Pulse | 0..255 | 0 | - | 1/107 |
-| 236 | T5 acc hi | Pulse | 0..255 | 0 | - | 1/108 |
-| 237 | T5 steps | Pulse | 1..16 | 16 | - | 1/109 |
-| 238 | T5 gen hits | Pulse | 0..16 | 0 | - | 1/110 |
-| 239 | T5 gen turn | Pulse | 0..15 | 0 | - | 1/111 |
-| 240 | T6 machine | Pulse | 0..6 | 0 | - | 1/112 |
-| 241 | T6 pitch | Pulse | 0..127 | 72 | - | 1/113 |
-| 242 | T6 follow | Pulse | 0..1 | 0 | - | 1/114 |
-| 243 | T6 decay | Pulse | -1..4000 | 120 | - | 1/115 |
-| 244 | T6 sweep | Pulse | 10..80 | 10 | - | 1/116 |
-| 245 | T6 sweep t | Pulse | 1..200 | 12 | - | 1/117 |
-| 246 | T6 colour | Pulse | 0..100 | 50 | - | 1/118 |
-| 247 | T6 shape | Pulse | 0..100 | 50 | - | 1/119 |
-| 248 | T6 tone | Pulse | -1..100 | 50 | - | 1/120 |
-| 249 | T6 level | Pulse | 0..200 | 50 | - | 1/121 |
-| 250 | T6 pan | Pulse | -100..100 | -20 | - | 1/122 |
-| 251 | T6 reverb | Pulse | 0..100 | 20 | - | 1/123 |
-| 252 | T6 echo | Pulse | 0..100 | 10 | - | 1/124 |
-| 253 | T6 chokes | Pulse | 0..6 | 0 | - | 1/125 |
-| 254 | T6 note | Pulse | 0..127 | 37 | - | 1/126 |
-| 255 | T6 hits lo | Pulse | 0..255 | 0 | - | 1/127 |
-| 256 | T6 hits hi | Pulse | 0..255 | 0 | - | 2/0 |
-| 257 | T6 acc lo | Pulse | 0..255 | 0 | - | 2/1 |
-| 258 | T6 acc hi | Pulse | 0..255 | 0 | - | 2/2 |
-| 259 | T6 steps | Pulse | 1..16 | 16 | - | 2/3 |
-| 260 | T6 gen hits | Pulse | 0..16 | 0 | - | 2/4 |
-| 261 | T6 gen turn | Pulse | 0..15 | 0 | - | 2/5 |
+| 128 | Mute pulse | Drums | 0..1 | 0 | - | 1/0 |
+| 129 | Drum mode | Drums | 0..1 | 0 | - | 1/1 |
+| 130 | T1 machine | Drums | 0..6 | 1 | - | 1/2 |
+| 131 | T1 pitch | Drums | 0..127 | 36 | - | 1/3 |
+| 132 | T1 follow | Drums | 0..1 | 1 | - | 1/4 |
+| 133 | T1 decay | Drums | -1..4000 | 450 | - | 1/5 |
+| 134 | T1 sweep | Drums | 10..80 | 22 | - | 1/6 |
+| 135 | T1 sweep t | Drums | 1..200 | 12 | - | 1/7 |
+| 136 | T1 colour | Drums | 0..100 | 0 | - | 1/8 |
+| 137 | T1 shape | Drums | 0..100 | 0 | - | 1/9 |
+| 138 | T1 tone | Drums | -1..100 | -1 | - | 1/10 |
+| 139 | T1 level | Drums | 0..200 | 100 | - | 1/11 |
+| 140 | T1 pan | Drums | -100..100 | 0 | - | 1/12 |
+| 141 | T1 reverb | Drums | 0..100 | 10 | - | 1/13 |
+| 142 | T1 echo | Drums | 0..100 | 0 | - | 1/14 |
+| 143 | T1 chokes | Drums | 0..6 | 0 | - | 1/15 |
+| 144 | T1 note | Drums | 0..127 | 36 | - | 1/16 |
+| 145 | T1 hits lo | Drums | 0..255 | 17 | - | 1/17 |
+| 146 | T1 hits hi | Drums | 0..255 | 17 | - | 1/18 |
+| 147 | T1 acc lo | Drums | 0..255 | 1 | - | 1/19 |
+| 148 | T1 acc hi | Drums | 0..255 | 0 | - | 1/20 |
+| 149 | T1 steps | Drums | 1..16 | 16 | - | 1/21 |
+| 150 | T1 gen hits | Drums | 0..16 | 5 | - | 1/22 |
+| 151 | T1 gen turn | Drums | 0..15 | 0 | - | 1/23 |
+| 152 | T2 machine | Drums | 0..6 | 3 | - | 1/24 |
+| 153 | T2 pitch | Drums | 0..127 | 60 | - | 1/25 |
+| 154 | T2 follow | Drums | 0..1 | 0 | - | 1/26 |
+| 155 | T2 decay | Drums | -1..4000 | 60 | - | 1/27 |
+| 156 | T2 sweep | Drums | 10..80 | 10 | - | 1/28 |
+| 157 | T2 sweep t | Drums | 1..200 | 12 | - | 1/29 |
+| 158 | T2 colour | Drums | 0..100 | 50 | - | 1/30 |
+| 159 | T2 shape | Drums | 0..100 | 60 | - | 1/31 |
+| 160 | T2 tone | Drums | -1..100 | -1 | - | 1/32 |
+| 161 | T2 level | Drums | 0..200 | 20 | - | 1/33 |
+| 162 | T2 pan | Drums | -100..100 | 40 | - | 1/34 |
+| 163 | T2 reverb | Drums | 0..100 | 20 | - | 1/35 |
+| 164 | T2 echo | Drums | 0..100 | 8 | - | 1/36 |
+| 165 | T2 chokes | Drums | 0..6 | 3 | - | 1/37 |
+| 166 | T2 note | Drums | 0..127 | 42 | - | 1/38 |
+| 167 | T2 hits lo | Drums | 0..255 | 68 | - | 1/39 |
+| 168 | T2 hits hi | Drums | 0..255 | 68 | - | 1/40 |
+| 169 | T2 acc lo | Drums | 0..255 | 0 | - | 1/41 |
+| 170 | T2 acc hi | Drums | 0..255 | 0 | - | 1/42 |
+| 171 | T2 steps | Drums | 1..16 | 12 | - | 1/43 |
+| 172 | T2 gen hits | Drums | 0..16 | 7 | - | 1/44 |
+| 173 | T2 gen turn | Drums | 0..15 | 2 | - | 1/45 |
+| 174 | T3 machine | Drums | 0..6 | 3 | - | 1/46 |
+| 175 | T3 pitch | Drums | 0..127 | 60 | - | 1/47 |
+| 176 | T3 follow | Drums | 0..1 | 0 | - | 1/48 |
+| 177 | T3 decay | Drums | -1..4000 | -1 | - | 1/49 |
+| 178 | T3 sweep | Drums | 10..80 | 10 | - | 1/50 |
+| 179 | T3 sweep t | Drums | 1..200 | 12 | - | 1/51 |
+| 180 | T3 colour | Drums | 0..100 | 50 | - | 1/52 |
+| 181 | T3 shape | Drums | 0..100 | 60 | - | 1/53 |
+| 182 | T3 tone | Drums | -1..100 | -1 | - | 1/54 |
+| 183 | T3 level | Drums | 0..200 | 14 | - | 1/55 |
+| 184 | T3 pan | Drums | -100..100 | -30 | - | 1/56 |
+| 185 | T3 reverb | Drums | 0..100 | 20 | - | 1/57 |
+| 186 | T3 echo | Drums | 0..100 | 8 | - | 1/58 |
+| 187 | T3 chokes | Drums | 0..6 | 0 | - | 1/59 |
+| 188 | T3 note | Drums | 0..127 | 46 | - | 1/60 |
+| 189 | T3 hits lo | Drums | 0..255 | 0 | - | 1/61 |
+| 190 | T3 hits hi | Drums | 0..255 | 0 | - | 1/62 |
+| 191 | T3 acc lo | Drums | 0..255 | 0 | - | 1/63 |
+| 192 | T3 acc hi | Drums | 0..255 | 0 | - | 1/64 |
+| 193 | T3 steps | Drums | 1..16 | 7 | - | 1/65 |
+| 194 | T3 gen hits | Drums | 0..16 | 3 | - | 1/66 |
+| 195 | T3 gen turn | Drums | 0..15 | 3 | - | 1/67 |
+| 196 | T4 machine | Drums | 0..6 | 0 | - | 1/68 |
+| 197 | T4 pitch | Drums | 0..127 | 52 | - | 1/69 |
+| 198 | T4 follow | Drums | 0..1 | 0 | - | 1/70 |
+| 199 | T4 decay | Drums | -1..4000 | 180 | - | 1/71 |
+| 200 | T4 sweep | Drums | 10..80 | 15 | - | 1/72 |
+| 201 | T4 sweep t | Drums | 1..200 | 30 | - | 1/73 |
+| 202 | T4 colour | Drums | 0..100 | 60 | - | 1/74 |
+| 203 | T4 shape | Drums | 0..100 | 40 | - | 1/75 |
+| 204 | T4 tone | Drums | -1..100 | 50 | - | 1/76 |
+| 205 | T4 level | Drums | 0..200 | 60 | - | 1/77 |
+| 206 | T4 pan | Drums | -100..100 | 0 | - | 1/78 |
+| 207 | T4 reverb | Drums | 0..100 | 15 | - | 1/79 |
+| 208 | T4 echo | Drums | 0..100 | 5 | - | 1/80 |
+| 209 | T4 chokes | Drums | 0..6 | 0 | - | 1/81 |
+| 210 | T4 note | Drums | 0..127 | 38 | - | 1/82 |
+| 211 | T4 hits lo | Drums | 0..255 | 16 | - | 1/83 |
+| 212 | T4 hits hi | Drums | 0..255 | 16 | - | 1/84 |
+| 213 | T4 acc lo | Drums | 0..255 | 0 | - | 1/85 |
+| 214 | T4 acc hi | Drums | 0..255 | 0 | - | 1/86 |
+| 215 | T4 steps | Drums | 1..16 | 16 | - | 1/87 |
+| 216 | T4 gen hits | Drums | 0..16 | 0 | - | 1/88 |
+| 217 | T4 gen turn | Drums | 0..15 | 0 | - | 1/89 |
+| 218 | T5 machine | Drums | 0..6 | 0 | - | 1/90 |
+| 219 | T5 pitch | Drums | 0..127 | 64 | - | 1/91 |
+| 220 | T5 follow | Drums | 0..1 | 0 | - | 1/92 |
+| 221 | T5 decay | Drums | -1..4000 | 250 | - | 1/93 |
+| 222 | T5 sweep | Drums | 10..80 | 10 | - | 1/94 |
+| 223 | T5 sweep t | Drums | 1..200 | 12 | - | 1/95 |
+| 224 | T5 colour | Drums | 0..100 | 40 | - | 1/96 |
+| 225 | T5 shape | Drums | 0..100 | 40 | - | 1/97 |
+| 226 | T5 tone | Drums | -1..100 | 50 | - | 1/98 |
+| 227 | T5 level | Drums | 0..200 | 50 | - | 1/99 |
+| 228 | T5 pan | Drums | -100..100 | 20 | - | 1/100 |
+| 229 | T5 reverb | Drums | 0..100 | 20 | - | 1/101 |
+| 230 | T5 echo | Drums | 0..100 | 10 | - | 1/102 |
+| 231 | T5 chokes | Drums | 0..6 | 0 | - | 1/103 |
+| 232 | T5 note | Drums | 0..127 | 39 | - | 1/104 |
+| 233 | T5 hits lo | Drums | 0..255 | 0 | - | 1/105 |
+| 234 | T5 hits hi | Drums | 0..255 | 0 | - | 1/106 |
+| 235 | T5 acc lo | Drums | 0..255 | 0 | - | 1/107 |
+| 236 | T5 acc hi | Drums | 0..255 | 0 | - | 1/108 |
+| 237 | T5 steps | Drums | 1..16 | 16 | - | 1/109 |
+| 238 | T5 gen hits | Drums | 0..16 | 0 | - | 1/110 |
+| 239 | T5 gen turn | Drums | 0..15 | 0 | - | 1/111 |
+| 240 | T6 machine | Drums | 0..6 | 0 | - | 1/112 |
+| 241 | T6 pitch | Drums | 0..127 | 72 | - | 1/113 |
+| 242 | T6 follow | Drums | 0..1 | 0 | - | 1/114 |
+| 243 | T6 decay | Drums | -1..4000 | 120 | - | 1/115 |
+| 244 | T6 sweep | Drums | 10..80 | 10 | - | 1/116 |
+| 245 | T6 sweep t | Drums | 1..200 | 12 | - | 1/117 |
+| 246 | T6 colour | Drums | 0..100 | 50 | - | 1/118 |
+| 247 | T6 shape | Drums | 0..100 | 50 | - | 1/119 |
+| 248 | T6 tone | Drums | -1..100 | 50 | - | 1/120 |
+| 249 | T6 level | Drums | 0..200 | 50 | - | 1/121 |
+| 250 | T6 pan | Drums | -100..100 | -20 | - | 1/122 |
+| 251 | T6 reverb | Drums | 0..100 | 20 | - | 1/123 |
+| 252 | T6 echo | Drums | 0..100 | 10 | - | 1/124 |
+| 253 | T6 chokes | Drums | 0..6 | 0 | - | 1/125 |
+| 254 | T6 note | Drums | 0..127 | 37 | - | 1/126 |
+| 255 | T6 hits lo | Drums | 0..255 | 0 | - | 1/127 |
+| 256 | T6 hits hi | Drums | 0..255 | 0 | - | 2/0 |
+| 257 | T6 acc lo | Drums | 0..255 | 0 | - | 2/1 |
+| 258 | T6 acc hi | Drums | 0..255 | 0 | - | 2/2 |
+| 259 | T6 steps | Drums | 1..16 | 16 | - | 2/3 |
+| 260 | T6 gen hits | Drums | 0..16 | 0 | - | 2/4 |
+| 261 | T6 gen turn | Drums | 0..15 | 0 | - | 2/5 |
 | 262 | Audio out | Global | 0..1 | 0 | - | 2/6 |
-| 263 | Drum vary | Pulse | 0..100 | 35 | - | 2/7 |
-| 264 | Drum seed | Pulse | 0..9999 | 0 | - | 2/8 |
+| 263 | Drum vary | Drums | 0..100 | 35 | - | 2/7 |
+| 264 | Drum seed | Drums | 0..9999 | 0 | - | 2/8 |
 | 265 | Fade in | Global | 0..32 | 8 | - | 2/9 |
-| 266 | T1 mute | Pulse | 0..1 | 0 | - | 2/10 |
-| 267 | T2 mute | Pulse | 0..1 | 0 | - | 2/11 |
-| 268 | T3 mute | Pulse | 0..1 | 0 | - | 2/12 |
-| 269 | T4 mute | Pulse | 0..1 | 0 | - | 2/13 |
-| 270 | T5 mute | Pulse | 0..1 | 0 | - | 2/14 |
-| 271 | T6 mute | Pulse | 0..1 | 0 | - | 2/15 |
+| 266 | T1 mute | Drums | 0..1 | 0 | - | 2/10 |
+| 267 | T2 mute | Drums | 0..1 | 0 | - | 2/11 |
+| 268 | T3 mute | Drums | 0..1 | 0 | - | 2/12 |
+| 269 | T4 mute | Drums | 0..1 | 0 | - | 2/13 |
+| 270 | T5 mute | Drums | 0..1 | 0 | - | 2/14 |
+| 271 | T6 mute | Drums | 0..1 | 0 | - | 2/15 |
 | 272 | USB audio | Global | 0..1 | 0 | - | 2/16 |
 | 273 | Clock in | Global | 0..1 | 1 | - | 2/17 |
 | 274 | Pad in | Global | 0..2 | 1 | - | 2/18 |
 | 275 | Bells in | Global | 0..2 | 1 | - | 2/19 |
 | 276 | Bass in | Global | 0..2 | 1 | - | 2/20 |
 | 277 | Drums in | Global | 0..1 | 1 | - | 2/21 |
+| 278 | Stutter | Glitch | 0..1 | 0 | - | 2/22 |
+| 279 | Stutter depth | Glitch | 0..100 | 100 | - | 2/23 |
+| 280 | Stutter rate | Glitch | 0..3 | 0 | - | 2/24 |
+| 281 | Stutter build | Glitch | 0..16 | 6 | - | 2/25 |
+| 282 | Stutter step | Glitch | 0..40 | 12 | - | 2/26 |

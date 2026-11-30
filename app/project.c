@@ -9,7 +9,7 @@ project_t proj;
 
 const char *piece_name(int i) { return en_piece_name(i); }
 
-static int global_par(int p) { return p == P_TUNE || p == P_MIDI || p == P_CTLCH || p == P_CCOUT || p == P_AOUT || p == P_ENTER || p == P_USBAUDIO || (p >= P_CLKIN && p <= P_DRUMIN) || (p >= P_MPAD && p <= P_MPULSE) || (p >= P_DMUTE && p <= P_DMUTE_END); }
+static int global_par(int p) { return p == P_TUNE || p == P_MIDI || p == P_CTLCH || p == P_CCOUT || p == P_AOUT || p == P_ENTER || p == P_USBAUDIO || (p >= P_CLKIN && p <= P_STSTEP) || (p >= P_MPAD && p <= P_MPULSE) || (p >= P_DMUTE && p <= P_DMUTE_END); }
 
 static void recipe(int i, slot_t *s) { en_piece(i, s->par, &s->pool); }
 
@@ -241,6 +241,7 @@ int project_load(void)
             proj.par[n] = 0;
         for (n = P_DMUTE; n <= P_DMUTE_END; n++)
             proj.par[n] = 0;
+        proj.par[P_STUTTER] = 0;                     /* (and a stutter is held, never kept) */
         return 0;
     }
     project_defaults();

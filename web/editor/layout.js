@@ -47,9 +47,11 @@ export const FMT = {
   chokes: (v) => (v ? "Track " + v : "Nothing"),
   playin: (v) => ["Off", "Play", "Guide"][v] ?? v,
   drumin: (v) => (v ? "Play" : "Off"),
+  strate: (v) => ["Auto", "1/2", "1/3", "1/4"][v] ?? v,
+  steps: (v) => (v === 0 ? "At once" : v + (v === 1 ? " step" : " steps")),
 };
 // The settings whose choice is a short list, drawn as a select (not a slider): [fmt, values]
-export const CHOICE = { playin: ["Off", "Play", "Guide"], drumin: ["Off", "Play"], mode: MODES, root: NOTES, etime: ETIMES, chokes: ["Nothing", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
+export const CHOICE = { strate: ["Auto", "1/2", "1/3", "1/4"], playin: ["Off", "Play", "Guide"], drumin: ["Off", "Play"], mode: MODES, root: NOTES, etime: ETIMES, chokes: ["Nothing", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
 // "Auto" (follow Size) is the setting's lowest value
 export const AUTO = new Set(["Echo fb", "Plate dec"]);
 
@@ -183,6 +185,13 @@ export const LAYERS = [
       c("Plex ret", "Return", "pct", "")] },
     { t: "Output", h: "", c: [c("Drive", "Soft drive", "x100", "Gentle saturation on the way out. More is warmer and denser.")] },
   ] },
+  { id: "glitch", name: "Glitch", icon: "glitch", blurb: "Effects that chop and mangle the sound.", cards: [
+    { t: "Stutter", h: "Repeats the drum hits inside a step while you hold it. The panel's SEL + GLO does the same.", hold: "Stutter", c: [
+      c("Stutter depth", "Depth", "pct", "How many of the drum tracks stutter."),
+      c("Stutter rate", "Rate", "strate", "How finely a hit is split. Auto goes finer the longer you hold."),
+      c("Stutter build", "Build-up", "steps", "How many steps the stutter takes to reach full depth."),
+      c("Stutter step", "Velocity step", "pct", "How much louder or softer each repeat is.")] },
+  ] },
   { id: "device", name: "Device", icon: "device", blurb: "How the FM-1 talks to your computer.", cards: [
     { t: "Tuning & MIDI", h: "", c: [
       c("Tune", "Master tune", "cents", "Fine-tunes everything."),
@@ -217,6 +226,7 @@ export function placed() {
     for (const x of k.c) s.push(x.n);
     if (k.kit) s.push(...KIT_NAMES);
     if (k.loops) for (const [t] of LOOPS) for (let i = 1; i <= 4; i++) s.push(t.replace("{n}", i));
+    if (k.hold) s.push(k.hold);
   }
   for (const [m] of MUTES) s.push(m);
   return s;

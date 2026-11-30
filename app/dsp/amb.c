@@ -86,6 +86,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"T1 mute", 0, 1, 0}, {"T2 mute", 0, 1, 0}, {"T3 mute", 0, 1, 0}, {"T4 mute", 0, 1, 0}, {"T5 mute", 0, 1, 0}, {"T6 mute", 0, 1, 0},
     {"USB audio", 0, 1, 0},
     {"Clock in", 0, 1, 1}, {"Pad in", 0, 2, 1}, {"Bells in", 0, 2, 1}, {"Bass in", 0, 2, 1}, {"Drums in", 0, 1, 1},
+    {"Stutter", 0, 1, 0}, {"Stutter depth", 0, 100, 100}, {"Stutter rate", 0, 3, 0}, {"Stutter build", 0, 16, 6}, {"Stutter step", 0, 40, 12},
 };
 static const char *const MACHINE_NAME[DM_N] = {"Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"};
 const char *en_machine_name(int m) { return MACHINE_NAME[(unsigned)m < DM_N ? m : 0]; }
@@ -184,8 +185,10 @@ void en_param_text(int i, int v, char *b)
     const char *s = 0;
     if (i == P_ETIME)
         s = ETIME_NAME[(unsigned)v < 6u ? v : 0];
-    else if (i == P_MIDI || i == P_CLKIN)
+    else if (i == P_MIDI || i == P_CLKIN || i == P_STUTTER)
         s = ONOFF[v ? 1 : 0];
+    else if (i == P_STRATE)
+        s = v == 3 ? "1/4" : v == 2 ? "1/3" : v == 1 ? "1/2" : "Auto";
     else if (i == P_PADIN || i == P_BELLIN || i == P_BASSIN)
         s = v == 2 ? "Guide" : v ? "Play" : "Off";
     else if (i == P_DRUMIN)
@@ -506,7 +509,7 @@ void en_song_pos(int sixteenths) { post(C_SPP, 0, sixteenths); }
 void en_note_in(int ch, int note, int vel) { post(C_NOTE, (ch & 15) << 7 | (note & 127), vel & 127); }   /* vel 0: the note ends */
 void en_regrow(void) { post(C_REGROW, 0, 0); }
 void en_trigger(int track, int vel) { post(C_TRIG, track, vel); }
-void en_stutter(int on) { post(C_STUTTER, on, 0); }
+void en_stutter(int on) { post(C_SET, P_STUTTER, on); }
 
 /* -------------------------------------------------------------- state --- */
 volatile uint8_t en_playing, en_frozen, en_ext;
@@ -881,6 +884,7 @@ static float enter_g(float start, float ramp)
 }
 /* the stutter (en_stutter): while held, every track that is on repeats its hit within a step, each to its own degree */
 static uint8_t stut_on;
+static void stutter_set(int on);
 static uint32_t stut_t;                          /* sixteenths it has been held */
 static float stut_p[EN_NDRUM], stut_vel[EN_NDRUM], stut_dv[EN_NDRUM];   /* a track's degree, the velocity of its next repeat and its change */
 static int8_t stut_left[EN_NDRUM];               /* repeats still to come this step */
@@ -1394,14 +1398,16 @@ static void tick(void)
         const float ge = enter_g(0.15f + 0.5f * (float)d / (float)EN_NDRUM, 0.35f), pd = pa * ge;   /* a track comes in in its turn */
         const float jit = 0.1f + 0.003f * (float)par[P_DVARY];       /* the hand's looseness grows with Vary */
         if (stut_on && ge >= 0.02f && !par[P_DMUTE + d] && par[P_TRK(d, DP_MACH)] && drum[d].wait <= 0 && drum_own_left[d] <= 0 &&
-            dfrand() < stut_p[d] * fm_minf(1.0f, 0.4f + 0.1f * (float)stut_t)) {
+            dfrand() < stut_p[d] * 0.01f * (float)par[P_STDEPTH] *
+                           (par[P_STBUILD] ? fm_minf(1.0f, 0.4f + 0.6f * (float)stut_t / (float)par[P_STBUILD]) : 1.0f)) {
             /* the stutter takes this step: a hit now and 1 to 3 repeats (halves, thirds or quarters of the step), louder or softer */
-            const int div = 2 + dirand(1 + (int)(stut_t / 4u > 2u ? 2u : stut_t / 4u));
+            const int div = par[P_STRATE] ? 1 + par[P_STRATE] : 2 + dirand(1 + (int)(stut_t / 4u > 2u ? 2u : stut_t / 4u));
+            const float sdv = 0.01f * (float)par[P_STSTEP];
             const float v0 = (0.5f + 0.4f * dfrand()) * pd;
             drum_fire(d, v0);
             stut_left[d] = (int8_t)(div - 1);
             stut_gap[d] = (int32_t)(step_len / (float)div);
-            stut_dv[d] = dfrand() < 0.5f ? 0.12f : -0.12f;
+            stut_dv[d] = dfrand() < 0.5f ? sdv : -sdv;
             stut_vel[d] = v0;
             if (stut_gap[d] > 0) {
                 drum[d].wait = stut_gap[d];
@@ -1697,6 +1703,7 @@ static void apply(int p, int v)
         v = pi->hi;
     par[p] = (int16_t)v;
     switch (p) {
+    case P_STUTTER: stutter_set(v); break;
     case P_PAD: pad_vol = (float)(v * v) * 0.0001f; break;
     case P_BELLS: bell_vol = (float)(v * v) * 0.0001f; break;
     case P_BASS: bass_vol = (float)(v * v) * 0.0001f; break;
