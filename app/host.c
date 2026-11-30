@@ -26,6 +26,8 @@ static int audit_id(int k)
     for (i = 0; i < sizeof R / sizeof R[0]; i++)
         if (R[i].role == k)
             return P_TRK(0, R[i].dp);
+    if (k == K_TFILT || k == K_TCRUSH)
+        return P_DFX + (k == K_TCRUSH);
     if (k >= K_TSND0 && k <= K_TSND7) {
         int m;
         for (m = 1; m < DM_N; m++)
@@ -55,6 +57,11 @@ static int menu_audit(int which)
     for (i = 0; i < (int)(sizeof MENU_NEED / sizeof MENU_NEED[0]); i++)
         if (!cnt[MENU_NEED[i]]) {
             printf("  menu: %s is on no page\n", en_param_info(MENU_NEED[i])->name);
+            n++;
+        }
+    for (i = P_DFX; i <= P_DFX + 1; i++)
+        if (!cnt[i]) {
+            printf("  menu: %s is on no page\n", en_param_info(i)->name);
             n++;
         }
     for (i = DP_PITCH; i <= DP_GTURN; i++)

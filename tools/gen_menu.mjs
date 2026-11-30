@@ -24,7 +24,7 @@ const MOVE = { "Clock in": "Tuning & MIDI" };
 const NAME = { "Key & Tempo": "Key & Scale", "Decay + Humanize": "Humanize", "Oscillators": "Shape + Send", "Tuning & MIDI": "MIDI", "Stutter": "Glitch", "Piece change": "Entry", "Stutter on": "Glitch 2", "Filter & Width": "Width & Range" };
 const SHORT = { "Swell cycle": "Arc time", "Brightness": "Bright", "Formant 1 Q": "Form1 Q", "Formant 2 Q": "Form2 Q", "Formant 2 mix": "Form2 mix", "Index ← Bright": "Idx<Brt",
   "Index ← Swell": "Idx<Swl", "2nd harmonic": "2nd harm", "High note": "High", "Low note": "Low", "Strike index": "Strike", "Index decay": "Idx decay", "Index decay +": "Idx dec+",
-  "Decay tilt": "Tilt", "Octave chance": "Oct %", "To reverb": "To verb", "Bandwidth": "Bandw", "Modulation": "Modul", "Control ch": "Ctl ch", "Velocity step": "Step", "Build-up": "Build" };
+  "Decay tilt": "Tilt", "Octave chance": "Oct %", "To reverb": "To verb", "Bandwidth": "Bandw", "Modulation": "Modul", "Control ch": "Ctl ch", "Velocity step": "Step", "Build-up": "Build", "Vowel from": "From", "Vowel to": "To", "Strike noise": "Noise", "Op 3 ratio": "Ratio", "Op 3 level": "Level" };
 const lab = (l) => SHORT[l] ?? l;
 const q = (s) => JSON.stringify(s);
 const pages = [];                                   // {top, name, cont, rows: [[index, label]]}

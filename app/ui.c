@@ -18,22 +18,23 @@
 /* the pages: the panel's own (a button each for the layers; the rest under them), then the ones made from the editor's cards, so a
  * sound's every setting can be set here. SELECT moves along a level, SEL goes into a page's menu, SEL twice goes back up. */
 enum { V_GARDEN, V_PAD, V_PAD2, V_BELLS, V_BELLS2, V_BASS, V_BASS2, V_PULSE, V_KIT, V_DRUM, V_SPACE, V_SETUP,
-       V_DSND1, V_DSND2, V_DMIX,                /* under Drum: the track's sound (what its machine has), and its mix */
+       V_DSND1, V_DSND2, V_DMIX, V_DFX,         /* under Drum: the track's sound (what its machine has), its mix, and its tone, crush and stutter */
        V_NHAND, NVIEWS = V_NHAND + MENU_NGEN };
 static const char *const VIEW_NAME[V_NHAND] = {"Song", "Pad", "Pad voice", "Bells", "Bell voice", "Bass", "Bass voice", "Drums", "Kit", "Pattern",
-                                               "FX", "Setup", "Sound", "Sound 2", "Mix"};
+                                               "FX", "Setup", "Sound", "Sound 2", "Mix", "Track FX"};
 /* each page's parent page (-1: a top level one) */
-static const int8_t VIEW_PARENT[V_NHAND] = {-1, -1, V_PAD, -1, V_BELLS, -1, V_BASS, -1, V_PULSE, V_KIT, -1, -1, V_DRUM, V_DRUM, V_DRUM};
+static const int8_t VIEW_PARENT[V_NHAND] = {-1, -1, V_PAD, -1, V_BELLS, -1, V_BASS, -1, V_PULSE, V_KIT, -1, -1, V_DRUM, V_DRUM, V_DRUM, V_DRUM};
 /* a layer's first page has its button; the others (VB_NONE) are reached through the menu (SEL), SELECT, or SEL and OCT+ / OCT- */
 #define VB_NONE 0xFFu
 static const uint8_t VIEW_BTN[V_NHAND] = {B_HOME, B_ENV, VB_NONE, B_ARP, VB_NONE, B_LFO, VB_NONE, B_SEQ, VB_NONE, VB_NONE, B_FX, B_GLO,
-                                          VB_NONE, VB_NONE, VB_NONE};
+                                          VB_NONE, VB_NONE, VB_NONE, VB_NONE};
 /* the four knobs of each page: a parameter, or one of these; and what the knob is called there */
 enum { K_LEDS = 400, K_CPU, K_SPK, K_NONE,              /* the knobs that are not engine settings: above any setting the project can hold */
        K_TRACK, K_VPAD, K_VBELLS, K_VBASS, K_VDRUM,   /* the drum track being set up; a voice of the pad, bells, bass, or the track's */
        K_THITS, K_TSTEPS, K_TTURN, K_TCHOKE, K_TLEVEL, K_TPAN,   /* the track's own settings, as P_TRK(track, ...) */
        K_VTYPE,                                        /* the kind of drum (machine) the voice list is of: 0 all */
        K_TREVERB, K_TECHO, K_TNOTE,
+       K_TFILT, K_TCRUSH, K_TGLITCH,                    /* the track's tone and crush, and whether it takes the stutter (a bit of Stutter drums) */
        K_TSND0, K_TSND7 = K_TSND0 + 7 };               /* the track's pitch, follow, decay, sweep, sweep time, colour, shape, tone: what each is depends on its machine */
 _Static_assert(PROJ_NPAR_MAX < K_LEDS, "a setting's number would be taken for a knob that is not one");
 /* what each of those eight is called for each machine ("": the machine has no such setting) */
@@ -63,6 +64,7 @@ static const uint16_t VIEW_KNOB[V_NHAND][4] = {
     {K_TSND0, K_TSND0 + 1, K_TSND0 + 2, K_TSND0 + 3},
     {K_TSND0 + 4, K_TSND0 + 5, K_TSND0 + 6, K_TSND7},
     {K_TLEVEL, K_TPAN, K_TREVERB, K_TECHO},
+    {K_TFILT, K_TCRUSH, K_TGLITCH, K_NONE},
 };
 #include "menu.gen.h"
 static const char *const KNOB_LABEL[V_NHAND][4] = {
@@ -81,6 +83,7 @@ static const char *const KNOB_LABEL[V_NHAND][4] = {
     {"", "", "", ""},                            /* (the machine's own words: MACH_LABEL) */
     {"", "", "", ""},
     {"Level", "Pan", "Reverb", "Delay"},
+    {"Filter", "Crush", "Stutter", ""},
 };
 
 /* what a knob does, in a line at the foot of the main screen while it is turned (the new pages; 0: none) */
@@ -99,6 +102,7 @@ static const char *const KNOB_HINT[V_NHAND][4] = {
     {0, "THE CHANNEL THE EDITOR AND YOUR DAW USE", "OFF: SOUND OVER USB ONLY (WHEN CONNECTED)", 0},
     {0, 0, 0, 0},
     {0, 0, 0, 0},
+    {"LOW-PASS TO THE LEFT, HIGH-PASS TO THE RIGHT", "FEWER BITS AND A LOWER RATE: GRAINY", "THIS TRACK TAKES THE STUTTER", 0},
 };
 
 /* the screen's colours: dark, for a dim room and a glance that does not glare. Near-black paper, light ink; the layers keep
@@ -306,6 +310,8 @@ static int kres(int k)
         const int m = proj.par[P_TRK(ui.track, DP_MACH)];
         return MACH_LABEL[m < DM_N ? m : 0][k - K_TSND0][0] ? P_TRK(ui.track, DP_PITCH + k - K_TSND0) : K_NONE;
     }
+    if (k == K_TFILT || k == K_TCRUSH)
+        return P_DFX + 2 * ui.track + (k == K_TCRUSH);
     if (k == K_TREVERB || k == K_TECHO || k == K_TNOTE)
         return P_TRK(ui.track, k == K_TREVERB ? DP_REVERB : k == K_TECHO ? DP_ECHO : DP_NOTE);
     return k >= K_THITS && k <= K_TPAN ? P_TRK(ui.track, DP[k - K_THITS]) : k;
@@ -381,6 +387,8 @@ static int knob_get(int k)
         return (int)plat_cpu_pct();
     if (k == K_SPK)                              /* the speaker is Audio out's other side: on unless USB only */
         return !proj.par[P_AOUT];
+    if (k == K_TGLITCH)                          /* the track's bit of Stutter drums */
+        return proj.par[P_STDRUMS] >> ui.track & 1;
     return 0;
 }
 static void knob_range(int k, int *lo, int *hi)
@@ -406,7 +414,7 @@ static void knob_range(int k, int *lo, int *hi)
         *hi = en_param_info(k)->hi;
     } else {
         *lo = 0;
-        *hi = k == K_LEDS ? 2 : k == K_CPU ? 100 : k == K_SPK ? 1 : 0;
+        *hi = k == K_LEDS ? 2 : k == K_CPU ? 100 : k == K_SPK || k == K_TGLITCH ? 1 : 0;
     }
 }
 static const char *knob_name(int k)
@@ -414,7 +422,7 @@ static const char *knob_name(int k)
     k = kres(k);
     if (k < P_NPARAMS)
         return en_param_info(k)->name;
-    return k == K_LEDS ? "Lights" : k == K_CPU ? "CPU" : k == K_SPK ? "Speaker" : "";
+    return k == K_LEDS ? "Lights" : k == K_CPU ? "CPU" : k == K_SPK ? "Speaker" : k == K_TGLITCH ? "Stutter" : "";
 }
 static void knob_text(int k, char *b)
 {
@@ -449,7 +457,7 @@ static void knob_text(int k, char *b)
         const char *n = v == 2 ? "Keys" : v ? "On" : "Off";
         while ((*b++ = *n++))
             ;
-    } else if (k == K_SPK) {
+    } else if (k == K_SPK || k == K_TGLITCH) {
         const char *n = v ? "On" : "Off";
         while ((*b++ = *n++))
             ;
@@ -592,6 +600,10 @@ static void knob_set(int k, int v)
     }
     if (k == K_SPK) {                            /* Audio out, the other way round (USB only counts while a computer has the FM-1) */
         knob_set(P_AOUT, !v);
+        return;
+    }
+    if (k == K_TGLITCH) {
+        knob_set(P_STDRUMS, v ? proj.par[P_STDRUMS] | 1 << ui.track : proj.par[P_STDRUMS] & ~(1 << ui.track));
         return;
     }
     if (k == K_TRACK) {                          /* the track to set up: it plays once, to be heard */

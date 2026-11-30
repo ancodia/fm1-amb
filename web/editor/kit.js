@@ -48,6 +48,8 @@ export const COMMON = [
   ["reverb", "Reverb", "pct", "How much goes to the reverb."], ["echo", "Delay", "pct", "How much goes to the echo."],
   ["chokes", "Chokes", "chokes", "A hit on this track cuts another track's ring short (a closed hat shutting the open one)."],
   ["note", "MIDI note", "raw", "The note it sends on channel 10."],
+  ["filter", "Filter", "tonefx", "Cut the track's highs (low-pass) or lows (high-pass). 0 is off."],
+  ["crush", "Crush", "pct", "Fewer bits and a lower sample rate: the track gets grainy."],
 ];
 
 // ---- patterns: a step is off, a hit, or an accent

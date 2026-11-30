@@ -60,8 +60,8 @@ check(table.params.filter((p) => /^T\d mute$/.test(p.name)).length === 6 && tabl
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { euclid, pattern, fromString, KITS, kitSettings, MACHINES, MACHINE_INFO, voiceSettings, NTRACKS, COMMON, TRACK_NOTE } from "../../web/editor/kit.js";
-import { KIT_NAMES, KIT_FIELDS } from "../../web/editor/layout.js";
-check(KIT_NAMES.length === 8 + NTRACKS * KIT_FIELDS.length && KIT_NAMES.every((n) => byName.has(n)), "every kit setting is in the firmware's table");
+import { KIT_NAMES, KIT_FIELDS, KIT_FX } from "../../web/editor/layout.js";
+check(KIT_NAMES.length === 8 + NTRACKS * (KIT_FIELDS.length + KIT_FX.length) && KIT_NAMES.every((n) => byName.has(n)), "every kit setting is in the firmware's table");
 check(table.params.filter((p) => p.retired).length === 9, "nine settings are retired (the thump's and hats' own)");
 if (existsSync("app/build/tests/amb_test")) {
   const want = +execFileSync("app/build/tests/amb_test", ["--euclid"]).toString().trim();

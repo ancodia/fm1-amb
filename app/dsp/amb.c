@@ -89,6 +89,11 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Stutter", 0, 1, 0}, {"Stutter depth", 0, 100, 100}, {"Stutter rate", 0, 3, 0}, {"Stutter build", 0, 16, 6}, {"Stutter step", 0, 40, 12},
     {"Drum wait", -1, 32, -1}, {"Drum stagger", -1, 8, -1},
     {"Stutter pad", 0, 1, 0}, {"Stutter bells", 0, 1, 0}, {"Stutter bass", 0, 1, 0}, {"Stutter drums", 0, 63, 63},
+    {"Vowel from", 0, 5, 0}, {"Vowel to", 0, 5, 3}, {"Vibrato", 0, 40, 0}, {"Vib rate", -1, 100, -1},
+    {"Bass wave", 0, 3, 0}, {"Bass cut", 0, 100, 100}, {"Bass res", 0, 100, 0}, {"Bass filt env", 0, 100, 0}, {"Bass drive", 0, 100, 0},
+    {"Bell op3 rat", 0, 100, 50}, {"Bell op3 lvl", 0, 100, 0}, {"Bell noise", 0, 100, 0},
+    {"T1 filter", -100, 100, 0}, {"T1 crush", 0, 100, 0}, {"T2 filter", -100, 100, 0}, {"T2 crush", 0, 100, 0}, {"T3 filter", -100, 100, 0}, {"T3 crush", 0, 100, 0},
+    {"T4 filter", -100, 100, 0}, {"T4 crush", 0, 100, 0}, {"T5 filter", -100, 100, 0}, {"T5 crush", 0, 100, 0}, {"T6 filter", -100, 100, 0}, {"T6 crush", 0, 100, 0},
 };
 static const char *const MACHINE_NAME[DM_N] = {"Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"};
 const char *en_machine_name(int m) { return MACHINE_NAME[(unsigned)m < DM_N ? m : 0]; }
@@ -181,6 +186,7 @@ static char *fmt_unit(char *b, int v, int hz)
     return b;
 }
 
+static const char *const VOWEL_NAME[6] = {"oo", "oh", "ah", "eh", "ee", "ih"};
 void en_param_text(int i, int v, char *b)
 {
     static const char *const ONOFF[2] = {"Off", "On"};
@@ -197,6 +203,14 @@ void en_param_text(int i, int v, char *b)
         s = v ? "Play" : "Off";
     else if ((i == P_DWAIT || i == P_DSTAG) && v < 0)
         s = "Auto";
+    else if (i == P_PVOWA || i == P_PVOWB)
+        s = VOWEL_NAME[(unsigned)v < 6u ? v : 0];
+    else if (i == P_PVIBR && v < 0)
+        s = "Auto";
+    else if (i == P_BWAVE)
+        s = v == 3 ? "Square" : v == 2 ? "Saw" : v == 1 ? "Triangle" : "Sine";
+    else if (i >= P_DFX && i <= P_DFX_END && !((i - P_DFX) & 1) && v == 0)
+        s = "Off";
     else if (i == P_STPAD || i == P_STBELLS || i == P_STBASS)
         s = ONOFF[v ? 1 : 0];
     else if (i == P_STDRUMS && (v & 63) == 63)
@@ -228,6 +242,16 @@ void en_param_text(int i, int v, char *b)
     }
     if (i == P_PCUT) {
         fmt_unit(b, v, 1);
+        return;
+    }
+    if (i == P_PVIBR) {                          /* tenths of Hz: "4.6Hz" */
+        b = itoa_s(v / 10, b);
+        b[0] = '.', b[1] = (char)('0' + v % 10), b[2] = 'H', b[3] = 'z', b[4] = 0;
+        return;
+    }
+    if (i >= P_DFX && i <= P_DFX_END && !((i - P_DFX) & 1)) {      /* a track's tone: "LP 40" or "HP 40" */
+        b[0] = v < 0 ? 'L' : 'H', b[1] = 'P', b[2] = ' ';
+        itoa_s(v < 0 ? -v : v, b + 3);
         return;
     }
     if (i == P_STDRUMS) {                        /* "3 of 6" */
@@ -687,7 +711,7 @@ typedef struct {
     float t, rate, peak, amp;                   /* t 0..1 through the breath, per 32 samples */
     float ic[4];                                /* the two filters' states */
     float c1[4], c2[4];                         /* their coefficients: a1, a2, a3, k */
-    float vib, pan;
+    float vib, vph, pan;
     float hf;                                   /* a handoff's fade: 1 normal */
     uint8_t midi_note, hand;                    /* hand: 1 fading out of the old key, 2 into the new */
     uint8_t voices;                             /* this breath's colour: 0 Rhodes, 1 Voices */
@@ -702,7 +726,7 @@ static float pad_breath = 4.0f, pad_q1 = 0.45f, pad_q2 = 0.3f, pad_f2 = 0.5f, pa
 static const float PAD_PAN[EN_NPAD] = {-0.55f, -0.18f, 0.18f, 0.55f};
 static const float BREATH[EN_NPAD] = {1.0f, 1.21f, 1.43f, 1.67f};    /* unequal cycles, as 2/1's 12..20 s loops */
 static const float START_T[EN_NPAD] = {0.0f, 0.9f, 0.82f, 0.95f};    /* the first breaths overlap */
-static const float VOWEL[4][2] = {{320.0f, 800.0f}, {480.0f, 900.0f}, {730.0f, 1090.0f}, {530.0f, 1840.0f}};
+static const float VOWEL[6][2] = {{320.0f, 800.0f}, {480.0f, 900.0f}, {730.0f, 1090.0f}, {530.0f, 1840.0f}, {270.0f, 2290.0f}, {390.0f, 1990.0f}};   /* oo oh ah eh ee ih; Vowel from and to pick the ends of the sweep */
 static float arcm;                              /* the slow arc, -1 sparse .. +1 full, times Motion */
 
 static float br_rise = 0.4f, br_hang = 0.55f, br_fall = 0.9f, br_k1 = 2.5f, br_k2 = 1.0f / 0.35f;   /* P_PRISE.. */
@@ -835,9 +859,20 @@ static void pad_coefs(pad_t *v, int i)          /* every 32 samples: the breath,
     if (v->vib >= 1.0f)
         v->vib -= 1.0f;
     f = mtof(v->note + 0.08f * motion * mod[i].v);                          /* a slow drift, as tape */
+    if (par[P_PVIB] > 0) {                      /* vibrato: a sine of Vib rate (Auto: each voice its own) in cents */
+        const float hz = par[P_PVIBR] < 0 ? 4.6f + 0.4f * (float)i : (float)par[P_PVIBR] * 0.1f;
+        v->vph += hz * 32.0f / EN_SR;
+        if (v->vph >= 1.0f)
+            v->vph -= 1.0f;
+        f *= fm_exp2f((float)par[P_PVIB] * sine(v->vph) * (1.0f / 1200.0f));
+    }
     v->inc[0] = f * 0.99856f * (1.0f / EN_SR);  /* -2.5 and +2.5 cents */
     v->inc[1] = f * 1.00144f * (1.0f / EN_SR);
-    vw = fm_clampf((float)bright * 0.01f + 0.25f * arcm + 0.2f * motion * mod[(i + 2) % NMOD_PAD].v, 0.0f, 1.0f) * 2.999f;
+    vw = fm_clampf((float)bright * 0.01f + 0.25f * arcm + 0.2f * motion * mod[(i + 2) % NMOD_PAD].v, 0.0f, 1.0f);
+    if (par[P_PVOWA] == 0 && par[P_PVOWB] == 3)
+        vw *= 2.999f;                           /* (as it always was) */
+    else
+        vw = fm_clampf((float)par[P_PVOWA] + ((float)par[P_PVOWB] - (float)par[P_PVOWA]) * vw, 0.0f, 4.999f);
     a = (int)vw;
     vw -= (float)a;
     f1 = VOWEL[a][0] + (VOWEL[a + 1][0] - VOWEL[a][0]) * vw;
@@ -867,11 +902,12 @@ static struct {
 static float bass_f = 0.75f, bass_s = 0.45f, bass_h = 0.12f, bass_atk = 1.0f / (2.5f * EN_SR), bass_rel = 1.0f / (4.0f * EN_SR),
             bass_rv = 0.08f;                    /* P_BFUND.. */
 static float bass_vol, glide_k = 1.0f / (0.25f * EN_SR);      /* glide_k: 1 / the glide's time in samples */
+static float bass_c[4], bass_s0, bass_s1;      /* the bass's low-pass (a TPT state-variable filter: coefficients, state) */
 
 /* ----------------------------------------------------------------- bells --- */
 #define NBELL 6
 typedef struct {
-    float cph, mph, cinc, minc, amp, adec, idx, idec, att, gl, gr;
+    float cph, mph, cinc, minc, amp, adec, idx, idec, att, gl, gr, m3ph, nz;
     int32_t wait;
     uint8_t on, note, loop;
 } bell_t;
@@ -1158,7 +1194,8 @@ static void bell_voice(int l, int n, float vel, int32_t wait)
     v->on = 1;
     v->note = (uint8_t)n;
     v->loop = (uint8_t)l;
-    v->cph = v->mph = 0.0f;
+    v->cph = v->mph = v->m3ph = 0.0f;
+    v->nz = (float)par[P_BNOISE] * 0.01f * (0.3f + 0.7f * vel);       /* the strike's noise burst */
     v->cinc = mtof((float)n) * (1.0f / EN_SR);
     ri = par[P_BTONE] * 5 / 101 + loop_rat[l];
     v->minc = v->cinc * ratio[ri < 0 ? 0 : ri > 4 ? 4 : ri];
@@ -1822,6 +1859,7 @@ static void size_follow(void)
     echo_fb = par[P_EFB] < 0 ? 0.5f + 0.32f * v * 0.01f : (float)par[P_EFB] * 0.01f;
 }
 
+static void dfx_set(int d);
 static void apply(int p, int v)
 {
     const en_param_t *pi = &PARAMS[p];
@@ -1832,6 +1870,7 @@ static void apply(int p, int v)
     par[p] = (int16_t)v;
     switch (p) {
     case P_STUTTER: stutter_set(v); break;
+    case P_DFX ... P_DFX_END: dfx_set((p - P_DFX) / 2); break;
     case P_PAD: pad_vol = (float)(v * v) * 0.0001f; break;
     case P_BELLS: bell_vol = (float)(v * v) * 0.0001f; break;
     case P_BASS: bass_vol = (float)(v * v) * 0.0001f; break;
@@ -2067,6 +2106,7 @@ void en_init(void)
         pad[i].ph[0] = 0.0f;
         pad[i].ph[1] = 0.37f;
         pad[i].vib = 0.3f * (float)i;
+        pad[i].vph = 0.2f * (float)i;
         pad[i].midi_note = 0;
         pad[i].hf = 1.0f;
         pad[i].hand = 0;
@@ -2618,12 +2658,39 @@ static void render_bass(uint32_t n)
     }
     bass.note += (bass.target - bass.note) * fm_minf((float)n * glide_k, 1.0f);   /* Glide */
     inc = mtof(bass.note) * (1.0f / EN_SR);
+    const int wave = par[P_BWAVE], filt = par[P_BCUT] < 100 || par[P_BFENV] > 0, drv = par[P_BDRIVE] > 0;
     for (j = 0; j < n; j++) {
-        float x = sine(ph) * bass_f + sine(ph * 0.5f + 0.25f) * bass_s + sine(ph * 2.0f) * bass_h;
+        float x, f0;
+        if (!wave) {
+            f0 = sine(ph);
+        } else {                                 /* the fundamental as another wave (ph runs two turns: the sub's period) */
+            const float t = ph >= 1.0f ? ph - 1.0f : ph;
+            f0 = wave == 1 ? (t < 0.5f ? 4.0f * t - 1.0f : 3.0f - 4.0f * t)
+               : wave == 2 ? blep_saw(t, inc)
+                           : blep_saw(t, inc) - blep_saw(t < 0.5f ? t + 0.5f : t - 0.5f, inc);
+            if (wave == 3)
+                f0 *= 0.7f;
+        }
+        x = f0 * bass_f + sine(ph * 0.5f + 0.25f) * bass_s + sine(ph * 2.0f) * bass_h;
         ph += inc;
         if (ph >= 2.0f)                          /* two turns: the sub-octave's period */
             ph -= 2.0f;
         amp += (tgt - amp) * rate;
+        if (filt) {                              /* a low-pass that the note's own envelope opens (every 32 samples) */
+            float v1, v2, v3;
+            if (!(j & 31u)) {
+                const float oct = (float)par[P_BCUT] * 0.075f + (float)par[P_BFENV] * 0.05f * fm_minf(amp, 1.0f);
+                svf_coefs(bass_c, 40.0f * fm_exp2f(oct), 2.0f - 1.9f * (float)par[P_BRES] * 0.01f);
+            }
+            v3 = x - bass_s1;
+            v1 = bass_c[0] * bass_s0 + bass_c[1] * v3;
+            v2 = bass_s1 + bass_c[1] * bass_s0 + bass_c[2] * v3;
+            bass_s0 = 2.0f * v1 - bass_s0;
+            bass_s1 = 2.0f * v2 - bass_s1;
+            x = v2;
+        }
+        if (drv)
+            x = fm_tanhf(x * (1.0f + (float)par[P_BDRIVE] * 0.04f)) * (1.0f / (1.0f + (float)par[P_BDRIVE] * 0.01f));
         gate_g[1] += (gate_t[1] - gate_g[1]) * 0.01f;
         x *= amp * g * gate_g[1];
         mixl[j] += x;
@@ -2634,6 +2701,8 @@ static void render_bass(uint32_t n)
     }
     bass.ph = ph;
     bass.amp = amp;
+    bass_s0 = fm_flush(bass_s0);
+    bass_s1 = fm_flush(bass_s1);
     en_bass_level = amp;
 }
 
@@ -2643,7 +2712,8 @@ static void render_bells(uint32_t n)
     const float g = bell_vol * mute_g[1] * 0.62f, arate = bell_strk0 + bell_strk1 * fm_minf(btone * 2.0f, 1.0f);
     for (i = 0; i < NBELL; i++) {
         bell_t *v = &bell[i];
-        float cph = v->cph, mph = v->mph, amp = v->amp, idx = v->idx, att = v->att;
+        float cph = v->cph, mph = v->mph, amp = v->amp, idx = v->idx, att = v->att, m3ph = v->m3ph, nz = v->nz;
+        const float m3inc = v->minc * (0.5f + (float)par[P_B3RAT] * 0.04f), m3l = (float)par[P_B3LVL] * 0.003f;
         uint32_t j = 0;
         if (!v->on)
             continue;
@@ -2656,9 +2726,25 @@ static void render_bells(uint32_t n)
             v->wait = 0;
         }
         for (; j < n; j++) {
-            float m = sine(mph) * idx, x;
+            float mq = mph, m, x;
+            if (m3l > 0.0f) {                    /* the third operator bends the modulator's phase (idx is in turns) */
+                mq = mph + sine(m3ph + 4.0f) * m3l * idx * 8.0f;
+                if (mq < 0.0f)
+                    mq += (float)(int)(-mq) + 1.0f;
+            }
+            m = sine(mq) * idx;
             float p = cph + m + 4.0f;            /* + 4 turns: positive for the table */
+            if (p < 0.0f)                        /* (a huge index: a few turns more) */
+                p += (float)(int)(-p) + 1.0f;
             x = sine(p) * amp * att * g;
+            if (nz > 0.001f) {                   /* a few milliseconds of noise on the strike */
+                noise = noise * 1664525u + 1013904223u;
+                x += (float)(int32_t)noise * (1.0f / 2147483648.0f) * nz * amp * g;
+                nz *= 0.996f;
+            }
+            m3ph += m3inc;
+            if (m3ph >= 1.0f)
+                m3ph -= 1.0f;
             mixl[j] += x * v->gl;
             mixr[j] += x * v->gr;
             if (stem_acc) {
@@ -2679,6 +2765,8 @@ static void render_bells(uint32_t n)
         }
         v->cph = cph;
         v->mph = mph;
+        v->m3ph = m3ph;
+        v->nz = nz;
         v->amp = amp;
         v->idx = idx;
         v->att = att;
@@ -2690,14 +2778,46 @@ static void render_bells(uint32_t n)
 }
 
 /* the drum machines: each adds its voice to the mix, as the track's level, pan and sends say */
-#define DRUM_OUT(j, x, d)                                                                                              \
+/* a track's own tone (a low-pass or a high-pass) and crush (fewer bits, a lower rate), after its machine: dfx_a is the one-pole's
+ * coefficient (0: off), dfx_hp whether it is a high-pass; dfx_q the step of the crush (0: off) and dfx_hold how many samples it holds */
+static float dfx_a[EN_NDRUM], dfx_lp[EN_NDRUM], dfx_q[EN_NDRUM], dfx_y[EN_NDRUM];
+static uint8_t dfx_hp[EN_NDRUM], dfx_hold[EN_NDRUM], dfx_n[EN_NDRUM];
+static void dfx_set(int d)
+{
+    const int t = par[P_DFX + 2 * d], cr = par[P_DFX + 2 * d + 1];
+    dfx_hp[d] = (uint8_t)(t > 0);
+    dfx_a[d] = t == 0 ? 0.0f
+             : t < 0 ? 1.0f - fm_expf(-FM_TWO_PI * 300.0f * fm_exp2f((float)(100 + t) * 0.0605f) * (1.0f / EN_SR))
+                     : 1.0f - fm_expf(-FM_TWO_PI * 20.0f * fm_exp2f((float)t * 0.0765f) * (1.0f / EN_SR));
+    dfx_q[d] = cr > 0 ? fm_exp2f(-(float)(14 - cr * 11 / 100)) * 2.0f : 0.0f;       /* a step of 2^-13 down to 2^-2 */
+    dfx_hold[d] = (uint8_t)(1 + cr * 7 / 100);
+}
+static inline float drum_fx(int d, float x)
+{
+    if (dfx_a[d] > 0.0f) {
+        dfx_lp[d] += dfx_a[d] * (x - dfx_lp[d]);
+        x = dfx_hp[d] ? x - dfx_lp[d] : dfx_lp[d];
+    }
+    if (dfx_q[d] > 0.0f) {
+        if (dfx_n[d] == 0u) {
+            const float q = dfx_q[d];
+            dfx_y[d] = (float)(int32_t)(x / q + (x < 0.0f ? -0.5f : 0.5f)) * q;
+            dfx_n[d] = dfx_hold[d];
+        }
+        dfx_n[d]--;
+        x = dfx_y[d];
+    }
+    return x;
+}
+#define DRUM_OUT(j, x_, d)                                                                                             \
     do {                                                                                                               \
-        mixl[j] += (x) * dr_pl[d];                                                                                     \
-        mixr[j] += (x) * dr_pr[d];                                                                                     \
+        const float xo_ = drum_fx((d), (x_));                                                                            \
+        mixl[j] += xo_ * dr_pl[d];                                                                                       \
+        mixr[j] += xo_ * dr_pr[d];                                                                                       \
         if (stem_acc)                                                                                                  \
-            stem[5 + (d)][j] += (x);                                                                                   \
-        rsend[j] += (x) * dr_rs[d];                                                                                    \
-        esend[j] += (x) * dr_es[d];                                                                                    \
+            stem[5 + (d)][j] += xo_;                                                                                     \
+        rsend[j] += xo_ * dr_rs[d];                                                                                      \
+        esend[j] += xo_ * dr_es[d];                                                                                      \
     } while (0)
 
 static void render_kick(drum_t *v, uint32_t n, float g, int d)   /* a sine falling to its note; a click and drive if asked */

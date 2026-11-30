@@ -830,6 +830,33 @@ int main(int argc, char **argv)
             CHECK(r0->rms > 1e-4 && r->rms < r0->rms * 0.93 && !r->nan && r->peak < 1.0, "stutter on the bass: rms %g against %g without", r->rms, r0->rms);
         }
 
+
+        /* the newer sound settings are each heard, at the end that is not their default (some only in a companion's company), and keep the
+         * sound in bounds; at their defaults they change nothing (the same hash as the garden alone: two fresh renders agree above) */
+        {
+            static const struct { int p, v, cp, cv; const char *what; } NEW[] = {
+                {P_PVOWA, 5, P_PADTONE, 1, "vowel from"}, {P_PVOWB, 0, P_PADTONE, 1, "vowel to"}, {P_PVIB, 40, -1, 0, "vibrato"},
+                {P_PVIBR, 80, P_PVIB, 30, "vibrato rate"}, {P_BWAVE, 2, -1, 0, "bass saw"}, {P_BWAVE, 3, -1, 0, "bass square"},
+                {P_BWAVE, 1, -1, 0, "bass triangle"}, {P_BCUT, 20, -1, 0, "bass cutoff"}, {P_BRES, 100, P_BCUT, 40, "bass resonance"},
+                {P_BFENV, 100, -1, 0, "bass filter env"}, {P_BDRIVE, 100, -1, 0, "bass drive"}, {P_B3LVL, 100, -1, 0, "op 3 level"},
+                {P_B3RAT, 100, P_B3LVL, 60, "op 3 ratio"}, {P_BNOISE, 100, -1, 0, "strike noise"}};
+            unsigned long base = hash_run(self, -1, 0, 40, -1, 0);
+            unsigned i;
+            for (i = 0; i < sizeof NEW / sizeof NEW[0]; i++) {
+                unsigned long b = NEW[i].cp >= 0 ? hash_run(self, -1, 0, 40, NEW[i].cp, NEW[i].cv) : base;
+                unsigned long h = hash_run(self, NEW[i].p, NEW[i].v, 40, NEW[i].cp, NEW[i].cv);
+                CHECK(b && h && h != b, "%s changes the sound", NEW[i].what);
+            }
+            for (i = 0; i < 3; i++) {                     /* a drum track's tone (low-pass, high-pass) and crush */
+                static const int V[3][2] = {{P_DFX, -100}, {P_DFX, 100}, {P_DFX + 1, 100}};
+                snprintf(a, sizeof a, "%d=0 %d=100 %d=0 %d=%d", P_DMODE, P_HITS, P_DVARY, V[i][0], V[i][1]);
+                r = kit_run(self, 12, a, &KB);
+                snprintf(a, sizeof a, "%d=0 %d=100 %d=0", P_DMODE, P_HITS, P_DVARY);
+                r0 = kit_run(self, 12, a, &KA);
+                CHECK(r->hash != r0->hash && !r->nan && r->peak < 1.0 && r->n == r0->n, "track filter/crush %d at %d: heard (peak %g, %d notes against %d)", V[i][0], V[i][1], r->peak, r->n, r0->n);
+            }
+        }
+
         /* each machine on track 4: heard, bounded, and every setting that means something to it changes the sound */
         {
             static const char *const MN[DM_N] = {"off", "kick", "snare", "metal", "fm", "tone", "noise"};

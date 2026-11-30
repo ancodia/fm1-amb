@@ -203,7 +203,7 @@ expect view 0
 press SEL
 tap OCT-
 release SEL
-expect view 45
+expect view 49
 press SEL
 tap OCT+
 release SEL

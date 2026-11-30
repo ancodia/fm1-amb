@@ -100,6 +100,11 @@ enum {
     P_DWAIT, P_DSTAG,                                 /* a new piece's drums: bars before the first track, bars between tracks (-1 auto: from Fade in); global */
     P_STPAD, P_STBELLS, P_STBASS, P_STDRUMS,          /* the stutter on the pad (a gate), the bells and the bass (repeats), and the drum tracks (a mask of 6 bits); global */
     P_GLOBAL_END = P_STDRUMS,
+    P_PVOWA, P_PVOWB, P_PVIB, P_PVIBR,                /* the pad's voices: the vowel the colour sweep starts and ends on (0..5), vibrato depth (cents), its rate (tenths of Hz, -1 auto) */
+    P_BWAVE, P_BCUT, P_BRES, P_BFENV, P_BDRIVE,       /* the bass: wave (sine, triangle, saw, square), low-pass cutoff (100 open), resonance, how far the envelope opens it, drive */
+    P_B3RAT, P_B3LVL, P_BNOISE,                       /* the bells: a third operator's ratio and level, a noise burst on the strike */
+    P_DFX,                                            /* then six tracks of two: the track's tone (-100 low-pass .. 100 high-pass), crush */
+    P_DFX_END = P_DFX + 11,
     P_NPARAMS
 };
 /* a drum track's settings (offsets from its first), and what each means by machine (editor: web/editor/kit.js) */

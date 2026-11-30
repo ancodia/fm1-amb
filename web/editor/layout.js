@@ -49,18 +49,23 @@ export const FMT = {
   chokes: (v) => (v ? "Track " + v : "Nothing"),
   playin: (v) => ["Off", "Play", "Guide"][v] ?? v,
   drumin: (v) => (v ? "Play" : "Off"),
+  tonefx: (v) => (v < 0 ? "Low-pass " + -v : v > 0 ? "High-pass " + v : "Off"),
+  vowel: (v) => ["oo", "oh", "ah", "eh", "ee", "ih"][v] ?? v,
+  wave: (v) => ["Sine", "Triangle", "Saw", "Square"][v] ?? v,
+  hz10: (v) => (v < 0 ? "Auto" : n1(v / 10, 1) + " Hz"),
   strate: (v) => ["Auto", "1/2", "1/3", "1/4"][v] ?? v,
   steps: (v) => (v === 0 ? "At once" : v + (v === 1 ? " step" : " steps")),
 };
 // The settings whose choice is a short list, drawn as a select (not a slider): [fmt, values]
-export const CHOICE = { strate: ["Auto", "1/2", "1/3", "1/4"], playin: ["Off", "Play", "Guide"], drumin: ["Off", "Play"], mode: MODES, root: NOTES, etime: ETIMES, chokes: ["None", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
+export const CHOICE = { vowel: ["oo", "oh", "ah", "eh", "ee", "ih"], wave: ["Sine", "Triangle", "Saw", "Square"], strate: ["Auto", "1/2", "1/3", "1/4"], playin: ["Off", "Play", "Guide"], drumin: ["Off", "Play"], mode: MODES, root: NOTES, etime: ETIMES, chokes: ["None", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
 // "Auto" (follow Size) is the setting's lowest value
 export const AUTO = new Set(["Echo fb", "Plate dec"]);
 
 // The drum kit's settings: "T1 machine" .. "T6 gen turn" (kit.js draws them, as a step grid and a sound card)
 export const KIT_FIELDS = ["machine", "pitch", "follow", "decay", "sweep", "sweep t", "colour", "shape", "tone", "level", "pan", "reverb", "echo",
   "chokes", "note", "hits lo", "hits hi", "acc lo", "acc hi", "steps", "gen hits", "gen turn"];
-export const KIT_NAMES = ["Drum mode", "Drum seed", ...[1, 2, 3, 4, 5, 6].map((t) => `T${t} mute`), ...[1, 2, 3, 4, 5, 6].flatMap((t) => KIT_FIELDS.map((f) => `T${t} ${f}`))];
+export const KIT_FX = ["filter", "crush"];            // after the others: the track's own tone and crush
+export const KIT_NAMES = ["Drum mode", "Drum seed", ...[1, 2, 3, 4, 5, 6].map((t) => `T${t} mute`), ...[1, 2, 3, 4, 5, 6].flatMap((t) => [...KIT_FIELDS, ...KIT_FX].map((f) => `T${t} ${f}`))];
 
 // c(name, label, fmt, help)
 const c = (n, l, f, h, o) => ({ n, l, f, h, o });
@@ -116,6 +121,11 @@ export const LAYERS = [
     { t: "Range", h: "", c: [
       c("Pad low", "Low note", "note", ""),
       c("Pad high", "High note", "note", "")] },
+    { t: "Vowels", h: "Used when the type is Voices. The colour knob sweeps from one vowel to the other, through the ones between.", only: "voices", c: [
+      c("Vowel from", "Vowel from", "vowel", "The vowel at the dark end of the colour sweep.", { choice: true }),
+      c("Vowel to", "Vowel to", "vowel", "The vowel at the bright end.", { choice: true }),
+      c("Vibrato", "Vibrato", "raw", "How far the pitch wavers, in cents. 0 is steady."),
+      c("Vib rate", "Vib rate", "hz10", "How fast it wavers. Auto gives each voice its own rate.", { auto: "Auto" })] },
   ] },
   { id: "bells", name: "Bells", icon: "bells", blurb: "Notes that ring and fade.", cards: [
     { t: "Sound", h: "", voice: 1, c: [
@@ -135,6 +145,10 @@ export const LAYERS = [
     { t: "Humanize", h: "", c: [
       c("Bell 8ve", "Octave chance", "pct", "The chance a bell is joined by one an octave up."),
       c("Humanize", "Timing", "human", "How late a bell may land.")] },
+    { t: "Op 3", h: "A third operator bends the bell's modulator, and a burst of noise can sit on the strike.", c: [
+      c("Bell op3 rat", "Op 3 ratio", "ratio4", "How fast the third operator runs against the modulator."),
+      c("Bell op3 lvl", "Op 3 level", "pct", "How far it bends the bell. 0 is off."),
+      c("Bell noise", "Strike noise", "pct", "A few milliseconds of noise on the strike. 0 is off.")] },
     { t: "Loops", h: "Four loops of different lengths, each with its own place and tone.", loops: true, c: [] },
     { t: "FM ratios", h: "The five ratios the bells choose between. 1.00 is plain; others are metallic or hollow.", c:
       [1, 2, 3, 4, 5].map((i) => c("Ratio " + i, "Ratio " + i, "ratio", "")) },
@@ -146,6 +160,7 @@ export const LAYERS = [
       c("Glide", "Glide", "raw", "How slowly it slides between notes."),
       c("Fifth", "Fifth %", "pct", "How often it plays the fifth instead of the root.")] },
     { t: "Oscillators", h: "", c: [
+      c("Bass wave", "Wave", "wave", "The shape of the main tone: sine, triangle, saw or square.", { choice: true }),
       c("Bass sine", "Sine", "pct", ""),
       c("Bass sub", "Sub", "pct", "An octave below."),
       c("Bass 2nd", "Harmonic", "pct", "A touch of upper tone, to be heard on small speakers.")] },
@@ -153,6 +168,11 @@ export const LAYERS = [
       c("Bass atk", "Attack", "ms", ""),
       c("Bass rel", "Release", "ms", "")] },
     { t: "Send", h: "", c: [c("Bass verb", "Reverb", "pct", "")] },
+    { t: "Filter", h: "A low-pass that the note's own envelope can open.", c: [
+      c("Bass cut", "Cutoff", "pct", "100 is open. Lower is darker."),
+      c("Bass res", "Resonance", "pct", "A peak at the cutoff."),
+      c("Bass filt env", "Filter env", "pct", "How far the note's swell opens the filter."),
+      c("Bass drive", "Drive", "pct", "Saturation after the filter.")] },
   ] },
   { id: "pulse", name: "Drums", icon: "pulse", blurb: "Six drum tracks.", cards: [
     { t: "Groove", h: "", c: [

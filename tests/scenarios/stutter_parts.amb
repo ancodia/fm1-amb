@@ -3,9 +3,9 @@ wait 300
 expect view 0
 tap SEL
 wait 600
-expect view 15
-turn SELECT 1 100
 expect view 16
+turn SELECT 1 100
+expect view 17
 # Drum wait: Auto is one click below 0; Stagger likewise
 expect par283 -1
 expect par284 -1
@@ -31,9 +31,9 @@ expect view 10
 turn SELECT 6 100
 tap SEL
 wait 600
-expect view 41
+expect view 45
 turn SELECT 1 100
-expect view 42
+expect view 46
 # the parts default as the stutter always was: the drums only
 expect par285 0
 expect par286 0
