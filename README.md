@@ -23,11 +23,58 @@ installer can reach.
 |---|---|
 | Keys | The scale: each key adds its note or takes it out |
 | PLAY · REC · EDIT | Grow / rest · freeze · the next chord |
-| HOME · ENV · ARP · LFO · SEQ · FX · GLO | The pages: Garden, Pad, Bells, Bass, Pulse, Space, Setup; KNOB 1–4 set their values, a layer's level on KNOB 1 |
-| SELECT | The previous or next page; with HOME held, the tempo |
+| HOME · ENV · ARP · LFO · SEQ · FX · GLO | The pages: Song, Pad, Bells, Bass, Drums, FX, Setup; KNOB 1–4 set their values, a layer's level on KNOB 1 |
+| SELECT | The previous or next page of the level you are on; with HOME held, the tempo |
+| SEL | Click: into the page's menu (Pad → Pad voice, Drums → Kit → Drum). Click twice: back up |
 | ALGORITHM · PRESETS | The mode · the piece (eight of them) |
 | OCT− / OCT+ | The bells' octave |
-| SAVE | Saves; held, puts the piece back to its recipe |
+| SAVE | Saves; held 1.5 s, asks to clear the piece (press SAVE again to confirm) |
+
+### Shortcuts
+
+| Do this | To get this |
+|---|---|
+| Hold **FX** for 2 s | New drum patterns, from any page |
+| Hold **SEL**, press **OCT+ / OCT−** | Step through every page, one after the other |
+| Hold **SEL**, press one of the first six black keys (F♯3 G♯3 A♯3 C♯4 D♯4 F♯4) | Open that drum track's Kit page |
+| Hold **EDIT**, press one of those six keys | Mute or unmute that drum track |
+| Hold **EDIT**, press **ENV / ARP / LFO / SEQ** | Mute or unmute the pad / bells / bass / drums (lit = muted while EDIT is held) |
+| Hold **EDIT**, press the first white key (F3) | **Undo** |
+| Hold **EDIT**, press the second white key (G3) | **Redo** |
+| Hold **SEL + GLO** | Stutter the drums while held |
+| Hold **HOME**, turn **SELECT** | The tempo, from any page |
+| Hold **SAVE** 1.5 s, then press **SAVE** | Clear the piece (pad, bells and bass silent, no drum machines). Anything else cancels. Undoable |
+| Hold **OCT+ and OCT−** 5 s | Update mode |
+| Kit and Drum pages: the white keys | The 16 steps of the selected drum track (off, hit, accent) |
+
+Undo keeps about 128 steps of what the panel and the editor change (a knob sweep is one step, as are a
+voice, new patterns, a scale key and a clear); MIDI control changes from a DAW are not kept, and a new
+piece starts afresh.
+
+### The menus
+
+| Page | Pages below it (click SEL) |
+|---|---|
+| Song | |
+| Pad | Pad voice |
+| Bells | Bell voice |
+| Bass | Bass voice |
+| Drums | Kit, then Drum |
+| FX | |
+| Glitch (turn SELECT from FX) | |
+| Setup | |
+
+### The editor, the plug-in and MIDI
+
+- **Web editor** (`web/editor`): every setting, the mixer, the voice library and kit, undo and redo, saving a piece
+  to a file. Rename the piece in the box beside the piece selector (up to 11 letters; saved with the project and
+  shown on the FM-1). **Clear piece** is there too. It follows the piece you choose on the panel.
+- **Glitch layer:** a hold-to-stutter button and Depth, Rate, Build-up and Velocity step.
+- **CLAP plug-in** (`plugin/`): every setting is a DAW parameter, and the editor is its fixed 960×640 window, over the
+  FM-1's second USB MIDI port ("MIDI 2"), so the browser editor and a DAW can both be connected. See [plugin/README.md](plugin/README.md).
+- **MIDI:** notes in on a layer's channel play it, MIDI clock in drives the tempo, and the control channel (16 by
+  default) takes CC, NRPN, program change (the piece) and SysEx. Panel changes go out too, including the piece.
+  The full protocol, with the piece-name command, is in [docs/REMOTE.md](docs/REMOTE.md).
 
 Hold any button for a second and a card says what it does.
 
