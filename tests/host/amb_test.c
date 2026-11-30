@@ -125,7 +125,9 @@ static int kit_main(int secs, int n, char **kv)
     en_set(P_BASS, 0);
     en_set(P_PULSE, 100);
     for (k = 0; k < n; k++)
-        if (atoi(kv[k]) == 9999)                      /* "9999=1": the stutter held from the start */
+        if (atoi(kv[k]) == 9998)                      /* "9998=1": a new piece begins (en_regrow) */
+            en_regrow();
+        else if (atoi(kv[k]) == 9999)                      /* "9999=1": the stutter held from the start */
             en_stutter(atoi(strchr(kv[k], '=') + 1));
         else
             en_set(atoi(kv[k]), atoi(strchr(kv[k], '=') + 1));
@@ -715,6 +717,24 @@ int main(int argc, char **argv)
             snprintf(a, sizeof a, "%d=0 %d=100 %d=0 9999=0", P_DMODE, P_HITS, P_DVARY);
             n2 = kit_run(self, 20, a, &KC)->n;
             CHECK(n2 == n0, "stutter off plays the patterns as ever (%d notes, %d)", n2, n0);
+        }
+
+        /* a new piece comes in gradually: with Fade in 4 bars the drums are quiet in the first bar and full later; with 0, no different */
+        {
+            int e0, e1, l0, l1;
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0 %d=120 %d=4 9998=1", P_DMODE, P_HITS, P_DVARY, P_TEMPO, P_ENTER);
+            r = kit_run(self, 24, a, &KA);
+            for (k = 0, e0 = l0 = 0; k < r->n; k++) {
+                e0 += r->step[k] < 16;
+                l0 += r->step[k] >= 100 && r->step[k] < 116;
+            }
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0 %d=120 %d=0 9998=1", P_DMODE, P_HITS, P_DVARY, P_TEMPO, P_ENTER);
+            r = kit_run(self, 24, a, &KB);
+            for (k = 0, e1 = l1 = 0; k < r->n; k++) {
+                e1 += r->step[k] < 16;
+                l1 += r->step[k] >= 100 && r->step[k] < 116;
+            }
+            CHECK(l0 >= 4 && e0 * 2 < l0 && e1 * 2 > l1, "fade in: %d notes in the first bar and %d later (fade off: %d and %d)", e0, l0, e1, l1);
         }
 
         /* each machine on track 4: heard, bounded, and every setting that means something to it changes the sound */

@@ -82,6 +82,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     TRK(6, 0, 72, 0, 120, 10, 12, 50, 50, 50, 50, -20, 20, 10, 0, 37, 0, 0, 0, 0, 16, 0, 0),
     {"Audio out", 0, 1, 0},
     {"Drum vary", 0, 100, 35}, {"Drum seed", 0, 9999, 0},
+    {"Fade in", 0, 32, 8},
 };
 static const char *const MACHINE_NAME[DM_N] = {"Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"};
 const char *en_machine_name(int m) { return MACHINE_NAME[(unsigned)m < DM_N ? m : 0]; }
@@ -190,6 +191,8 @@ void en_param_text(int i, int v, char *b)
         s = EN_NOTE_NAME[(unsigned)v < 12u ? v : 0];
     else if (i == P_DMODE)
         s = v ? "Drawn" : "Generated";
+    else if (i == P_ENTER && v == 0)
+        s = "Off";
     else if (i == P_HITS && v == 0)
         s = "Custom";                            /* the drawn patterns */
     else if (i >= P_DTRK && i <= P_DEND && (i - P_DTRK) % DP_N == DP_MACH)
@@ -205,6 +208,11 @@ void en_param_text(int i, int v, char *b)
     }
     if (i == P_PCUT) {
         fmt_unit(b, v, 1);
+        return;
+    }
+    if (i == P_ENTER) {                          /* "8 bars" */
+        b = itoa_s(v, b);
+        b[0] = ' ', b[1] = 'b', b[2] = 'a', b[3] = 'r', b[4] = v == 1 ? 0 : 's', b[5] = 0;
         return;
     }
     if (i == P_BIDEC0 || i == P_BREL) {
@@ -767,6 +775,18 @@ typedef struct {
 static drum_t drum[EN_NDRUM];
 static uint8_t drum_pos[EN_NDRUM];
 static uint32_t drum_pat[EN_NDRUM], drum_acc[EN_NDRUM];   /* a track's hits, and which of them are accents */
+/* a new piece comes in gradually (Fade in, bars): sixteenths since it began, and how far through the fade a part is. A part starts at
+ * `start` and is full `ramp` later (each a fraction of the fade); it eases in, not straight up. Set by regrow(), a piece change */
+static uint32_t enter_t = 0x40000000u;           /* (no piece has begun: all in) */
+static float enter_g(float start, float ramp)
+{
+    const float len = (float)par[P_ENTER] * 16.0f;
+    float x;
+    if (len <= 0.0f)
+        return 1.0f;
+    x = fm_clampf(((float)enter_t - start * len) / (ramp * len), 0.0f, 1.0f);
+    return x * x;
+}
 /* the stutter (en_stutter): while held, every track that is on repeats its hit within a step, each to its own degree */
 static uint8_t stut_on;
 static uint32_t stut_t;                          /* sixteenths it has been held */
@@ -1251,13 +1271,16 @@ static void tick(void)
         drums_vary();
     if (stut_on)
         stut_t++;
+    if (enter_t < 0x40000000u)
+        enter_t++;
     for (d = 0; d < EN_NDRUM; d++) {
+        const float ge = enter_g(0.15f + 0.5f * (float)d / (float)EN_NDRUM, 0.35f), pd = pa * ge;   /* a track comes in in its turn */
         const float jit = 0.1f + 0.003f * (float)par[P_DVARY];       /* the hand's looseness grows with Vary */
-        if (stut_on && par[P_TRK(d, DP_MACH)] && drum[d].wait <= 0 &&
+        if (stut_on && ge >= 0.02f && par[P_TRK(d, DP_MACH)] && drum[d].wait <= 0 &&
             dfrand() < stut_p[d] * fm_minf(1.0f, 0.4f + 0.1f * (float)stut_t)) {
             /* the stutter takes this step: a hit now and 1 to 3 repeats (halves, thirds or quarters of the step), louder or softer */
             const int div = 2 + dirand(1 + (int)(stut_t / 4u > 2u ? 2u : stut_t / 4u));
-            const float v0 = (0.5f + 0.4f * dfrand()) * pa;
+            const float v0 = (0.5f + 0.4f * dfrand()) * pd;
             drum_fire(d, v0);
             stut_left[d] = (int8_t)(div - 1);
             stut_gap[d] = (int32_t)(step_len / (float)div);
@@ -1270,11 +1293,11 @@ static void tick(void)
             } else {
                 stut_left[d] = 0;
             }
-        } else if (!pulse_rest && par[P_TRK(d, DP_MACH)]) {
+        } else if (!pulse_rest && ge >= 0.02f && par[P_TRK(d, DP_MACH)]) {
             if (drum_pat[d] >> drum_pos[d] & 1u)
-                drum_hit(d, ((drum_acc[d] >> drum_pos[d] & 1u ? 0.95f : 0.6f) + jit * frand()) * pa, (int)(sixteenth & 1u));
+                drum_hit(d, ((drum_acc[d] >> drum_pos[d] & 1u ? 0.95f : 0.6f) + jit * frand()) * pd, (int)(sixteenth & 1u));
             else if (drum_ghost[d] >> drum_pos[d] & 1u)
-                drum_hit(d, (0.22f + 0.12f * dfrand()) * pa, (int)(sixteenth & 1u));
+                drum_hit(d, (0.22f + 0.12f * dfrand()) * pd, (int)(sixteenth & 1u));
         }
         en_drum_pos[d] = drum_pos[d];
         if (++drum_pos[d] >= en_drum_len[d])
@@ -1734,6 +1757,7 @@ static void regrow(void)                        /* a new piece: fresh loops, hom
     bass.rest = 0;
     pulse_rest = 0;
     en_pulse_rest = 0;
+    enter_t = 0;                                 /* the new piece comes in gradually */
     drums_pattern();
     drift_reset();
     change_pending = 0;
@@ -2333,7 +2357,7 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     for (j = 0; j < n; j++)
         mixl[j] = mixr[j] = rsend[j] = esend[j] = 0.0f;
     for (j = 0; j < 4; j++) {                    /* a mute: the layer's gain to 0 (or back) in about 40 ms, a block at a time */
-        const float t = par[P_MPAD + j] ? 0.0f : 1.0f, st = (float)n / (0.04f * EN_SR);
+        const float t = par[P_MPAD + j] ? 0.0f : j == 1 ? enter_g(0.1f, 0.6f) : j == 2 ? enter_g(0.05f, 0.4f) : 1.0f, st = (float)n / (0.04f * EN_SR);
         mute_g[j] = mute_g[j] < t - st ? mute_g[j] + st : mute_g[j] > t + st ? mute_g[j] - st : t;
     }
     render_pad(n);

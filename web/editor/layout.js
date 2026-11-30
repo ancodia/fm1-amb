@@ -38,6 +38,7 @@ export const FMT = {
   bpm: (v) => v + " BPM",
   semi: (v) => (v > 0 ? "+" : "") + v + " cents",
   onoff: (v) => (v ? "On" : "Off"),
+  bars: (v) => (v ? v + (v === 1 ? " bar" : " bars") : "Off"),
   tone: (v) => (v ? "Voices" : "Rhodes"),
   chan: (v) => "Ch " + v,
   semi60: (v) => (v - 60 > 0 ? "+" : "") + (v - 60) + " semitones",
@@ -68,6 +69,8 @@ export const LAYERS = [
       c("Evolve", "Evolve", "pct", "How often the chords and patterns change."),
       c("Drift", "Drift time", "drift", "How slowly the piece wanders. Longer is calmer."),
       c("Motion", "Motion", "pct", "How much the sounds move around in the stereo field.")] },
+    { t: "Switching pieces", h: "How a new piece starts when you change pieces on the FM-1.", c: [
+      c("Fade in", "Fade in", "bars", "The new piece comes in gradually over this many bars: the drums enter one track at a time, the bells and bass ease in. 0 is straight away. Not saved with a piece: it is yours.")] },
     { t: "Chord moves", h: "How likely the chord is to move to each step of the scale. Higher means more often.", c:
       ["I", "II", "III", "IV", "V", "VI", "VII"].map((r, i) => c("Move " + r, r, "x10", "")) , bars: true },
     { t: "Rests", h: "How often a part sits a chord out. Rests give the music room.", c: [

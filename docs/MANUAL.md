@@ -298,6 +298,14 @@ the eight pieces (the list is on the screen as you turn it) and copies it in (th
 The other three knobs are the voice's own main settings. The list is the pieces' factory voices, so
 it holds still while you play.
 
+#### A new piece comes in gradually
+
+When you switch pieces, the new one does not start at full strength. Over the next several bars (the
+**Fade in** setting, 8 bars unless you change it; 0 is straight away) the drums enter one track at a
+time, with the kick first, and the bells and bass ease in. The pad already swells in by itself. Fade
+in is set in the editor (Song, Switching pieces); it is yours, not saved with a piece. The same
+happens after a reset to the recipe.
+
 #### SEL and GLO: stutter
 
 Hold **SEL** and press **GLO** and keep both down: every drum track that is on stutters. Each track

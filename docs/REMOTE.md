@@ -355,3 +355,4 @@ The notes of a DAW playing the pad, bells, bass or drums directly (planned: each
 | 262 | Audio out | Global | 0..1 | 0 | - | 2/6 |
 | 263 | Drum vary | Pulse | 0..100 | 35 | - | 2/7 |
 | 264 | Drum seed | Pulse | 0..9999 | 0 | - | 2/8 |
+| 265 | Fade in | Pulse | 0..32 | 8 | - | 2/9 |

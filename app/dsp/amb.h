@@ -88,6 +88,7 @@ enum {
     P_DEND = P_DTRK + 6 * 22 - 1,
     P_AOUT,                                           /* the sound out: 0 speaker and USB, 1 USB only (the speaker and headphones silent while a computer has the FM-1); global */
     P_DVARY, P_DSEED,                                 /* the drums: how much the patterns change bar by bar (%), the seed of the last new pattern (en_generate) */
+    P_ENTER,                                          /* a new piece comes in gradually: bars (0 off); the drums enter one track at a time, the bells and bass ease in; global */
     P_NPARAMS
 };
 /* a drum track's settings (offsets from its first), and what each means by machine (editor: web/editor/kit.js) */
