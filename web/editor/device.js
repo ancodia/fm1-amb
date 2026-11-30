@@ -74,7 +74,9 @@ export class Midi {           // the FM-1 over Web MIDI (Chrome/Edge: SysEx need
 export async function connect() {
   if (!navigator.requestMIDIAccess) throw new Error("This browser has no Web MIDI (use Chrome or Edge).");
   const acc = await navigator.requestMIDIAccess({ sysex: true });
-  const pick = (m) => [...m.values()].find((p) => /fm-?1|amb/i.test(p.name));
+  // The FM-1 has two USB MIDI ports: the first is a DAW's (notes, clock), the second ("MIDI 2") is for this editor, so a DAW can hold
+  // the first at the same time. Older firmware has one: take it.
+  const pick = (m) => { const all = [...m.values()].filter((p) => /fm-?1|amb/i.test(p.name)); return all.find((p) => /midi 2|editor/i.test(p.name)) || all[0]; };
   const inp = pick(acc.inputs), out = pick(acc.outputs);
   if (!inp || !out) throw new Error("No FM-1 found. Plug it in over USB, then try again.");
   return new Midi(inp, out);
