@@ -16,8 +16,8 @@
 
 /* the pages, one a layer (a button each); SELECT steps through them in this order */
 enum { V_GARDEN, V_PAD, V_PAD2, V_BELLS, V_BELLS2, V_BASS, V_BASS2, V_PULSE, V_KIT, V_DRUM, V_SPACE, V_SETUP, NVIEWS };
-static const char *const VIEW_NAME[NVIEWS] = {"Garden", "Pad", "Pad voice", "Bells", "Bell voice", "Bass", "Bass voice", "Pulse", "Kit", "Drum",
-                                              "Space", "Setup"};
+static const char *const VIEW_NAME[NVIEWS] = {"Song", "Pad", "Pad voice", "Bells", "Bell voice", "Bass", "Bass voice", "Drums", "Kit", "Drum",
+                                              "FX", "Setup"};
 /* a layer's first page has its button; its other pages (VB_NONE) are reached with SEL and OCT+ / OCT- (or SELECT) */
 #define VB_NONE 0xFFu
 static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_ENV, VB_NONE, B_ARP, VB_NONE, B_LFO, VB_NONE, B_SEQ, VB_NONE, VB_NONE, B_FX, B_GLO};
@@ -43,15 +43,15 @@ static const uint16_t VIEW_KNOB[NVIEWS][4] = {
 static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Tempo", "Evolve", "Motion", "Drift"},
     {"Level", "Swell", "Bright", "Colour"},
-    {"Voice", "Rise", "Fall", "Cut"},
+    {"Voice", "Attack", "Release", "Cutoff"},
     {"Level", "Density", "Tone", "Octave"},
-    {"Voice", "Index", "Fade", "Ring"},
+    {"Voice", "Index", "Idx decay", "Decay"},
     {"Level", "Octave", "Glide", "Fifth"},
     {"Voice", "Sine", "Sub", "Release"},
     {"Level", "Hits", "Swing", "Vary"},
-    {"Track", "Sound", "Fullness", "Pan"},
+    {"Track", "Preset", "Hits", "Pan"},
     {"Steps", "Pitch", "Decay", "Level"},
-    {"Echo", "Echo time", "Reverb", "Size"},
+    {"Delay", "Delay time", "Reverb", "Size"},
     {"Root", "Tune", "Speaker", "Lights"},
 };
 
@@ -59,9 +59,9 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
 static const char *const KNOB_HINT[NVIEWS][4] = {
     {0, 0, 0, 0},
     {0, 0, 0, 0},
-    {"COPIES A PIECE'S PAD SOUND IN", "WHEN EACH BREATH IS FULLY UP", "WHEN EACH BREATH HAS FADED", "THE FILTER: LOW IS DARK"},
+    {"COPIES A PIECE'S PAD SOUND IN", "WHERE THE ATTACK ENDS", "WHERE THE RELEASE ENDS", "FILTER CUTOFF: LOW IS DARK"},
     {0, 0, 0, 0},
-    {"COPIES A PIECE'S BELLS IN", "HOW BRIGHT THE STRIKE RINGS", "HOW QUICKLY THAT FADES", "HOW LONG THE BELLS RING"},
+    {"COPIES A PIECE'S BELLS IN", "FM INDEX AT THE STRIKE", "HOW QUICKLY THE INDEX DECAYS", "HOW LONG THE BELLS DECAY"},
     {0, 0, 0, 0},
     {"COPIES A PIECE'S BASS IN", "THE PURE LOW SINE", "THE OCTAVE BELOW IT", "HOW LONG IT TAILS OFF"},
     {0, "0 PLAYS YOUR DRAWN PATTERNS", "HOW LATE THE OFF BEATS LAND", "HOW MUCH PATTERNS MOVE"},
@@ -531,7 +531,7 @@ static void step_press(int s)
 
 static void mute_layer(int l)                    /* EDIT + a key of the top row: that layer's mute */
 {
-    static const char *const LAYER[4] = {"PAD", "BELLS", "BASS", "PULSE"};
+    static const char *const LAYER[4] = {"PAD", "BELLS", "BASS", "DRUMS"};
     knob_set(P_MPAD + l, !proj.par[P_MPAD + l]);
     say(LAYER[l], proj.par[P_MPAD + l] ? "MUTED" : "ON");
 }
@@ -1177,12 +1177,12 @@ static int help_lines(int b, const char *l[HELP_LINES])
     int n = 0;
 #define L(t) (l[n++] = (t))
     switch (b) {
-    case B_HOME: L("THE GARDEN"); L("TEMPO, EVOLVE, MOTION, DRIFT"); L("+ SELECT: TEMPO"); break;
+    case B_HOME: L("THE SONG"); L("TEMPO, EVOLVE, MOTION, DRIFT"); L("+ SELECT: TEMPO"); break;
     case B_ENV: L("THE PAD"); L("LEVEL, SWELL, BRIGHT,"); L("COLOUR. SEL+OCT: VOICES"); break;
     case B_ARP: L("THE BELLS"); L("LEVEL, DENSITY, TONE,"); L("OCTAVE. SEL+OCT: VOICES"); break;
     case B_LFO: L("THE BASS"); L("LEVEL, OCTAVE, GLIDE, FIFTH"); L("SEL+OCT: VOICES"); break;
-    case B_SEQ: L("THE PULSE"); L("LEVEL, HITS (0: DRAWN), SWING,"); L("VARY. SEL+OCT: ALL THE PAGES"); L("SEL: NEW. KIT KEYS: STEPS"); break;
-    case B_FX: L("THE SPACE"); L("ECHO, ECHO TIME, REVERB,"); L("SIZE"); break;
+    case B_SEQ: L("THE DRUMS"); L("LEVEL, HITS (0: DRAWN), SWING,"); L("VARY. SEL+OCT: ALL THE PAGES"); L("SEL: NEW. KIT KEYS: STEPS"); break;
+    case B_FX: L("THE FX"); L("DELAY, DELAY TIME, REVERB,"); L("SIZE"); break;
     case B_GLO: L("SETUP"); L("ROOT, TUNE, SPEAKER, LIGHTS"); L("SEL + GLO HELD: STUTTER"); break;
     case B_EDIT: L("THE NEXT CHORD,"); L("ON THE NEXT BAR."); L("+ TOP KEY: MUTE"); break;
     case B_REC: L("FREEZE: THE CHORD HOLDS"); L(" AND THE REVERB RINGS ON"); L("AGAIN: THAW"); break;
@@ -1704,7 +1704,7 @@ static void sp_garden(void)
         }
     }
     if (en_pulse_rest && proj.par[P_PULSE])
-        sp_cat(". Pulse resting");
+        sp_cat(". Drums resting");
 }
 
 /* a help card: its button, then its lines ("ENV button. THE PAD. LEVEL, SWELL, BRIGHT, COLOUR") */

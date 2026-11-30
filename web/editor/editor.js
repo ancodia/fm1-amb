@@ -150,11 +150,11 @@ function loopTable(color) {
 }
 
 const version3 = () => table.version >= 3;
-// a "Voice from the library" menu for a layer (kind 0 pad, 1 bells, 2 bass): choosing one copies that sound into the layer
+// a "Preset" menu for a layer (kind 0 pad, 1 bells, 2 bass): choosing one copies that sound into the layer
 function voiceSelect(kind, track, color) {
   const row = el("label", "row voice"), sel = el("select"); row.style.setProperty("--c", `var(${color})`);
   row.title = "The voices of all eight pieces. Choosing one copies its sound settings here (the level stays). You can undo it.";
-  row.append(el("span", "lab", "Voice from the library"), sel);
+  row.append(el("span", "lab", "Preset"), sel);
   voiceList(kind).then((names) => {
     sel.append(new Option("Choose…", ""), ...names.map((n, k) => new Option(n, k)));
     sel.onchange = async () => { if (sel.value === "") return; await takeVoice(kind, +sel.value, track); sel.value = ""; };

@@ -14,39 +14,39 @@ const V = (pitch, follow, decay, sweep, sweepT, colour, shape, tone) => ({ pitch
 export const MACHINE_INFO = [
   { blurb: "This track is silent.", c: [], voice: null },
   { blurb: "A low sine that falls into its note: the thump.", voice: V(36, 1, 450, 22, 12, 0, 0, -1), c: [
-    ["pitch", "Note", "note", "The note it lands on."], ["follow", "Follow the chord", "onoff", "Moves with the chord's root.", { toggle: true }],
-    ["decay", "Length", "ms", "How long it rings."], ["sweep", "Pitch drop", "drop", "How far the pitch starts above its note."],
-    ["sweep t", "Drop speed", "raw", "How fast it falls (higher is quicker)."], ["colour", "Click", "pct", "A short tick on the front of the hit."],
+    ["pitch", "Note", "note", "The note it lands on."], ["follow", "Follow chord", "onoff", "Moves with the chord's root.", { toggle: true }],
+    ["decay", "Decay", "ms", "How long it rings."], ["sweep", "Pitch sweep", "drop", "How far the pitch starts above its note."],
+    ["sweep t", "Sweep speed", "raw", "How fast it falls (higher is quicker)."], ["colour", "Click", "pct", "A short tick on the front of the hit."],
     ["shape", "Drive", "pct", "Squashes and warms the hit."]] },
   { blurb: "A short tone with a burst of noise: a snare or a rim.", voice: V(52, 0, 180, 15, 30, 60, 40, 50), c: [
-    ["pitch", "Body note", "note", "The note of the tone part."], ["decay", "Length", "ms", "How long the hit rings."],
-    ["sweep", "Pitch drop", "drop", "How far the body falls."], ["sweep t", "Drop speed", "raw", "How fast it falls."],
+    ["pitch", "Body pitch", "note", "The note of the tone part."], ["decay", "Decay", "ms", "How long the hit rings."],
+    ["sweep", "Pitch sweep", "drop", "How far the body falls."], ["sweep t", "Sweep speed", "raw", "How fast it falls."],
     ["colour", "Noise", "pct", "More noise, less body."], ["shape", "Snap", "pct", "More makes the noise stop sooner."],
-    ["tone", "Noise brightness", "raw", "The noise's high-pass: lower is duller.", { auto: "Default" }]] },
+    ["tone", "Noise tone", "raw", "The noise's high-pass: lower is duller.", { auto: "Default" }]] },
   { blurb: "Ringing metal and hiss: hats, cymbals, bells.", voice: V(60, 0, 60, 10, 12, 50, 60, -1), c: [
-    ["pitch", "Tuning", "semi60", "Raises or lowers the metal's ring."], ["decay", "Length", "ms", "How long it rings. Auto follows the Hats knob.", { auto: "Follows Hats" }],
+    ["pitch", "Tuning", "semi60", "Raises or lowers the metal's ring."], ["decay", "Decay", "ms", "How long it rings. Auto follows Hat tone.", { auto: "Follows Hat tone" }],
     ["colour", "Metal", "pct", "How much ringing, metallic tone."], ["shape", "Noise", "pct", "How much hiss."],
-    ["tone", "Brightness", "raw", "The high-pass. Auto follows the Hats knob.", { auto: "Follows Hats" }]] },
+    ["tone", "Brightness", "raw", "The high-pass. Auto follows Hat tone.", { auto: "Follows Hat tone" }]] },
   { blurb: "Two sines, one bending the other: a blip, a clave, a bell.", voice: V(72, 0, 300, 10, 12, 40, 40, -1), c: [
-    ["pitch", "Note", "note", "The note."], ["follow", "Follow the chord", "onoff", "Moves with the chord's root.", { toggle: true }],
-    ["decay", "Length", "ms", "How long it rings."], ["sweep", "Pitch drop", "drop", "How far the pitch starts above its note."],
-    ["sweep t", "Drop speed", "raw", "How fast it falls."], ["colour", "Bend", "pct", "How hard one sine bends the other: more is brighter and harsher."],
+    ["pitch", "Note", "note", "The note."], ["follow", "Follow chord", "onoff", "Moves with the chord's root.", { toggle: true }],
+    ["decay", "Decay", "ms", "How long it rings."], ["sweep", "Pitch sweep", "drop", "How far the pitch starts above its note."],
+    ["sweep t", "Sweep speed", "raw", "How fast it falls."], ["colour", "Bend", "pct", "How hard one sine bends the other: more is brighter and harsher."],
     ["shape", "Ratio", "ratio4", "The second sine's pitch against the first: whole numbers are bell-like, the rest clangy."]] },
   { blurb: "A sine with some harmonics: a pluck, a mallet, a tom.", voice: V(60, 0, 400, 10, 12, 30, 20, -1), c: [
-    ["pitch", "Note", "note", "The note."], ["follow", "Follow the chord", "onoff", "Moves with the chord's root.", { toggle: true }],
-    ["decay", "Length", "ms", "How long it rings."], ["sweep", "Pitch drop", "drop", "How far the pitch starts above its note."],
-    ["sweep t", "Drop speed", "raw", "How fast it falls."], ["colour", "2nd harmonic", "pct", "An octave above, for body."],
+    ["pitch", "Note", "note", "The note."], ["follow", "Follow chord", "onoff", "Moves with the chord's root.", { toggle: true }],
+    ["decay", "Decay", "ms", "How long it rings."], ["sweep", "Pitch sweep", "drop", "How far the pitch starts above its note."],
+    ["sweep t", "Sweep speed", "raw", "How fast it falls."], ["colour", "2nd harmonic", "pct", "An octave above, for body."],
     ["shape", "3rd harmonic", "pct", "A twelfth above, for a hollow, woody edge."]] },
   { blurb: "Noise through a narrow band: a shaker, a clap, a breath.", voice: V(60, 0, 150, 10, 12, 40, 0, 55), c: [
-    ["decay", "Length", "ms", "How long it lasts."], ["colour", "Resonance", "pct", "More rings at one pitch; less is plain hiss."],
+    ["decay", "Decay", "ms", "How long it lasts."], ["colour", "Resonance", "pct", "More rings at one pitch; less is plain hiss."],
     ["shape", "Bursts", "bursts", "A clap is several quick bursts: one, two or three."],
-    ["tone", "Pitch of the hiss", "raw", "Where the band sits.", { auto: "Default" }]] },
+    ["tone", "Noise pitch", "raw", "Where the band sits.", { auto: "Default" }]] },
 ];
 // the same for every machine
 export const COMMON = [
-  ["level", "Level", "pct", "How loud the track is."], ["pan", "Place", "pan", "Left to right."],
-  ["reverb", "Reverb send", "pct", "How much goes to the reverb."], ["echo", "Echo send", "pct", "How much goes to the echo."],
-  ["chokes", "Cuts short", "chokes", "A hit on this track cuts another track's ring short (a closed hat shutting the open one)."],
+  ["level", "Level", "pct", "How loud the track is."], ["pan", "Pan", "pan", "Left to right."],
+  ["reverb", "Reverb", "pct", "How much goes to the reverb."], ["echo", "Delay", "pct", "How much goes to the echo."],
+  ["chokes", "Chokes", "chokes", "A hit on this track cuts another track's ring short (a closed hat shutting the open one)."],
   ["note", "MIDI note", "raw", "The note it sends on channel 10."],
 ];
 
@@ -218,7 +218,7 @@ export function renderKit(host, a) {
 
   // the starting kits
   const kits = el("div", "kit-kits"), wp = el("label", "auto", "<input type=checkbox checked> and their patterns");
-  kits.append(el("span", "kit-lab", "Start from a kit"));
+  kits.append(el("span", "kit-lab", "Kit presets"));
   for (const k of KITS) {
     const b = el("button", "quiet", k.name); b.type = "button"; b.title = k.blurb;
     b.onclick = () => { for (const [n, v] of kitSettings(k, wp.querySelector("input").checked)) put(n, v); };
@@ -233,7 +233,7 @@ export function renderKit(host, a) {
     dispose = a.scoped(() => {
       const t = sel, m = val(`T${t} machine`), info = MACHINE_INFO[m];
       snd.textContent = ""; snd.style.setProperty("--c", "var(--pulse)");
-      const h = el("h3", "", `<span>Track ${t}: ${MACHINES[m]}</span>`), audition = el("button", "quiet", icon("play", 14) + "Play it");
+      const h = el("h3", "", `<span>Track ${t}: ${MACHINES[m]}</span>`), audition = el("button", "quiet", icon("play", 14) + "Audition");
       audition.type = "button"; audition.title = "Plays one hit of this track on the device."; audition.onclick = () => a.audition(t - 1);
       h.append(audition); snd.append(h, el("p", "help", info.blurb));
       const pick = el("div", "machines");
@@ -245,7 +245,7 @@ export function renderKit(host, a) {
       snd.append(pick);
       if (a.voices) {                                  // a voice of the library: its sound copied into this track
         const row = el("label", "row voice"), sel = el("select"); row.style.setProperty("--c", "var(--pulse)");
-        row.append(el("span", "lab", "Voice from the library"), sel); snd.append(row);
+        row.append(el("span", "lab", "Preset"), sel); snd.append(row);
         a.voices(3).then((names) => { sel.append(new Option("Choose…", ""), ...names.map((n, k) => new Option(n, k)));
           sel.onchange = async () => { if (sel.value !== "") { await a.takeVoice(3, +sel.value, t - 1); sel.value = ""; } }; }).catch(() => row.remove());
       }

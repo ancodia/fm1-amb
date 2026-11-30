@@ -95,9 +95,9 @@ The drawing at the top shows every control. Here they are in more detail.
 | PLAY | Grows or rests the garden. AMB-1 starts growing by itself when you switch it on. When it rests, the sounds slowly fade out and the reverb rings away. PLAY is lit green while it grows. |
 | REC | Freezes the chord. The reverb rings on forever, while the bells and pulse go on dry above it. Press REC again to thaw. It's lit while frozen. |
 | EDIT | Moves to the next chord at the start of the next bar, or right away while resting. |
-| HOME | Opens the Garden page, for the whole garden. |
-| ENV · ARP · LFO · SEQ | Open the layers' pages: Pad, Bells, Bass and Pulse. |
-| FX · GLO | Open the Space and Setup pages. The lit button shows which page you're on. |
+| HOME | Opens the Song page, for the whole piece. |
+| ENV · ARP · LFO · SEQ | Open the layers' pages: Pad, Bells, Bass and Drums. |
+| FX · GLO | Open the FX and Setup pages. The lit button shows which page you're on. |
 | SELECT | Turns to the previous or next page. To change the tempo from any page, hold HOME and turn SELECT. |
 | ALGORITHM | Picks the mode: Ionian, Dorian, Phrygian, Lydian, Mixolydian, Aeolian, or pentatonic major or minor. It loads the mode's scale. Once you change the scale with the keys, it's Custom. |
 | PRESETS | Picks the piece. For the list, see [The pieces](#s6). |
@@ -139,7 +139,7 @@ A key, a knob or another button puts the card away, and letting go does nothing 
   for each knob. Each value has a dial (or, for a switch, its positions). The one you're turning
   lights up.
 
-![The Space page with ECHO TIME lit as it turns, set to 2 bars; ECHO 45, REVERB 65, SIZE 80](img/screen-turning.png "Turning Echo time on the Space page")
+![The Space page with DELAY TIME lit as it turns, set to 2 bars; DELAY 45, REVERB 65, SIZE 80](img/screen-turning.png "Turning Echo time on the Space page")
 
 ---
 
@@ -207,7 +207,7 @@ Tune, MIDI out and Lights are shared by all the pieces.
 Each layer has its own page and its own button, with four values on KNOB 1–4. KNOB 1 is always
 the layer's level. Turn SELECT to step through the pages in this order.
 
-### HOME: Garden
+### HOME: Song
 
 ![The Garden page: TEMPO 72, EVOLVE 35, MOTION 50, DRIFT 39s](img/screen-garden.png "The Garden page")
 
@@ -249,11 +249,11 @@ the layer's level. Turn SELECT to step through the pages in this order.
 - **Glide** sets how slowly the bass slides to its next note, from a quick step to over a second.
 - **Fifth** sets how often the bass leans on the fifth, halfway through a chord.
 
-### SEQ: Pulse
+### SEQ: Drums
 
-![The Pulse page: LEVEL 40, HITS 35, SWING 50%, HATS 50](img/screen-pulse.png "The Pulse page")
+![The Drums page: LEVEL 40, HITS 35, SWING 50%, HATS 50](img/screen-pulse.png "The Pulse page")
 
-- **Level** sets the pulse's volume.
+- **Level** sets the drums' volume.
 - **Hits** sets how many beats the generated rings play. At 0 the display says **Custom**, and the
   patterns you drew in the editor play as drawn (an empty pattern is silence).
 - **Swing** pushes the off sixteenths later, from straight (50%) to a heavy lilt (75%).
@@ -268,7 +268,7 @@ the layer's level. Turn SELECT to step through the pages in this order.
 #### The Kit page and the Drum page
 
 Hold **SEL** and press **OCT+** (or **OCT−**) to step forward (or back) through all the pages, round
-and round, as **SELECT** does: from Pulse to **Kit** to **Drum** and on to Space. (OCT+ and OCT− on their
+and round, as **SELECT** does: from Drums to **Kit** to **Drum** and on to FX. (OCT+ and OCT− on their
 own still move the bells' octave.)
 
 - **Kit**: the screen shows the six tracks, one to a row: its number, its machine, its steps (a
@@ -373,12 +373,12 @@ each one a track:
   11 channels: the editor says so and saves nothing, rather than files that are wrong. Your DAW, using the
   FM-1's own audio device, does not have that limit.
 
-### FX: Space
+### FX
 
 ![The Space page: ECHO 45, ECHO TIME 1 bar, REVERB 65, SIZE 80](img/screen-space.png "The Space page")
 
-- **Echo** sets how much goes to the echoes.
-- **Echo time** sets the tape loop's length: a dotted quarter, a half, a dotted half, or 1, 2 or 4
+- **Delay** sets how much goes to the delay.
+- **Delay time** sets the tape loop's length: a dotted quarter, a half, a dotted half, or 1, 2 or 4
   bars. At slow tempos, it's shortened to fit the loop's 5.6 seconds. The second head repeats at
   three quarters of that. With Motion up, it moves between two thirds, five eighths, a half and
   three eighths.
@@ -535,10 +535,10 @@ The defaults are Garden's; each piece has its own.
 
 | Page | Value | Range | Garden |
 |---|---|---|---|
-| Garden | Tempo | 30–120 | 72 |
-| Garden | Evolve | 0–100 | 35 |
-| Garden | Motion | 0–100 | 50 |
-| Garden | Drift | 20 s – 5:00 | 25 (about 40 s) |
+| Song | Tempo | 30–120 | 72 |
+| Song | Evolve | 0–100 | 35 |
+| Song | Motion | 0–100 | 50 |
+| Song | Drift | 20 s – 5:00 | 25 (about 40 s) |
 | Pad | Level | 0–100 | 60 |
 | Pad | Swell | 0–100 | 60 |
 | Pad | Bright | 0–100 | 40 |
@@ -551,14 +551,14 @@ The defaults are Garden's; each piece has its own.
 | Bass | Octave | −1 – +1 | 0 |
 | Bass | Glide | 0–100 (20 ms – 1.2 s) | 20 |
 | Bass | Fifth | 0–100 | 35 |
-| Pulse | Level | 0–100 | 40 |
-| Pulse | Hits | 0–100 | 35 |
-| Pulse | Swing | 50%–75% | 50% |
-| Pulse | Vary | 0–100 | 35 |
-| Space | Echo | 0–100 | 45 |
-| Space | Echo time | 1/4., 1/2, 1/2., 1 bar, 2 bars, 4 bars | 1 bar |
-| Space | Reverb | 0–100 | 65 |
-| Space | Size | 0–100 | 80 |
+| Drums | Level | 0–100 | 40 |
+| Drums | Hits | 0–100 | 35 |
+| Drums | Swing | 50%–75% | 50% |
+| Drums | Vary | 0–100 | 35 |
+| FX | Delay | 0–100 | 45 |
+| FX | Delay time | 1/4., 1/2, 1/2., 1 bar, 2 bars, 4 bars | 1 bar |
+| FX | Reverb | 0–100 | 65 |
+| FX | Size | 0–100 | 80 |
 | Setup | Root | C – B | D |
 | Setup | Tune | −50 – +50 cents | 0 |
 | Setup | Speaker | Off, On | On |
@@ -566,6 +566,13 @@ The defaults are Garden's; each piece has its own.
 | ALGORITHM | Mode | 8 modes, or Custom | Dorian |
 
 ---
+
+### Names
+
+The pages and settings use the standard terms. If you know an older manual: Garden is now **Song**,
+Pulse is **Drums**, Space is **FX**, Echo is **Delay**, the pad's Rise and Fall are **Attack** and
+**Release**, the bells' Fade is **Index decay** and their Ring is **Decay**, and the editor's Device
+layer is **Setup**. A new **Glitch** layer holds the stutter and the effects that will join it.
 
 ## 12. Credits
 
