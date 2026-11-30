@@ -84,7 +84,7 @@ browser (and **Record** saves it as a WAV); it offers to switch to USB only so t
 
 ## Not yet
 
-The notes of a DAW playing the pad, bells, bass or drums directly (planned: each layer a source, generated or MIDI).
+The notes of a DAW playing the pad, bells, bass or drums directly: done (Pad / Bells / Bass / Drums in, MIDI chapter of the manual).
 
 ## The settings
 

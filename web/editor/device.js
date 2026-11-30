@@ -71,6 +71,13 @@ export class Midi {           // the FM-1 over Web MIDI (Chrome/Edge: SysEx need
   }
 }
 
+// Inside the CLAP plug-in (plugin/): the window's host gives window.ambSend(bytes) (to the FM-1's second port) and calls window.ambRecv(bytes)
+// with what comes back, window.ambSet([[i, v], ...]) when the DAW's automation moves a setting.
+export class Native extends Midi {
+  constructor() { super({}, { send: (b) => window.ambSend([...b]) }); this.name = "AMB-1 FM-1 (plug-in)"; window.ambRecv = (m) => this.on(m);
+    window.ambSet = (l) => { for (const [i, v] of l) this.echo(i, v); }; }
+}
+
 export async function connect() {
   if (!navigator.requestMIDIAccess) throw new Error("This browser has no Web MIDI (use Chrome or Edge).");
   const acc = await navigator.requestMIDIAccess({ sysex: true });

@@ -2,3 +2,9 @@
 	path = base
 	url = https://github.com/ancodia/fm1-base.git
 	branch = stems
+[submodule "plugin/third_party/clap"]
+	path = plugin/third_party/clap
+	url = https://github.com/free-audio/clap
+[submodule "plugin/third_party/choc"]
+	path = plugin/third_party/choc
+	url = https://github.com/Tracktion/choc

@@ -2,7 +2,7 @@
 // The editor's page: the layers and cards from layout.js, drawn from the device's own table; a change goes out as SysEx SET;
 // what the panel changes comes back and moves the controls. Pieces to and from JSON.
 import * as P from "./proto.js";
-import { Sim, connect, readTable, readValues } from "./device.js";
+import { Sim, Native, connect, readTable, readValues } from "./device.js";
 import { Listener, STEM_CHANNELS } from "./listen.js";
 import { LAYERS, LOOPS, MUTES, LEVELS, FMT, CHOICE, others, KIT_NAMES } from "./layout.js";
 import { renderKit, MACHINES } from "./kit.js";
@@ -241,7 +241,7 @@ async function open(d) {
     d.onEcho((i, v) => setValue(i, v, false));
     muteUser = MUTES.map(([n]) => (val(n) ? 1 : 0)); solo = -1; untrackedSet = untracked(); libs.clear(); clearHistory();
     const sel = $("#piece"); sel.textContent = ""; for (let k = 0; k < table.npieces; k++) sel.append(new Option("Piece " + (k + 1), k));
-    L.stop(); $("#listen").hidden = d instanceof Sim; listenUi(); $("#conn").hidden = true; $("#tools").hidden = false; $("#body").hidden = false; $("#hint").hidden = false;
+    L.stop(); $("#listen").hidden = d instanceof Sim || d instanceof Native; listenUi(); $("#conn").hidden = true; $("#tools").hidden = false; $("#body").hidden = false; $("#hint").hidden = false;
     rail(); mixer(); show(current);
     status(`${d.name}: ${table.params.length} settings.` + (table.version < 2 ? " This firmware is older than the editor: install the latest for the drum kit." : ""));
   } catch (e) { status(e.message, true); }
@@ -377,3 +377,8 @@ $("#piece").onchange = (e) => {
   if (dev.send) dev.send([0xC0 | ((dev.ctlch || 16) - 1), +e.target.value]);
   setTimeout(async () => { try { const v = await readValues(dev, table.params.length, table.version); table.params.forEach((p) => { if (!p.global) setValue(p.i, v[p.i], false); }); } catch (_) {} }, 150);
 };
+if (typeof window.ambSend === "function") {                   // inside the plug-in: connected already, or as soon as the FM-1 is there
+  document.body.classList.add("in-plugin");
+  const tryOpen = async () => { if (table) return; await open(new Native()); if (!table) setTimeout(tryOpen, 2000); };
+  tryOpen();
+}

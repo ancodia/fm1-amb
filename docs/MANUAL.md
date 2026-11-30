@@ -423,7 +423,21 @@ MIDI comes in over USB and the TRS jack, and goes out over USB.
   counts what came in (CLK: ticks, starts, continues, stops). In Bitwig, send MIDI clock to the AMB-1
   port (a Generic MIDI Clock Transmitter in Controllers, or Synchronization in the settings) and play
   notes from tracks that send to the same port, on channels 1, 2, 3 and 10. Only one program can use
-  the FM-1's MIDI port at a time on Linux, so close the editor while the DAW plays it.
+  the FM-1's MIDI port at a time on Linux, so the DAW takes the first port and the editor (or the
+  plug-in, below) the second.
+- **Two MIDI ports.** The FM-1 shows two USB MIDI ports. The first ("MIDI 1") is the DAW's: clock,
+  notes, and the control changes the panel sends. The second ("MIDI 2") is the editor's: the web editor
+  and the AMB-1 plug-in use it, and answer on it, so they work while a DAW holds the first. If a DAW
+  opens the second port too, turn it off in the DAW's MIDI settings.
+- **The AMB-1 plug-in (CLAP, Linux).** `plugin/` builds `AMB-1.clap` (see plugin/README.md). In
+  Bitwig, put one on a track of its own (a group "FM-1" holding it is tidy): every setting is a
+  parameter (name "Group · Setting"), so it can be automated, and the knobs follow the FM-1's panel.
+  Its window is the editor, connected through the second port. The other tracks are Bitwig's HW
+  Instrument devices sending notes to the first port on channels 1 (pad), 2 (bells), 3 (bass) and 10
+  (drums), with the stems coming back as audio inputs: Pad 1-2, Bells 3-4, Bass 5, drum tracks 1-6 on
+  6-11. The plug-in's "Send to FM-1 on open" parameter, when on, sends the project's saved settings to
+  the FM-1 as the project opens (off: the FM-1's own are read). Only one AMB-1 plug-in at a time has
+  the FM-1; a second says so.
 - MIDI out is on by default. The pad plays on channel 1, the bells on 2, the bass on 3 and the
   pulse on 10. When AMB-1 runs on its own tempo, it also sends clock, start and stop. Turning MIDI
   out off sends all notes off.

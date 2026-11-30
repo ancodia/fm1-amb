@@ -1,0 +1,394 @@
+// SPDX-License-Identifier: MPL-2.0
+// AMB-1 as a CLAP plug-in: every setting of the FM-1 is a parameter (automation, and the knobs follow the device), and its window is
+// the web editor, served from inside the .so, talking to the FM-1 through the plug-in's line (link.h) on the second USB MIDI port.
+#include <clap/clap.h>
+#include <gtk/gtk.h>
+#include <gtk/gtkx.h>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <deque>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+#include "choc/gui/choc_WebView.h"
+#include "assets.h"
+#include "link.h"
+#include "params.gen.h"
+
+static const int kNP = sizeof kParams / sizeof kParams[0];
+static const clap_id kSendParam = 1000;          // "Send to FM-1 when the project opens"
+
+static const char *kFeatures[] = {CLAP_PLUGIN_FEATURE_NOTE_EFFECT, CLAP_PLUGIN_FEATURE_UTILITY, nullptr};
+static const clap_plugin_descriptor_t kDesc = {CLAP_VERSION, "dev.ancodia.amb1", "AMB-1", "ancodia", "https://github.com/ancodia/fm1-amb", "", "",
+                                               "0.1", "The AMB-1 FM-1's settings as parameters, and its editor", kFeatures};
+
+static uint32_t now_ms() {
+    return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+static void put2(std::vector<uint8_t> &o, int v) { o.push_back((v >> 7) & 0x7F); o.push_back(v & 0x7F); }
+static void put3(std::vector<uint8_t> &o, int v) { unsigned u = v + (1 << 20); o.push_back((u >> 14) & 0x7F); o.push_back((u >> 7) & 0x7F); o.push_back(u & 0x7F); }
+static int get2(const uint8_t *b) { return (b[0] << 7) | b[1]; }
+static int get3(const uint8_t *b) { return (int)((b[0] << 14) | (b[1] << 7) | b[2]) - (1 << 20); }
+static bool ours(const std::vector<uint8_t> &f) { return f.size() >= 5 && f[0] == 0xF0 && f[1] == 0x7D && f[2] == 0x41; }
+
+struct Amb {
+    const clap_host_t *host;
+    clap_plugin_t plugin;
+    Link link;
+    int index_of[kTotal + 1];                    // parameter id -> kParams index (or -1)
+    std::atomic<int32_t> val[kTotal];            // the device's settings as last known
+    std::atomic<int32_t> out_val[kTotal];        // for the host: what to report next
+    std::atomic<uint8_t> out_flag[kTotal];       // 0 none, 1 a value, 2 a value with a gesture (the editor's change)
+    std::atomic<bool> any_out{false};
+    std::atomic<int32_t> send_on_open{0};
+    struct Ev { int id; int v; };
+    Ev ring[1024]; std::atomic<uint32_t> rh{0}, rt{0};   // host automation -> the main thread (one writer, one reader)
+    std::map<int, int> pending_set;              // settings to send, the last value of each
+    std::deque<std::pair<bool, uint32_t>> owners;   // each request out: who asked (true: this plug-in), and when
+    uint32_t last_flush = 0, resync_at = 0;
+    bool synced = false, send_state = false;
+    std::vector<int> to_ui;                      // settings moved by the host, for the editor's window
+    int nrpn_msb = 0, nrpn_lsb = 0, nrpn_d = 0; bool nrpn_f = false;
+    std::string status = "Looking for the FM-1's second USB MIDI port (MIDI 2)…";
+    // window
+    GtkWidget *plug = nullptr;
+    std::unique_ptr<choc::ui::WebView> web;
+    bool gui_open = false;
+    uint32_t gw = 960, gh = 640;
+    const clap_host_timer_support_t *hts = nullptr;
+    clap_id timer = 0;
+    const clap_host_params_t *hp = nullptr;
+
+    Amb(const clap_host_t *h);
+    void request_flush() { if (hp) hp->request_flush(host); }
+
+    // ---- the device
+    void ask_own(const std::vector<uint8_t> &f) { owners.push_back({true, now_ms()}); link.send(f.data(), f.size()); }
+    void get_all() {
+        for (int first = 0; first < kTotal; first += 128) {
+            std::vector<uint8_t> f = {0xF0, 0x7D, 0x41, 3};
+            put2(f, first); put2(f, std::min(128, kTotal - first)); f.push_back(0xF7);
+            ask_own(f);
+        }
+    }
+    void send_all() {                            // the values of the state loaded: to the device
+        for (int k = 0; k < kNP; k++) pending_set[kParams[k].i] = val[kParams[k].i];
+    }
+    void flush_sets() {
+        if (pending_set.empty() || !link.connected()) return;
+        auto it = pending_set.begin();
+        while (it != pending_set.end()) {
+            std::vector<uint8_t> f = {0xF0, 0x7D, 0x41, 4};
+            int n = 0; std::vector<uint8_t> body;
+            for (; it != pending_set.end() && n < 64; ++it, ++n) { put2(body, it->first); put3(body, it->second); }
+            put2(f, n); f.insert(f.end(), body.begin(), body.end()); f.push_back(0xF7);
+            ask_own(f);
+        }
+        pending_set.clear();
+    }
+    void set_from_device(int i, int v, uint8_t flag) {   // a setting changed on the FM-1 (panel, editor, a read)
+        if (i < 0 || i >= kTotal || index_of[i] < 0 || val[i] == v) return;
+        val[i] = v; out_val[i] = v; out_flag[i] = flag; any_out = true;
+        request_flush();
+    }
+    void inbound(std::vector<uint8_t> &m) {
+        if (m.size() == 2 && m[0] == 0xFF) {
+            if (m[1]) { owners.clear(); synced = false; status = "FM-1 found."; std::vector<uint8_t> h = {0xF0, 0x7D, 0x41, 1, 0xF7}; ask_own(h); }
+            else { status = "FM-1 not connected."; owners.clear(); }
+            return;
+        }
+        bool for_us = false;
+        if (m[0] == 0xF0 && ours(m)) {
+            for (uint32_t t = now_ms(); !owners.empty() && t - owners.front().second > 2500; ) owners.pop_front();   // an answer that never came
+            if (!owners.empty()) { for_us = owners.front().first; owners.pop_front(); }
+            if (for_us) { own_answer(m); return; }
+        } else if ((m[0] & 0xF0) == 0xB0 && m.size() >= 3) echo(m);
+        if (gui_open && web) {
+            std::string js = "window.ambRecv&&ambRecv([";
+            for (size_t k = 0; k < m.size(); k++) js += (k ? "," : "") + std::to_string(m[k]);
+            web->evaluateJavascript(js + "])");
+        }
+    }
+    void own_answer(const std::vector<uint8_t> &f) {
+        const uint8_t *b = f.data() + 4; int c = f[3];
+        if (c == 1 && f.size() >= 11) {
+            int n = get2(b + 1);
+            if (n != kTotal || b[0] != kTableVersion) { status = "This firmware's settings (" + std::to_string(n) + ") are not the plug-in's (" + std::to_string(kTotal) + "): update one."; return; }
+            if (send_state) { send_state = false; send_all(); status = "Connected: the project's settings sent."; } else get_all();
+            synced = true;
+        } else if (c == 3 && f.size() >= 9) {
+            int first = get2(b), n = get2(b + 2);
+            for (int k = 0; k < n && 4 + 3 * k + 3 <= (int)f.size() - 5; k++) set_from_device(first + k, get3(b + 4 + 3 * k), 1);
+            status = "Connected.";
+        }
+    }
+    void echo(const std::vector<uint8_t> &m) {   // the panel's changes: a setting's CC, or NRPN (the control channel)
+        int ctl = 0;
+        for (int k = 0; k < kNP; k++) if (!strcmp(kParams[k].name, "Ctl chan")) ctl = val[kParams[k].i];
+        if ((m[0] & 15) + 1 != (ctl ? ctl : 16)) return;
+        int n = m[1], v = m[2];
+        for (int k = 0; k < kNP; k++) if (kParams[k].cc == n && n != 127) { set_from_device(kParams[k].i, kParams[k].lo + (int)std::lround(v * (kParams[k].hi - kParams[k].lo) / 127.0), 1); return; }
+        if (n == 99) nrpn_msb = v; else if (n == 98) nrpn_lsb = v;
+        else if (n == 6) { nrpn_d = v << 7; nrpn_f = true; }
+        else if (n == 38 && nrpn_f) { int i = (nrpn_msb << 7) | nrpn_lsb; if (i < kTotal && index_of[i] >= 0) set_from_device(i, kParams[index_of[i]].lo + (nrpn_d | v), 1); }
+    }
+    // a frame the editor sends: passed on; a SET of its own is learnt (the host's knobs follow), a command that changes many settings is read back
+    void from_editor(std::vector<uint8_t> &f) {
+        if (f.empty()) return;
+        if (getenv("AMB1_DEBUG")) fprintf(stderr, "amb1: editor sends %zu bytes, cmd %d\n", f.size(), f.size() > 3 ? f[3] : -1);
+        if (f[0] == 0xF0) {
+            if (!ours(f)) return;
+            owners.push_back({false, now_ms()});
+            if (f[3] == 4 && f.size() >= 7) {
+                int n = get2(f.data() + 4);
+                for (int k = 0; k < n && 6 + 5 * k + 5 < (int)f.size(); k++) set_from_device(get2(f.data() + 6 + 5 * k), get3(f.data() + 8 + 5 * k), 2);
+            } else if (f[3] == 6 || f[3] == 8) resync_at = now_ms() + 400;
+        }
+        link.send(f.data(), f.size());
+    }
+    void tick() {
+        // host automation
+        uint32_t h = rh.load(std::memory_order_acquire), t = rt.load(std::memory_order_relaxed);
+        while (t != h) {
+            Ev e = ring[t % 1024]; t++;
+            pending_set[e.id] = e.v; to_ui.push_back(e.id);        // (the value itself was set where the event came in)
+        }
+        rt.store(t, std::memory_order_release);
+        std::vector<uint8_t> m;
+        while (link.pop(m)) inbound(m);
+        uint32_t n = now_ms();
+        if (n - last_flush >= 10) { last_flush = n; flush_sets(); }
+        if (resync_at && n >= resync_at) { resync_at = 0; get_all(); }
+        if (gui_open && web && !to_ui.empty()) {
+            std::string js = "window.ambSet&&ambSet([";
+            for (size_t k = 0; k < to_ui.size(); k++) js += (k ? "," : "") + std::string("[") + std::to_string(to_ui[k]) + "," + std::to_string(val[to_ui[k]].load()) + "]";
+            web->evaluateJavascript(js + "])");
+            to_ui.clear();
+        }
+        if (gui_open) while (g_main_context_pending(nullptr)) g_main_context_iteration(nullptr, FALSE);
+    }
+
+    // ---- the window
+    bool gui_create() {
+        setenv("GDK_BACKEND", "x11", 1);          // (before GTK starts: the host's window is X11)
+        if (getenv("AMB1_DEBUG")) fprintf(stderr, "amb1: GDK_BACKEND=%s display=%s\n", getenv("GDK_BACKEND"), gdk_display_get_default() ? G_OBJECT_TYPE_NAME(gdk_display_get_default()) : "none");
+        if (!gtk_init_check(nullptr, nullptr)) { if (getenv("AMB1_DEBUG")) fprintf(stderr, "amb1: GTK did not start (no X display?)\n"); return false; }
+        setenv("WEBKIT_DISABLE_COMPOSITING_MODE", "1", 0);
+        setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 0);
+        choc::ui::WebView::Options o;
+        o.customSchemeURI = "amb1://editor";
+        o.fetchResource = [](const std::string &path) -> std::optional<choc::ui::WebView::Options::Resource> {
+            std::string n = path == "/" || path.empty() ? "index.html" : path.substr(path[0] == '/' ? 1 : 0);
+            for (const Asset *a = kAssets; a->name; a++) if (n == a->name) {
+                std::string mt = n.size() > 3 && n.substr(n.size() - 3) == ".js" ? "text/javascript" : n.find(".css") != std::string::npos ? "text/css"
+                               : n.find(".json") != std::string::npos ? "application/json" : "text/html";
+                return choc::ui::WebView::Options::Resource(std::string_view((const char *)a->data, a->size), mt);
+            }
+            return std::nullopt;
+        };
+        web = std::make_unique<choc::ui::WebView>(o);
+        if (!web->loadedOK()) { if (getenv("AMB1_DEBUG")) fprintf(stderr, "amb1: the web view did not start\n"); web.reset(); return false; }
+        web->bind("ambSend", [this](const choc::value::ValueView &args) -> choc::value::Value {
+            std::vector<uint8_t> f;
+            if (args.size() >= 1 && args[0].isArray()) for (uint32_t k = 0; k < args[0].size(); k++) f.push_back((uint8_t)args[0][k].getWithDefault<int64_t>(0));
+            from_editor(f);
+            return {};
+        });
+        return true;
+    }
+    bool gui_parent(unsigned long xid) {
+        if (!web) return false;
+        plug = gtk_plug_new(xid);
+        gtk_window_set_default_size(GTK_WINDOW(plug), (int)gw, (int)gh);
+        gtk_container_add(GTK_CONTAINER(plug), GTK_WIDGET(web->getViewHandle()));
+        gtk_widget_show_all(plug);
+        return true;
+    }
+    void gui_destroy() {
+        gui_open = false;
+        if (web && plug) gtk_container_remove(GTK_CONTAINER(plug), GTK_WIDGET(web->getViewHandle()));
+        if (plug) { gtk_widget_destroy(plug); plug = nullptr; }
+        web.reset();
+    }
+};
+
+static Amb *A(const clap_plugin_t *p) { return (Amb *)p->plugin_data; }
+
+// ---- params
+static uint32_t p_count(const clap_plugin_t *) { return kNP + 1; }
+static bool p_info(const clap_plugin_t *pl, uint32_t k, clap_param_info_t *o) {
+    memset(o, 0, sizeof *o);
+    if (k == (uint32_t)kNP) {
+        o->id = kSendParam; o->flags = CLAP_PARAM_IS_STEPPED; o->min_value = 0; o->max_value = 1; o->default_value = 0;
+        snprintf(o->name, sizeof o->name, "Send to FM-1 on open"); snprintf(o->module, sizeof o->module, "Plug-in"); return true;
+    }
+    if ((int)k >= kNP) return false;
+    const PInfo &p = kParams[k];
+    o->id = p.i; o->flags = CLAP_PARAM_IS_AUTOMATABLE | CLAP_PARAM_IS_STEPPED;
+    o->min_value = p.lo; o->max_value = p.hi; o->default_value = p.def;
+    snprintf(o->name, sizeof o->name, "%s · %s", p.group, p.name); snprintf(o->module, sizeof o->module, "%s", p.group);
+    (void)pl; return true;
+}
+static bool p_value(const clap_plugin_t *pl, clap_id id, double *v) {
+    Amb *a = A(pl);
+    if (id == kSendParam) { *v = a->send_on_open; return true; }
+    if ((int)id >= kTotal || a->index_of[id] < 0) return false;
+    *v = a->val[id]; return true;
+}
+static bool p_text(const clap_plugin_t *, clap_id, double v, char *o, uint32_t n) { snprintf(o, n, "%d", (int)std::lround(v)); return true; }
+static bool p_parse(const clap_plugin_t *, clap_id, const char *s, double *v) { *v = atof(s); return true; }
+static void handle_in(Amb *a, const clap_event_header_t *h) {
+    if (h->space_id != CLAP_CORE_EVENT_SPACE_ID || h->type != CLAP_EVENT_PARAM_VALUE) return;
+    const clap_event_param_value_t *e = (const clap_event_param_value_t *)h;
+    int v = (int)std::lround(e->value);
+    if ((int)e->param_id != (int)kSendParam && ((int)e->param_id >= kTotal || a->index_of[e->param_id] < 0)) return;
+    if ((int)e->param_id == (int)kSendParam) { a->send_on_open = v; return; }
+    if (a->val[e->param_id] == v) return;
+    a->val[e->param_id] = v;
+    uint32_t w = a->rh.load(std::memory_order_relaxed);
+    if (w - a->rt.load(std::memory_order_acquire) >= 1024) return;
+    a->ring[w % 1024] = {(int)e->param_id, v};
+    a->rh.store(w + 1, std::memory_order_release);
+}
+static void emit(Amb *a, const clap_output_events_t *out) {
+    if (!a->any_out.exchange(false)) return;
+    for (int k = 0; k < kNP; k++) {
+        int i = kParams[k].i;
+        uint8_t f = a->out_flag[i].exchange(0);
+        if (!f) continue;
+        clap_event_param_gesture_t g = {{sizeof g, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_GESTURE_BEGIN, 0}, (clap_id)i};
+        if (f == 2) out->try_push(out, &g.header);
+        clap_event_param_value_t e = {{sizeof e, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0}, (clap_id)i, nullptr, -1, -1, -1, -1, (double)a->out_val[i].load()};
+        out->try_push(out, &e.header);
+        if (f == 2) { g.header.type = CLAP_EVENT_PARAM_GESTURE_END; out->try_push(out, &g.header); }
+    }
+}
+static void p_flush(const clap_plugin_t *pl, const clap_input_events_t *in, const clap_output_events_t *out) {
+    Amb *a = A(pl);
+    for (uint32_t k = 0; k < in->size(in); k++) handle_in(a, in->get(in, k));
+    emit(a, out);
+}
+static const clap_plugin_params_t kParamsExt = {p_count, p_info, p_value, p_text, p_parse, p_flush};
+
+// ---- state: "AMB1", the send flag, then every setting
+static bool s_save(const clap_plugin_t *pl, const clap_ostream_t *os) {
+    Amb *a = A(pl);
+    std::vector<int32_t> d; d.push_back(0x31424D41); d.push_back(a->send_on_open); d.push_back(kTotal);
+    for (int i = 0; i < kTotal; i++) d.push_back(a->val[i]);
+    const char *p = (const char *)d.data(); size_t left = d.size() * 4;
+    while (left) { int64_t n = os->write(os, p, left); if (n <= 0) return false; p += n; left -= (size_t)n; }
+    return true;
+}
+static bool s_load(const clap_plugin_t *pl, const clap_istream_t *is) {
+    Amb *a = A(pl);
+    std::vector<int32_t> d(3 + kTotal);
+    char *q = (char *)d.data(); size_t left = d.size() * 4;
+    while (left) { int64_t n = is->read(is, q, left); if (n <= 0) return false; q += n; left -= (size_t)n; }
+    if (d[0] != 0x31424D41 || d[2] != kTotal) return false;
+    a->send_on_open = d[1];
+    for (int i = 0; i < kTotal; i++) a->val[i] = d[3 + i];
+    a->send_state = d[1] != 0;
+    if (a->hp) a->hp->rescan(a->host, CLAP_PARAM_RESCAN_VALUES);
+    return true;
+}
+static const clap_plugin_state_t kStateExt = {s_save, s_load};
+
+// ---- notes pass through
+static uint32_t np_count(const clap_plugin_t *, bool) { return 1; }
+static bool np_get(const clap_plugin_t *, uint32_t k, bool, clap_note_port_info_t *i) {
+    if (k) return false;
+    i->id = 0; i->supported_dialects = CLAP_NOTE_DIALECT_CLAP | CLAP_NOTE_DIALECT_MIDI; i->preferred_dialect = CLAP_NOTE_DIALECT_CLAP;
+    snprintf(i->name, sizeof i->name, "Notes"); return true;
+}
+static const clap_plugin_note_ports_t kNotePorts = {np_count, np_get};
+
+// ---- timer
+static void t_fire(const clap_plugin_t *pl, clap_id) { A(pl)->tick(); }
+static const clap_plugin_timer_support_t kTimerExt = {t_fire};
+
+// ---- gui
+static bool g_api(const clap_plugin_t *, const char *api, bool floating) { return !floating && !strcmp(api, CLAP_WINDOW_API_X11); }
+static bool g_pref(const clap_plugin_t *, const char **api, bool *floating) { *api = CLAP_WINDOW_API_X11; *floating = false; return true; }
+static bool g_create(const clap_plugin_t *pl, const char *, bool) { return A(pl)->gui_create(); }
+static void g_destroy(const clap_plugin_t *pl) { A(pl)->gui_destroy(); }
+static bool g_scale(const clap_plugin_t *, double) { return true; }
+static bool g_size(const clap_plugin_t *pl, uint32_t *w, uint32_t *h) { *w = A(pl)->gw; *h = A(pl)->gh; return true; }
+static bool g_can(const clap_plugin_t *) { return true; }
+static bool g_hints(const clap_plugin_t *, clap_gui_resize_hints_t *h) { h->can_resize_horizontally = h->can_resize_vertically = true; h->preserve_aspect_ratio = false; h->aspect_ratio_width = h->aspect_ratio_height = 1; return true; }
+static bool g_adjust(const clap_plugin_t *, uint32_t *w, uint32_t *h) { if (*w < 480) *w = 480; if (*h < 320) *h = 320; return true; }
+static bool g_set_size(const clap_plugin_t *pl, uint32_t w, uint32_t h) {
+    Amb *a = A(pl); a->gw = w; a->gh = h;
+    if (a->plug) gtk_window_resize(GTK_WINDOW(a->plug), (int)w, (int)h);
+    return true;
+}
+static bool g_parent(const clap_plugin_t *pl, const clap_window_t *w) { return !strcmp(w->api, CLAP_WINDOW_API_X11) && A(pl)->gui_parent(w->x11); }
+static bool g_transient(const clap_plugin_t *, const clap_window_t *) { return false; }
+static void g_title(const clap_plugin_t *, const char *) {}
+static bool g_show(const clap_plugin_t *pl) { Amb *a = A(pl); a->gui_open = true; if (a->plug) gtk_widget_show_all(a->plug); return true; }
+static bool g_hide(const clap_plugin_t *pl) { A(pl)->gui_open = false; return true; }
+static const clap_plugin_gui_t kGui = {g_api, g_pref, g_create, g_destroy, g_scale, g_size, g_can, g_hints, g_adjust, g_set_size, g_parent, g_transient, g_title, g_show, g_hide};
+
+// ---- the plug-in
+static bool pl_init(const clap_plugin_t *pl) {
+    Amb *a = A(pl);
+    a->hp = (const clap_host_params_t *)a->host->get_extension(a->host, CLAP_EXT_PARAMS);
+    a->hts = (const clap_host_timer_support_t *)a->host->get_extension(a->host, CLAP_EXT_TIMER_SUPPORT);
+    if (a->hts) a->hts->register_timer(a->host, 15, &a->timer);
+    if (!a->link.owner()) a->status = "Another AMB-1 plug-in has the FM-1's port (or its second USB MIDI port can't be opened).";
+    return true;
+}
+static void pl_destroy(const clap_plugin_t *pl) {
+    Amb *a = A(pl);
+    if (a->hts && a->timer) a->hts->unregister_timer(a->host, a->timer);
+    a->gui_destroy();
+    delete a;
+}
+static bool pl_activate(const clap_plugin_t *, double, uint32_t, uint32_t) { return true; }
+static void pl_deactivate(const clap_plugin_t *) {}
+static bool pl_start(const clap_plugin_t *) { return true; }
+static void pl_stop(const clap_plugin_t *) {}
+static void pl_reset(const clap_plugin_t *) {}
+static clap_process_status pl_process(const clap_plugin_t *pl, const clap_process_t *p) {
+    Amb *a = A(pl);
+    const clap_input_events_t *in = p->in_events;
+    for (uint32_t k = 0; k < in->size(in); k++) {
+        const clap_event_header_t *h = in->get(in, k);
+        if (h->space_id == CLAP_CORE_EVENT_SPACE_ID && h->type == CLAP_EVENT_PARAM_VALUE) handle_in(a, h);
+        else if (h->space_id == CLAP_CORE_EVENT_SPACE_ID && (h->type <= CLAP_EVENT_NOTE_EXPRESSION || h->type == CLAP_EVENT_MIDI || h->type == CLAP_EVENT_MIDI_SYSEX || h->type == CLAP_EVENT_MIDI2)) p->out_events->try_push(p->out_events, h);   // notes go through
+    }
+    emit(a, p->out_events);
+    return CLAP_PROCESS_CONTINUE;
+}
+static const void *pl_ext(const clap_plugin_t *, const char *id) {
+    if (!strcmp(id, CLAP_EXT_PARAMS)) return &kParamsExt;
+    if (!strcmp(id, CLAP_EXT_STATE)) return &kStateExt;
+    if (!strcmp(id, CLAP_EXT_NOTE_PORTS)) return &kNotePorts;
+    if (!strcmp(id, CLAP_EXT_TIMER_SUPPORT)) return &kTimerExt;
+    if (!strcmp(id, CLAP_EXT_GUI)) return &kGui;
+    return nullptr;
+}
+static void pl_tick(const clap_plugin_t *) {}
+
+Amb::Amb(const clap_host_t *h) : host(h) {
+    for (int i = 0; i <= kTotal; i++) index_of[i] = -1;
+    for (int i = 0; i < kTotal; i++) { val[i] = 0; out_val[i] = 0; out_flag[i] = 0; }
+    for (int k = 0; k < kNP; k++) { index_of[kParams[k].i] = k; val[kParams[k].i] = kParams[k].def; }
+    plugin = {&kDesc, this, pl_init, pl_destroy, pl_activate, pl_deactivate, pl_start, pl_stop, pl_reset, pl_process, pl_ext, pl_tick};
+}
+
+// ---- the factory
+static uint32_t f_count(const clap_plugin_factory_t *) { return 1; }
+static const clap_plugin_descriptor_t *f_desc(const clap_plugin_factory_t *, uint32_t k) { return k ? nullptr : &kDesc; }
+static const clap_plugin_t *f_create(const clap_plugin_factory_t *, const clap_host_t *host, const char *id) {
+    if (strcmp(id, kDesc.id)) return nullptr;
+    return &(new Amb(host))->plugin;
+}
+static const clap_plugin_factory_t kFactory = {f_count, f_desc, f_create};
+static bool e_init(const char *) { return true; }
+static void e_deinit() {}
+static const void *e_get(const char *id) { return !strcmp(id, CLAP_PLUGIN_FACTORY_ID) ? &kFactory : nullptr; }
+extern "C" CLAP_EXPORT const clap_plugin_entry_t clap_entry = {CLAP_VERSION, e_init, e_deinit, e_get};
