@@ -67,6 +67,21 @@ int main(int argc, char **argv) {
     clap_istream_t is = {&b, [](const clap_istream_t *s, void *p, uint64_t n) { auto *x = (Buf *)s->ctx; size_t k = std::min<size_t>(n, x->d.size() - x->r); memcpy(p, x->d.data() + x->r, k); x->r += k; return (int64_t)k; }};
     CHECK(st->load(pl, &is));
     pp->get_value(pl, inf.id, &v); CHECK(v == 77);
+    // a state of an older build (fewer settings) and of a newer one (more) still loads; the first settings are kept
+    for (int cnt : {278, 300}) {
+        std::vector<int32_t> w = {0x31424D41, 0, cnt};
+        for (int i = 0; i < cnt; i++) w.push_back(i == 0 ? 55 : 0);
+        Buf o; o.d.assign((char *)w.data(), (char *)w.data() + w.size() * 4);
+        clap_istream_t is2 = {&o, is.read};
+        CHECK(st->load(pl, &is2));
+        pp->get_value(pl, inf.id, &v); CHECK(v == 55);
+    }
+    {   // a short or foreign one does not
+        std::vector<int32_t> w = {0x12345678, 0, 4};
+        Buf o; o.d.assign((char *)w.data(), (char *)w.data() + w.size() * 4);
+        clap_istream_t is3 = {&o, is.read};
+        CHECK(!st->load(pl, &is3));
+    }
     if (argc > 2 && !strcmp(argv[2], "--gui")) {
         Display *d = XOpenDisplay(nullptr);
         CHECK(d != nullptr);

@@ -290,13 +290,18 @@ static bool s_save(const clap_plugin_t *pl, const clap_ostream_t *os) {
 }
 static bool s_load(const clap_plugin_t *pl, const clap_istream_t *is) {
     Amb *a = A(pl);
-    std::vector<int32_t> d(3 + kTotal);
-    char *q = (char *)d.data(); size_t left = d.size() * 4;
+    // A state saved by another build holds another number of settings (they are only ever appended): keep the ones
+    // both have, leave the new ones as they are, drop the extra.
+    int32_t h[3];
+    char *q = (char *)h; size_t left = sizeof h;
     while (left) { int64_t n = is->read(is, q, left); if (n <= 0) return false; q += n; left -= (size_t)n; }
-    if (d[0] != 0x31424D41 || d[2] != kTotal) return false;
-    a->send_on_open = d[1];
-    for (int i = 0; i < kTotal; i++) a->val[i] = d[3 + i];
-    a->send_state = d[1] != 0;
+    if (h[0] != 0x31424D41 || h[2] < 0 || h[2] > 4096) return false;
+    std::vector<int32_t> d((size_t)h[2]);
+    q = (char *)d.data(); left = d.size() * 4;
+    while (left) { int64_t n = is->read(is, q, left); if (n <= 0) return false; q += n; left -= (size_t)n; }
+    a->send_on_open = h[1];
+    for (int i = 0; i < kTotal && i < h[2]; i++) a->val[i] = d[(size_t)i];
+    a->send_state = h[1] != 0;
     if (a->hp) a->hp->rescan(a->host, CLAP_PARAM_RESCAN_VALUES);
     return true;
 }
