@@ -290,6 +290,19 @@ Knobs with a wide range, such as a frequency or a time (the pad's **Cut**, the b
 bass's **Release**, a track's **Decay**), move in steps that grow with the value, so a turn crosses
 the range in a few dozen clicks and still has fine control at the low end. They read in Hz, ms or s.
 
+#### The step sequencer
+
+On the **Kit** and **Drum** pages the 16 white keys are the 16 steps of the selected track (pick the
+track with SEL and a drum key, or the Track knob). The keys that are lit are the steps that play, and
+while the garden grows a light runs along them. A press goes **off, hit, accent, off**: a hit is
+lit, an accent is shown as a taller bar on the screen. A step past the track's length is dark and
+does nothing. Hold SEL and the white keys do nothing; the black keys still add and remove scale notes.
+
+The first press, while the patterns are generated, takes the patterns that are playing into the
+drawn ones (for every track) and sets **Hits** to 0: the display says **Custom**, and what you draw is
+played as drawn. Raise Hits to go back to generated patterns, or press SEL for new ones. The drawn
+patterns are saved with the piece.
+
 #### Voices for the pad, bells and bass
 
 Each of the three has a second page, reached the same way (hold SEL, press OCT+ or OCT−): **Pad

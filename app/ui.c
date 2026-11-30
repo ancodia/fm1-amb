@@ -472,6 +472,52 @@ static void regenerate(void)
     say("NEW PATTERN", 0);
 }
 
+/* THE STEP SEQUENCER: on the Kit and Drum pages the 16 white keys are the 16 steps of the track being set up. A press goes off, hit,
+ * accent, off. The first press while the patterns are generated takes the ones playing into the drawn patterns (every track's) and
+ * sets Hits to 0, so they are played as drawn; raising Hits brings the generated ones back */
+static int step_mode(void) { return ui.view == V_KIT || ui.view == V_DRUM; }
+static int white_step(int key)                   /* key 0..26 (F3..): its step 0..15, or -1 for a black key */
+{
+    static const uint8_t WHITE[16] = PLAT_WHITE_KEYS;
+    int s;
+    for (s = 0; s < 16; s++)
+        if (WHITE[s] == key)
+            return s;
+    return -1;
+}
+static void set_masks(int t, uint32_t hits, uint32_t acc)
+{
+    knob_set(P_TRK(t, DP_HLO), (int)(hits & 255u));
+    knob_set(P_TRK(t, DP_HHI), (int)(hits >> 8 & 255u));
+    knob_set(P_TRK(t, DP_ALO), (int)(acc & 255u));
+    knob_set(P_TRK(t, DP_AHI), (int)(acc >> 8 & 255u));
+}
+static void step_press(int s)
+{
+    const int t = ui.track, n = proj.par[P_TRK(t, DP_STEPS)];
+    uint32_t hits, acc;
+    if (s >= n)
+        return;
+    if (proj.par[P_HITS] > 0 && !proj.par[P_DMODE]) {   /* generated: what plays now becomes the drawn patterns */
+        int d;
+        for (d = 0; d < EN_NDRUM; d++) {
+            const uint32_t all = (1u << proj.par[P_TRK(d, DP_STEPS)]) - 1u;
+            set_masks(d, en_drum_pat[d] & all, en_drum_acc[d] & all);
+        }
+        knob_set(P_HITS, 0);
+        say("CUSTOM PATTERNS", 0);
+    }
+    hits = (uint32_t)(proj.par[P_TRK(t, DP_HHI)] << 8 | proj.par[P_TRK(t, DP_HLO)]);
+    acc = (uint32_t)(proj.par[P_TRK(t, DP_AHI)] << 8 | proj.par[P_TRK(t, DP_ALO)]);
+    if (!(hits >> s & 1u))
+        hits |= 1u << s;
+    else if (!(acc >> s & 1u))
+        acc |= 1u << s;
+    else
+        hits &= ~(1u << s), acc &= ~(1u << s);
+    set_masks(t, hits, acc);
+}
+
 static void mute_layer(int l)                    /* SEL + a key of the top row, on that layer's pages: its mute */
 {
     static const char *const LAYER[4] = {"PAD", "BELLS", "BASS", "PULSE"};
@@ -642,6 +688,8 @@ static void input(void)
                         set_view(FIRST[TOP[i]]);
                 }
                 ui.btn_used |= 1u << B_SEL | (uint32_t)mute << B_ENV;   /* (ENV's release then does not open the Pad page) */
+            } else if (step_mode() && white_step((int)i) >= 0) {   /* the Kit and Drum pages: the white keys are the steps */
+                step_press(white_step((int)i));
             } else {
                 toggle_note((int)((5u + i) % 12u));  /* key 0 is F3 */
             }
@@ -1099,7 +1147,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_ENV: L("THE PAD"); L("LEVEL, SWELL, BRIGHT,"); L("COLOUR. SEL+OCT: VOICES"); break;
     case B_ARP: L("THE BELLS"); L("LEVEL, DENSITY, TONE,"); L("OCTAVE. SEL+OCT: VOICES"); break;
     case B_LFO: L("THE BASS"); L("LEVEL, OCTAVE, GLIDE, FIFTH"); L("SEL+OCT: VOICES"); break;
-    case B_SEQ: L("THE PULSE"); L("LEVEL, HITS (0: DRAWN), SWING,"); L("VARY. SEL+OCT: ALL THE PAGES"); L("SEL: NEW PATTERNS"); break;
+    case B_SEQ: L("THE PULSE"); L("LEVEL, HITS (0: DRAWN), SWING,"); L("VARY. SEL+OCT: ALL THE PAGES"); L("SEL: NEW. KIT KEYS: STEPS"); break;
     case B_FX: L("THE SPACE"); L("ECHO, ECHO TIME, REVERB,"); L("SIZE"); break;
     case B_GLO: L("SETUP"); L("ROOT, TUNE, MIDI OUT, LIGHTS"); L("SEL + GLO HELD: STUTTER"); break;
     case B_EDIT: L("THE NEXT CHORD,"); L("ON THE NEXT BAR"); break;
@@ -1144,8 +1192,10 @@ static void draw_kit(void)
             continue;
         for (s = 0, x = 84; s < en_drum_len[d]; s++, x += 8) {
             const int cur = en_playing && s == en_drum_pos[d];
-            if (en_drum_pat[d] >> s & 1u)
-                cv_round(x, y + 3, 6, 11, 2, en_pulse_rest || mut ? K_LINE : cur ? K_TEXT : K_PULSE);
+            if (en_drum_pat[d] >> s & 1u) {
+                const int acc = en_drum_acc[d] >> s & 1u;       /* an accent: a taller bar */
+                cv_round(x, y + 3 - acc * 2, 6, 11 + acc * 4, 2, en_pulse_rest || mut ? K_LINE : cur ? K_TEXT : K_PULSE);
+            }
             else
                 cv_rect(x + 2, y + 8, 3, 3, cur ? K_DIM : K_LINE);
         }
@@ -1358,6 +1408,16 @@ static void leds(void)
         for (i = 0; i < NKEYS; i++)
             if (ap >> ((5u + i) % 12u) & 1u)
                 k |= 1u << i;
+    if (step_mode()) {                           /* the white keys are the steps: lit for a hit or an accent, the playhead running along them */
+        static const uint8_t WHITE[16] = PLAT_WHITE_KEYS;
+        const uint32_t pat = en_drum_pat[ui.track], len = en_drum_len[ui.track];
+        for (i = 0; i < 16; i++) {
+            uint32_t lit = pat >> i & 1u;
+            if (en_playing && i == en_drum_pos[ui.track] && i < len)
+                lit ^= 1u;
+            k = (k & ~(1u << WHITE[i])) | lit << WHITE[i];
+        }
+    }
     plat_glow(proj.leds == 1);
     plat_leds(b, k);
 }

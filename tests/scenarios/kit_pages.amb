@@ -209,3 +209,52 @@ release SEL
 expect view 7
 expect par264 >0
 # (SEL alone had made the seed move before; no new seed from the stutter)
+# THE STEP SEQUENCER: on the Kit and Drum pages the white keys are the steps of the selected track. Hits 0 plays the drawn patterns
+# (track 1's are the thump on 1, 5, 9, 13, accent on 1: 0x11 and 0x01 in the low byte)
+tap SEQ
+press SEL
+tapkey b4
+release SEL
+expect view 8
+tap SEQ
+spin K2 -100
+expect par7 0
+press SEL
+tap OCT+
+release SEL
+expect view 8
+tapkey w2
+expect par145 21
+tapkey w2
+expect par147 5
+tapkey w2
+expect par145 17
+expect par147 1
+wait 100
+leds
+shot steps.png
+# a step past the track's length does nothing
+press SEL
+tap OCT+
+release SEL
+expect view 9
+spin K1 -10
+tapkey w9
+expect par145 17
+expect par146 17
+spin K1 10
+# generated patterns: the first step press takes them into the drawn ones, and Hits goes to 0
+tap SEQ
+spin K2 3
+expect par7 3
+press SEL
+tap OCT+
+release SEL
+tapkey w1
+expect par7 0
+# off those pages the white keys are the scale again
+tap HOME
+tapkey w2
+expect pool 0x62D
+tapkey w2
+expect pool 0x6AD

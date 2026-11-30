@@ -489,7 +489,7 @@ volatile uint8_t en_loop_pos[EN_NLOOP];
 volatile int8_t en_loop_note[EN_NLOOP][EN_LOOP_MAX];
 volatile float en_loop_glow[EN_NLOOP];
 volatile uint8_t en_drum_pos[EN_NDRUM];
-volatile uint32_t en_drum_pat[EN_NDRUM];
+volatile uint32_t en_drum_pat[EN_NDRUM], en_drum_acc[EN_NDRUM];
 volatile float en_drum_glow[EN_NDRUM];
 volatile uint32_t en_bars;
 volatile float en_arc;
@@ -1052,6 +1052,7 @@ static void drum_publish(int d)
         for (c = drum_asel[d] % c; c > 0; c--)
             a &= a - 1u;                         /* the accent: the first hit of the bar, or the one it was moved to */
     drum_acc[d] = a & (0u - a);
+    en_drum_acc[d] = drum_acc[d];
     en_drum_pat[d] = drum_pat[d];
 }
 
@@ -1083,6 +1084,7 @@ static void drums_pattern(void)                 /* Hits (or the drawn patterns):
             drum_kb[d] = drum_k[d] = 0;
             drum_pat[d] = (uint32_t)(par[b + DP_HHI] << 8 | par[b + DP_HLO]) & all;
             drum_acc[d] = (uint32_t)(par[b + DP_AHI] << 8 | par[b + DP_ALO]) & all;
+            en_drum_acc[d] = drum_acc[d];
             en_drum_pat[d] = drum_pat[d];
         } else {
             drum_kb[d] = drum_k[d] = (par[P_HITS] * par[b + DP_GHITS] + 50) / 100;
