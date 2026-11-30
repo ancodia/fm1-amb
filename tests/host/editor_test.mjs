@@ -9,7 +9,7 @@ const check = (ok, what) => { if (!ok) { console.log("FAIL", what); fails++; } }
 const hex = (a) => a.map((b) => b.toString(16).padStart(2, "0")).join(" ").toUpperCase();
 check(hex(P.hello()) === "F0 7D 41 01 F7", "hello frame");
 check(hex(P.set([[1, 77]])) === hex([0xF0, 0x7D, 0x41, 4, 0, 1, 0, 1, 0x40, 0, 0x4D, 0xF7]).replace("40 00", "40 00"), "set frame as in remote.amb");
-const N = table.params.length, h = P.parse([0xF0, 0x7D, 0x41, 1, 2, N >> 7, N & 127, 0, 0x1C, 8, 0xF7]);   // the firmware's HELLO reply (remote.amb)
+const N = table.params.length, h = P.parse([0xF0, 0x7D, 0x41, 1, 3, N >> 7, N & 127, 0, 0x1C, 8, 0xF7]);   // the firmware's HELLO reply (remote.amb)
 check(h.cmd === "hello" && h.nparams === N && h.nrecipe === 28 && h.npieces === 8 && h.version === table.version, "firmware's hello parses: " + JSON.stringify(h));
 check(table.params.length === h.nparams, "params.json is as long as the firmware's table (rebuild it: tools/gen_editor_params.sh)");
 const d = new Sim(table);
@@ -60,7 +60,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { euclid, pattern, fromString, KITS, kitSettings, MACHINES, MACHINE_INFO, voiceSettings, NTRACKS, COMMON, TRACK_NOTE } from "../../web/editor/kit.js";
 import { KIT_NAMES, KIT_FIELDS } from "../../web/editor/layout.js";
-check(KIT_NAMES.length === 1 + NTRACKS * KIT_FIELDS.length && KIT_NAMES.every((n) => byName.has(n)), "every kit setting is in the firmware's table");
+check(KIT_NAMES.length === 2 + NTRACKS * KIT_FIELDS.length && KIT_NAMES.every((n) => byName.has(n)), "every kit setting is in the firmware's table");
 check(table.params.filter((p) => p.retired).length === 9, "nine settings are retired (the thump's and hats' own)");
 if (existsSync("app/build/tests/amb_test")) {
   const want = +execFileSync("app/build/tests/amb_test", ["--euclid"]).toString().trim();
@@ -72,7 +72,7 @@ check(euclid(3, 8, 0) === fromString("x..x..x.").hits && euclid(4, 16, 0) === fr
 {
   const dv = new Sim(table); const vv = (n) => dv.v[byName.get(n).i];
   const gen = pattern(vv, 1);                                    // the defaults: Hits 35 of the thump's 5, 16 steps
-  check(!gen.custom && gen.len === 16 && gen.hits === euclid(Math.floor((vv("Hits") * 5 + 50) / 100), 16, 0) && gen.acc === 1, "the generated pattern of track 1 at the defaults");
+  check(!gen.custom && gen.len === 16 && gen.hits === euclid(Math.floor((vv("Hits") * 5 + 50) / 100), 16, 0) && gen.acc === (gen.hits & -gen.hits), "the generated pattern of track 1 at the defaults");
   const cus = pattern(vv, 1, true);
   check(cus.custom && cus.hits === (0x11 | (0x11 << 8)) && cus.acc === 1, "the drawn pattern of track 1 at the defaults: the thump on 1, 5, 9, 13");
   check(pattern(vv, 3).len === 7 && pattern(vv, 2).len === 12, "the hats' lengths");
@@ -108,7 +108,67 @@ check(TRACK_NOTE.every((v, i) => v === byName.get(`T${i + 1} note`).def), "the t
   const w = new Uint8Array(await wavBlob([[Float32Array.of(0, 1, -1), Float32Array.of(0.5, 2, -2)]], 44100).arrayBuffer()), dv = new DataView(w.buffer);
   check(w.length === 44 + 12 && String.fromCharCode(...w.slice(0, 4)) === "RIFF" && dv.getUint32(40, true) === 12 && dv.getUint16(22, true) === 2 && dv.getUint32(24, true) === 44100, "the WAV header");
   check(dv.getInt16(44 + 4, true) === 32767 && dv.getInt16(44 + 6, true) === 32767 && dv.getInt16(44 + 10, true) === -32767 && dv.getInt16(44 + 2, true) === 16384, "the WAV samples, clipped");
+  {   // a tagged recording: still a valid WAV (the audio first), with title and cover in tags after it
+    const cover = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 1, 2, 3);
+    const t = new Uint8Array(await wavBlob([[Float32Array.of(0, 1, -1), Float32Array.of(0.5, 2, -2)]], 44100, { title: "Night Bus", artist: "AMB-1", date: "2026-11-30", cover }).arrayBuffer()), tv = new DataView(t.buffer);
+    const ids = []; for (let o = 12; o + 8 <= t.length;) { const n = tv.getUint32(o + 4, true); ids.push(String.fromCharCode(...t.slice(o, o + 4))); o += 8 + n + (n & 1); }
+    check(tv.getUint32(4, true) === t.length - 8 && ids.join() === "fmt ,data,LIST,id3 ", "a tagged WAV: its RIFF size and chunk order (" + ids.join() + ")");
+    const txt = new TextDecoder("latin1").decode(t);
+    check(txt.includes("INAM") && txt.includes("Night Bus") && txt.includes("TIT2") && txt.includes("APIC") && txt.includes("image/png") && txt.includes("ID3"), "a tagged WAV: title, ID3 and the cover");
+    check(dv.getUint32(40, true) === 12 && tv.getUint32(40, true) === 12, "tags leave the audio as it was");
+  }
   check(byName.get("Audio out")?.global && byName.get("Audio out").hi === 1, "Audio out is a global on/off setting");
   check(placed().includes("Audio out"), "Audio out is placed in the layout");
+}
+{ // the voice library, the new patterns and undo (library.js and history.js against the firmware and the Sim)
+  const { generate, library, KINDS } = await import("../../web/editor/library.js");
+  const { History } = await import("../../web/editor/history.js");
+  const { isCustom } = await import("../../web/editor/kit.js");
+  if (existsSync("app/build/tests/amb_test")) {          // the new patterns are the firmware's (same seeds, same machines)
+    const want = execFileSync("app/build/tests/amb_test", ["--gen"]).toString().trim().split("\n");
+    const M = [[1, 2, 3, 4, 5, 6], [3, 0, 3, 1, 5, 2]], got = [];
+    for (let seed = 0; seed < 50; seed++) for (const m of M) got.push(generate(m, seed).map((r) => (r ? `${r.steps},${r.hits},${r.turn};` : "-;")).join(""));
+    const bad = got.findIndex((g, i) => g !== want[i]);
+    check(got.length === want.length && bad < 0, `the editor draws the firmware's new patterns (differs at line ${bad}: ${got[bad]} against ${want[bad]})`);
+  }
+  const lib = KINDS.map((_, k) => library(table, k));
+  check(lib.every((l, k) => l.length > 0 && l.every((e) => e.name.length > 0 && e.name.length <= 23)), "every kind has voices, named in 23 characters");
+  check(lib[3].slice(0, 6).map((e) => e.name).join() === "Kick,Snare,Metal,FM,Tone,Noise", "the drums' library starts with the six machines");
+  check(new Set(lib[0].map((e) => e.name)).size === lib[0].length, "the pad's voices are one a piece");
+  check(lib[3].every((e) => !/\d\.\d/.test(e.name)) && lib[3].some((e) => / - /.test(e.name)) && new Set(lib[3].map((e) => e.name)).size === lib[3].length, "the drum voices are named in words, and each name is its own");
+  const dv = new Sim(table), at = (n) => byName.get(n).i, ask = async (f) => P.parse(await dv.ask(f));
+  const vn = await ask(P.voices(0, 0));
+  check(vn.cmd === "voices" && vn.kind === 0 && vn.total === lib[0].length && vn.names.join() === lib[0].map((e) => e.name).join(), "VOICES answers the names");
+  check((await ask(P.voices(3, 20))).start === 20 && (await ask(P.voices(9, 0))).code === 3, "VOICES pages, and a kind that is not there is error 3");
+  const level = dv.v[at("Pad")];
+  const vr = await ask(P.voice(0, 2, 0));
+  check(vr.cmd === "voice" && dv.v[at("Pad tone")] === table.pieces[2].v[at("Pad tone")] && dv.v[at("Pad")] === level, "VOICE copies a pad voice and keeps the level");
+  check((await ask(P.voice(0, 99, 0))).code === 3, "VOICE of an entry that is not there is error 3");
+  dv.v[at("T4 machine")] = 0; dv.v[at("T4 gen hits")] = 0;
+  await ask(P.voice(3, 0, 3));                                   // the stock kick into track 4 (off)
+  check(dv.v[at("T4 machine")] === 1 && dv.v[at("T4 pitch")] === 36 && dv.v[at("T4 gen hits")] > 0, "a drum voice turns a track on, and it has hits");
+  check(dv.v[at("T4 level")] === table.params[at("T4 level")].def, "a drum voice leaves the track's level");
+  dv.v[at("T5 machine")] = 3; dv.v[at("Hits")] = 0;
+  const before = dv.v.slice();
+  check((await ask(P.regen())).cmd === "regen" && dv.v[at("Drum seed")] !== before[at("Drum seed")] && dv.v[at("Hits")] > 0 && dv.v[at("Drum mode")] === 0, "REGEN moves the seed and brings Hits up from 0");
+  check([1, 2, 3, 4, 5].every((t) => dv.v[at(`T${t} steps`)] >= 1) && dv.v[at("T6 steps")] === before[at("T6 steps")], "REGEN leaves an off track alone");
+  const vv = (n) => dv.v[at(n)];
+  check(isCustom((n) => ({ "Drum mode": 0, Hits: 0 })[n]) && !isCustom((n) => ({ "Drum mode": 0, Hits: 5 })[n]) && isCustom((n) => ({ "Drum mode": 1, Hits: 50 })[n]), "Hits 0 is custom, as is Drum mode Custom");
+  void vv;
+  // undo: steps, grouping, redo, a command's step
+  const h = new History(), cur = { 1: 5, 2: 7 }, now = (i) => cur[i];
+  h.note(1, 5, 0); cur[1] = 6; h.note(1, 6, 100); cur[1] = 7; h.note(2, 7, 200); cur[2] = 8;      // one drag: two settings, one step
+  h.note(1, 7, 5000); cur[1] = 9;                                                                    // later: another step
+  check(h.canUndo && !h.canRedo, "history has steps");
+  let w = h.undo(now); Object.assign(cur, Object.fromEntries(w));
+  check(w.size === 1 && cur[1] === 7, "undo takes the last step");
+  w = h.undo(now); Object.assign(cur, Object.fromEntries(w));
+  check(w.size === 2 && cur[1] === 5 && cur[2] === 7, "a drag is one step, back to where it began");
+  check(h.undo(now) === null && h.canRedo, "nothing more to undo; redo is there");
+  w = h.redo(now); Object.assign(cur, Object.fromEntries(w));
+  check(cur[1] === 7 && cur[2] === 8, "redo puts the drag back");
+  h.note(1, 7, 9000); check(!h.canRedo, "a new change drops the redo steps");
+  h.push(new Map([[3, 1]])); h.note(4, 0, 9010);
+  check(h.undo(now).size === 1 && h.undo(now).has(3), "a command is a step of its own, not grouped");
 }
 console.log(fails ? "EDITOR TESTS FAILED" : "editor ok"); process.exit(fails ? 1 : 0);

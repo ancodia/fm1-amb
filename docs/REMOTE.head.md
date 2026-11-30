@@ -42,7 +42,10 @@ significant first. A count or index is two bytes, 7 bits each.
 | `03` GET | optional `03 FIRST(2) N(2)` | `03 FIRST(2) N(2) VALUE(3) x N`: the settings now, of the piece playing, from FIRST, at most 128 (with no FIRST and N: the first 128; read the rest by asking from 128) |
 | `04` SET | `04 N(2) (INDEX(2) VALUE(3)) x N`, 64 at most | `04 TAKEN(2)`; each is set as the knob would, kept and marked unsaved |
 | `05` TRIG | `05 TRACK VELOCITY` | `05 TRACK`: a drum track (0..5) plays one hit, so you can hear its sound; velocity 0..127 (100: a plain hit) |
-| `7F` | | `7F CODE`: 1 unknown command, 2 frame too short, 3 no such setting |
+| `06` REGEN | `06` | `06`: new patterns for every drum track that is on (steps, hits and turn drawn from its machine, seeded by `Drum seed`, which moves on), Drum mode generated, Hits up from 0. The panel's SEL does the same. GET the settings after |
+| `07` VOICES | `07 KIND START(2)` | `07 KIND TOTAL(2) START(2) N`, then N names, each `LENGTH CHARS...`: the voice library's entries of a kind (0 pad, 1 bells, 2 bass, 3 drums) from START, at most 24 a frame. The library is the eight pieces' voices, the same sound once, and for the drums the six machines' stock voices first |
+| `08` VOICE | `08 KIND ENTRY(2) TRACK` | `08 KIND ENTRY(2) TRACK`: entry ENTRY of the library into the layer (kind 3: into the drum TRACK 0..5; its level, place, choke and pattern stay). GET the settings after |
+| `7F` | | `7F CODE`: 1 unknown command, 2 frame too short, 3 no such setting (or no such kind or entry) |
 
 The editor reads INFO for every setting once, so a newer firmware with more settings needs no new editor. To read or write a
 piece, pick it by program change, then GET or SET. SET does not save. SAVE on the panel does, and so does the autosave, but only while the garden is resting and the pad has faded: while it plays, what you set from the computer is kept only until power-off unless you press SAVE.
@@ -55,11 +58,16 @@ colour and shape (what they mean depends on the machine), tone, level, place, re
 and the MIDI note it sends on channel 10. Tracks 1 to 3 are what the pulse always was: the thump, the closed hat (which cuts the
 open one short) and the open hat; tracks 4 to 6 start off.
 
-**Drum mode** picks the patterns. *Generated* (0): each track's ring is made from **Hits** (the panel's knob) and the track's own
-`gen hits` (the most hits it takes, at Hits 100) and `gen turn`, and the device varies the rings as it plays and sits a few bars out,
-as it always did. *Custom* (1): the patterns you draw are played as drawn: a track's `hits lo` and `hits hi` are bits 1 to 8 and 9 to 16
-of its steps, `acc lo` and `acc hi` the accented ones, and `steps` its length (1 to 16; the tracks can have different lengths).
-Nothing varies, nothing rests. Hits does nothing in Custom mode. The mode, the patterns and the sounds are kept with each piece.
+**Hits** (the panel's knob) picks the patterns: at 0 the patterns you draw play as drawn (*custom*); above 0 each track's ring is
+generated, and Hits is how many hits it has. **Drum mode** (0 generated, 1 drawn) forces drawn patterns at any Hits, for the editor.
+A generated ring is made from Hits and the track's own `gen hits` (the most hits it takes, at Hits 100), `gen turn` and `steps`. Drawn:
+a track's `hits lo` and `hits hi` are bits 1 to 8 and 9 to 16 of its steps, `acc lo` and `acc hi` the accented ones, and `steps` its
+length (1 to 16; the tracks can have different lengths). Nothing rests in drawn patterns, and only the hand's looseness varies.
+The mode, the patterns and the sounds are kept with each piece, and every piece starts with a kit of its own (the editor's starting kits).
+
+**Drum vary** (0..100) is how much the generated patterns live: each bar a track may turn a step, gain or lose a hit, move its accent
+or play a soft ghost note, never far from where Hits put it. At 0 nothing moves. **Drum seed** is the seed of the last new pattern (REGEN):
+the same seed on the same machines gives the same patterns. A track turned on that has no hits gets its machine's.
 
 The nine settings the thump and hats had before the kit (Kick drop, Kick glide, Kick decay, Hat decay, Kick lvl, Closed lvl, Open
 lvl, Hat metal, Hat noise) are **retired**: they keep their numbers (so no other number moves) and do nothing. A project saved before the

@@ -36,11 +36,11 @@ spin K1 -10
 wait 200
 expect par0 90
 expect_out USB BF 02 72
-# SysEx: HELLO (version 2, 262 settings, 28 in the recipes, 8 pieces)
+# SysEx: HELLO (version 3, 265 settings, 28 in the recipes, 8 pieces)
 sysex_out
 sysex F0 7D 41 01 F7
 wait 50
-expect_sysex F0 7D 41 01 02 02 07 00 1C 08 F7
+expect_sysex F0 7D 41 01 03 02 09 00 1C 08 F7
 # SET Bells (index 1) to 77: 77 + 2^20 as three 7-bit bytes is 40 00 4D
 sysex F0 7D 41 04 00 01 00 01 40 00 4D F7
 wait 50

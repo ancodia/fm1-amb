@@ -133,9 +133,9 @@ A key, a knob or another button puts the card away, and letting go does nothing 
   rings a bell.
 - On the left are the four layers' levels as they sound: pad (green), bells (blue), bass (olive)
   and pulse (dark).
-- On the right are the three pulse rings: the thump (16 steps), the closed hat (12) and the open
-  hat (7). The hits fade while the pulse sits a few bars out.
-- At the bottom are the page's name and seven dots, one for each page, then its four values, one
+- On the right are the pulse rings, one for each drum track that is on (the thump has 16 steps, the
+  closed hat 12, the open hat 7). The hits fade while the pulse sits a few bars out.
+- At the bottom are the page's name and twelve dots, one for each page, then its four values, one
   for each knob. Each value has a dial (or, for a switch, its positions). The one you're turning
   lights up.
 
@@ -159,9 +159,11 @@ AMB-1 grows four layers from one scale and one chord.
   other and the melody never quite repeats. Each loop has its own shade of bell, and now and then a
   note rings with its octave.
 - The **bass** plays the chord's root, low, soft and gliding, and sometimes leans on the fifth.
-- The **pulse** is a soft thump tuned to the chord's root, a closed hi-hat and an open one. Each
-  plays its own Euclidean pattern, over 16, 12 and 7 sixteenths, so they make polyrhythms. The
-  patterns slowly turn, and gain or lose a hit.
+- The **pulse** is a kit of up to six drum tracks, each a voice of a machine (kick, snare, metal, FM,
+  tone or noise). Each piece starts with a kit of its own: the first is a soft thump tuned to the
+  chord's root, a closed hi-hat and an open one. Each track plays its own Euclidean pattern, over its
+  own number of sixteenths, so they make polyrhythms. The patterns live: bar by bar they turn, gain or
+  lose a hit, move their accent, and now and then play a soft ghost note (**Vary** sets how much).
 
 Then comes the space, after Eno's chain for *Discreet Music*: a short tape echo, a long tape loop
 and a plate reverb. The tape loop is up to 5.6 seconds long and has two heads, and each repeat
@@ -211,8 +213,7 @@ the layer's level. Turn SELECT to step through the pages in this order.
 
 - **Tempo** goes from 30 to 120. You can also hold HOME and turn SELECT from any page.
 - **Evolve** sets how restless the garden is. At 0, the loops repeat exactly. Turn it up, and now
-  and then a bell note changes or moves as its loop comes round, the pulse patterns turn and gain
-  or lose a hit, and the layers take rests.
+  and then a bell note changes or moves as its loop comes round, and the layers take rests.
 - **Motion** sets how far the tide swings, and how much the pitch, pan, vowel and echo wander. At
   0, the echo stays put, with one head left and one right.
 - **Drift** sets how long a chord lasts before the pad moves on, from 20 seconds to 5 minutes,
@@ -236,7 +237,8 @@ the layer's level. Turn SELECT to step through the pages in this order.
 - **Density** sets how many notes each loop holds, from none at 0 to five at the top. You'll hear
   the change as each loop comes round.
 - **Tone** goes from round and softly struck to a long metallic clang.
-- **Octave** moves the bells up to two octaves down or up. OCT− and OCT+ do the same.
+- **Octave** moves the bells up to two octaves down or up. OCT− and OCT+ do the same (on their own;
+  with SEL held they change the page, see below).
 
 ### LFO: Bass
 
@@ -252,9 +254,47 @@ the layer's level. Turn SELECT to step through the pages in this order.
 ![The Pulse page: LEVEL 40, HITS 35, SWING 50%, HATS 50](img/screen-pulse.png "The Pulse page")
 
 - **Level** sets the pulse's volume.
-- **Hits** sets how many beats the three rings play. At 0, there's no pulse.
+- **Hits** sets how many beats the generated rings play. At 0 the display says **Custom**, and the
+  patterns you drew in the editor play as drawn (an empty pattern is silence).
 - **Swing** pushes the off sixteenths later, from straight (50%) to a heavy lilt (75%).
 - **Hats** goes from dark and long to bright and crisp.
+- Press **SEL** on its own, on this page or either of the next two, for **new patterns**: every track
+  that is on gets new steps, hits and a new turn, drawn from what its machine suits (a kick likes the
+  long bar, a snare the backbeat, hats a busy ring). It also brings Hits up from 0. Make a pattern you
+  like? Keep it: it is saved with the piece.
+
+#### The Kit page and the Drum page
+
+Hold **SEL** and press **OCT+** (or **OCT−**) to step through a layer's pages: from Pulse to **Kit**
+to **Drum** and round again. **SELECT** steps through every page too.
+
+- **Kit**: the screen shows the six tracks, one to a row: its number, its machine, its steps (a
+  lit bar is a hit, and the playhead runs along) and its level. The row with the bright number is the
+  track you are setting up.
+  - **Track** picks that track (and plays it once, so you hear it).
+  - **Sound** scrolls through a list of drum sounds, shown in words on the screen as you turn it: Off,
+    the six machines ("Kick", "Snare", "Metal", "FM", "Tone", "Noise"), then the drums of each piece's
+    kit ("Kick - Night Bus", "Metal 2 - Garden"). Each is copied into the track as you reach it, so
+    you hear it. Choosing a sound for a track that is off turns it on, with hits to play.
+  - **Fullness** is the most hits this track plays, which Hits then scales (at Hits 100, all of them).
+  - **Change** is how much the generated patterns move as they play, from 0 (they hold still) to 100.
+  While a knob is turned, a line at the foot of the screen says what it does.
+- **Drum**: the chosen track's **Steps** (its length, 1 to 16), **Pitch**, **Decay** and **Level**.
+  The rest of a track's settings are in the editor.
+
+#### Voices for the pad, bells and bass
+
+Each of the three has a second page, reached the same way (hold SEL, press OCT+ or OCT−): **Pad
+voice**, **Bell voice** and **Bass voice**. **Voice** there scrolls through that layer's voice in each of
+the eight pieces (the list is on the screen as you turn it) and copies it in (the level stays), so any piece's pad can be the pad of any other.
+The other three knobs are the voice's own main settings. The list is the pieces' factory voices, so
+it holds still while you play.
+
+#### SEL and the top keys: mutes
+
+Hold **SEL** and press one of the first four keys of the top row (F♯3, G♯3, A♯3, C♯4) to mute or
+unmute the pad, bells, bass or pulse. The keys play no note while SEL is held, and the mutes are not
+saved with the piece.
 
 ### FX: Space
 

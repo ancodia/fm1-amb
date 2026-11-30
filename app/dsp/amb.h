@@ -87,6 +87,7 @@ enum {
     P_DTRK,                                           /* then six tracks of DP_N settings each: P_TRK(track, DP_*) */
     P_DEND = P_DTRK + 6 * 22 - 1,
     P_AOUT,                                           /* the sound out: 0 speaker and USB, 1 USB only (the speaker and headphones silent while a computer has the FM-1); global */
+    P_DVARY, P_DSEED,                                 /* the drums: how much the patterns change bar by bar (%), the seed of the last new pattern (en_generate) */
     P_NPARAMS
 };
 /* a drum track's settings (offsets from its first), and what each means by machine (editor: web/editor/kit.js) */
@@ -100,6 +101,8 @@ typedef struct {
     int16_t lo, hi, def;
 } en_param_t;
 const en_param_t *en_param_info(int i);
+/* the drum machines' names ("Kick"), for the screen and the voice list */
+const char *en_machine_name(int m);
 void en_param_text(int i, int v, char *buf);   /* the value as the screen shows it (10 bytes) */
 
 /* commands (main loop -> render) */
@@ -112,6 +115,7 @@ void en_freeze(int on);
 void en_seed(uint32_t s);                      /* stir some entropy into the generators */
 void en_panic(void);                           /* everything quiet, now */
 void en_trigger(int track, int vel);           /* a drum track plays once (the editor's audition); vel 0..127 (100: a plain hit) */
+void en_stutter(int on);                       /* held: every drum track that is on repeats its hits, each to its own degree */
 void en_regrow(void);                          /* a new piece: fresh loops, the home chord */
 /* MIDI clock in (as FoMni): ticks drive the 1/16 grid (6 a step) while they keep coming */
 enum { EN_CLK_TICK, EN_CLK_START, EN_CLK_CONTINUE, EN_CLK_STOP };
@@ -143,6 +147,11 @@ extern volatile uint8_t en_pad_note[EN_NPAD];  /* the note each voice sings now 
 extern volatile float en_pad_amp[EN_NPAD];     /* and how loud */
 
 /* the pure parts, for the tests and the screen */
+/* A new set of patterns: for every track whose machine is not Off, its steps, generated hits and turn, each drawn from its
+ * machine's ranges by the seed (the same seed, the same patterns). p is a project's settings (P_NPARAMS); only those change */
+void en_generate(int16_t *p, uint32_t seed);
+/* A track's machine was just set: if it has no generated hits, it gets its machine's (a track turned on plays); 1 if it changed p */
+int en_track_on(int16_t *p, int track);
 uint32_t en_euclid(int k, int n, int rot);     /* Bjorklund's pattern, as a bitmask (bit 0 = step 0) */
 int en_scale(uint32_t pool, int *steps);       /* the pool's pitch classes (relative), ascending; count */
 /* the chord on scale degree deg: its tones (MIDI pitch classes, absolute), 3 or 4 of them; count */
@@ -155,3 +164,4 @@ const char *en_chord_name(const int *pcs, int n, char *buf);   /* "Em7", "Dsus4"
 #define EN_NPIECES 8
 const char *en_piece_name(int i);
 void en_piece(int i, int16_t *par, uint16_t *pool);
+int en_piece_value(int i, int p);     /* one setting of piece i's recipe (the kit's drums included), without building them all */

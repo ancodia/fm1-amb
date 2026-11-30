@@ -17,11 +17,17 @@
  *                              RC_GET_MAX of them; with no IDX and N: the first RC_GET_MAX)
  *   04 SET N(2) (IDX(2) VALUE(3)) x N   -> 04 N'(2) (how many were taken); each as the knob would
  *   05 TRIG TRACK VEL      -> 05 TRACK    (a drum track plays once, to hear its sound; VEL 0..127)
+ *   06 REGEN               -> 06          (new patterns for every drum track that is on, as the panel's SEL; GET the settings after)
+ *   07 VOICES KIND START(2) -> 07 KIND TOTAL(2) START(2) N, then N names (LEN, chars): the voice library's entries of a kind
+ *                              (0 pad, 1 bells, 2 bass, 3 drums) from START, as many as fit (about 24); the drums' list is
+ *                              preceded by "Off" as entry 0 on the panel, not here
+ *   08 VOICE KIND ENTRY(2) TRACK -> 08 KIND ENTRY(2) TRACK   (entry ENTRY of the kind into the layer, or the drum TRACK; GET after)
  *   7F ERR CODE            (1 unknown command, 2 short, 3 no such setting)
  * 7-bit everywhere; no frame is longer than RC_MAX bytes. */
 #include <stdint.h>
 
-#define RC_VERSION 2                     /* 2: GET has a start and a count, and its answer says them; NRPN reaches 384 settings */
+#define RC_VERSION 3                     /* 2: GET has a start and a count, and its answer says them; NRPN reaches 384 settings.
+                                          * 3: REGEN, VOICES and VOICE */
 #define RC_MAX 520                       /* a frame's most: GET of RC_GET_MAX settings is 4 + 4 + 384 + 1 */
 #define RC_GET_MAX 128                   /* settings one GET answers */
 #define RC_SETS 64                       /* settings one SET may carry */
@@ -166,6 +172,9 @@ typedef struct {
     int16_t p[RC_SETS], v[RC_SETS];                 /* what a SET asks for: the caller applies each as a knob would */
     int8_t trig;                                    /* a TRIG's track (-1: none) and velocity */
     uint8_t trig_vel;
+    uint8_t regen;                                  /* a REGEN */
+    uint8_t vcmd;                                   /* 7 VOICES or 8 VOICE: the caller answers (it has the library), from varg */
+    int vkind, ventry, vtrack;
 } rc_sets_t;
 
 /* in: the bytes between F0 and F7 (n of them). 1 if the frame is ours (7D 41): out gets the answer, whole with its F0 and
@@ -176,6 +185,7 @@ static int rc_sysex(const uint8_t *in, uint32_t n, const int16_t *cur, uint8_t *
     *out_n = 0;
     sets->n = 0;
     sets->trig = -1;
+    sets->regen = sets->vcmd = 0;
     if (n < 3 || in[0] != 0x7D || in[1] != 0x41)
         return 0;
 #define BEGIN(cmd) (*o++ = 0xF0, *o++ = 0x7D, *o++ = 0x41, *o++ = (uint8_t)(cmd))
@@ -272,6 +282,21 @@ static int rc_sysex(const uint8_t *in, uint32_t n, const int16_t *cur, uint8_t *
         BEGIN(0x05);
         *o++ = in[3];
         END();
+        break;
+    case 0x06:
+        sets->regen = 1;
+        BEGIN(0x06);
+        END();
+        break;
+    case 0x07: case 0x08:
+        if (n < (in[2] == 0x07 ? 6u : 7u) || in[3] > 3) {
+            ERR(in[3] > 3 && n >= 4 ? 3 : 2);
+            break;
+        }
+        sets->vcmd = in[2];
+        sets->vkind = in[3];
+        sets->ventry = rc_get2(in + 4);
+        sets->vtrack = in[2] == 0x08 ? in[6] : 0;
         break;
     default:
         ERR(1);

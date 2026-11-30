@@ -81,7 +81,10 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     TRK(5, 0, 64, 0, 250, 10, 12, 40, 40, 50, 50, 20, 20, 10, 0, 39, 0, 0, 0, 0, 16, 0, 0),
     TRK(6, 0, 72, 0, 120, 10, 12, 50, 50, 50, 50, -20, 20, 10, 0, 37, 0, 0, 0, 0, 16, 0, 0),
     {"Audio out", 0, 1, 0},
+    {"Drum vary", 0, 100, 35}, {"Drum seed", 0, 9999, 0},
 };
+static const char *const MACHINE_NAME[DM_N] = {"Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"};
+const char *en_machine_name(int m) { return MACHINE_NAME[(unsigned)m < DM_N ? m : 0]; }
 const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 
 /* the pieces: eight recipes for the whole garden (the FM-1's PRESETS, the web app's cards). Tune and
@@ -102,13 +105,28 @@ static const struct {
     {"Tides",        {55, 60, 40, 35, 45, 75, 10, 40, 50, 3, 65, 85, 60, 60, 55, 95, 0, 1, 70, 10, 4, 0, 1, 0, 25, 55, 10, 50}},
 };
 
+/* each piece's drum kit: the editor's starting kits (kits.h, made from web/editor/kit.js by tools/gen_kits.mjs) */
+#include "kits.h"
+static const uint8_t PIECE_KIT[EN_NPIECES] = {0, 5, 5, 1, 4, 2, 2, 3};   /* soft pulse, minimal, minimal, deep and dry, dusty clap, glass, glass, mallets */
+
 const char *en_piece_name(int i) { return PIECES[(unsigned)i < EN_NPIECES ? i : 0].name; }
+int en_piece_value(int i, int p)
+{
+    i = (unsigned)i < EN_NPIECES ? i : 0;
+    if (p < 0 || p >= P_NPARAMS)
+        return 0;
+    if (p < P_NRECIPE)
+        return PIECES[i].v[p];
+    if (p >= P_DTRK && p <= P_DEND)
+        return KITS[PIECE_KIT[i]][(p - P_DTRK) / DP_N][(p - P_DTRK) % DP_N];
+    return PARAMS[p].def;
+}
 void en_piece(int i, int16_t *par, uint16_t *pool)
 {
     int p;
     i = (unsigned)i < EN_NPIECES ? i : 0;
     for (p = 0; p < P_NPARAMS; p++)
-        par[p] = p < P_NRECIPE ? PIECES[i].v[p] : PARAMS[p].def;
+        par[p] = (int16_t)en_piece_value(i, p);
     *pool = EN_MODE_POOL[PIECES[i].v[P_MODE]];
 }
 
@@ -135,6 +153,27 @@ static char *itoa_s(int v, char *b)
 
 static float drift_secs(int v) { return 20.0f * fm_exp2f((float)v * 0.039069f); }   /* 20 s .. 5 min */
 
+/* a time or a frequency in a few characters: "450ms", "1.2s"; "700Hz", "1.2kHz" */
+static char *fmt_unit(char *b, int v, int hz)
+{
+    if (v >= 1000) {
+        b = itoa_s(v / 1000, b);
+        *b++ = '.';
+        *b++ = (char)('0' + v % 1000 / 100);
+        if (hz)
+            *b++ = 'k';
+    } else {
+        b = itoa_s(v, b);
+    }
+    *b++ = hz ? 'H' : v >= 1000 ? 's' : 'm';
+    *b++ = hz ? 'z' : v >= 1000 ? 0 : 's';
+    if (hz || v < 1000)
+        *b = 0;
+    else
+        b--;
+    return b;
+}
+
 void en_param_text(int i, int v, char *b)
 {
     static const char *const ONOFF[2] = {"Off", "On"};
@@ -149,6 +188,12 @@ void en_param_text(int i, int v, char *b)
         s = EN_MODE_NAME[(unsigned)v < EN_NMODES ? v : 0];
     else if (i == P_ROOT)
         s = EN_NOTE_NAME[(unsigned)v < 12u ? v : 0];
+    else if (i == P_DMODE)
+        s = v ? "Drawn" : "Generated";
+    else if (i == P_HITS && v == 0)
+        s = "Custom";                            /* the drawn patterns */
+    else if (i >= P_DTRK && i <= P_DEND && (i - P_DTRK) % DP_N == DP_MACH)
+        s = en_machine_name(v);
     if (s) {
         int k = 0;
         while (s[k] && k < 9) {
@@ -157,6 +202,37 @@ void en_param_text(int i, int v, char *b)
         }
         b[k] = 0;
         return;
+    }
+    if (i == P_PCUT) {
+        fmt_unit(b, v, 1);
+        return;
+    }
+    if (i == P_BIDEC0 || i == P_BREL) {
+        fmt_unit(b, v, 0);
+        return;
+    }
+    if (i >= P_DTRK && i <= P_DEND) {            /* a drum track's own: its decay and tone (-1: Auto), its place */
+        const int k = (i - P_DTRK) % DP_N;
+        if ((k == DP_DECAY || k == DP_TONE) && v < 0) {
+            b[0] = 'A', b[1] = 'u', b[2] = 't', b[3] = 'o', b[4] = 0;
+            return;
+        }
+        if (k == DP_DECAY) {
+            fmt_unit(b, v, 0);
+            return;
+        }
+        if (k == DP_PAN) {
+            if (!v) {
+                const char *c = "Centre";
+                while ((*b++ = *c++))
+                    ;
+                return;
+            }
+            *b++ = v < 0 ? 'L' : 'R';
+            *b++ = ' ';
+            itoa_s(v < 0 ? -v : v, b);
+            return;
+        }
     }
     if (i == P_DRIFT) {
         int sec = (int)(drift_secs(v) + 0.5f);
@@ -227,6 +303,52 @@ uint32_t en_euclid(int k, int n, int rot)
         pos += gl[i];
     }
     return m;
+}
+
+/* what a machine's generated pattern is drawn from: its steps, its hits (at Hits 100: Hits scales them), its turn (-1 any) */
+static const struct { uint8_t s0, s1, h0, h1; int8_t turn; } GEN[DM_N] = {
+    {16, 16, 0, 0, 0},                           /* off */
+    {16, 16, 5, 8, 0},                           /* kick: the long bar, on the one */
+    {16, 16, 3, 5, 4},                           /* snare: turned onto the backbeat */
+    {8, 16, 6, 11, -1},                          /* metal: hats and cymbals, busy */
+    {5, 13, 3, 6, -1},                           /* FM and tone: odd lengths, to drift against the rest */
+    {5, 13, 3, 6, -1},
+    {7, 16, 2, 4, -1},                           /* noise: claps and shakes, few */
+};
+static uint32_t gen_next(uint32_t *st)
+{
+    *st = *st * 1664525u + 1013904223u;
+    return *st >> 8;
+}
+static int gen_range(uint32_t *st, int lo, int hi) { return hi > lo ? lo + (int)(gen_next(st) % (uint32_t)(hi - lo + 1)) : lo; }
+
+void en_generate(int16_t *p, uint32_t seed)
+{
+    int t;
+    p[P_DMODE] = 0;
+    for (t = 0; t < EN_NDRUM; t++) {
+        const int m = p[P_TRK(t, DP_MACH)];
+        uint32_t st = seed * 2654435761u ^ (uint32_t)(t + 1) * 0x9E3779B9u;
+        int n;
+        if (m <= DM_OFF || m >= DM_N)
+            continue;                            /* an Off track stays as it is */
+        gen_next(&st);
+        n = gen_range(&st, GEN[m].s0, GEN[m].s1);
+        p[P_TRK(t, DP_STEPS)] = (int16_t)n;
+        p[P_TRK(t, DP_GHITS)] = (int16_t)gen_range(&st, GEN[m].h0, GEN[m].h1 < n ? GEN[m].h1 : n);
+        p[P_TRK(t, DP_GTURN)] = (int16_t)(GEN[m].turn >= 0 ? GEN[m].turn % n : gen_range(&st, 0, n - 1));
+    }
+}
+
+int en_track_on(int16_t *p, int t)
+{
+    const int m = p[P_TRK(t, DP_MACH)], n = p[P_TRK(t, DP_STEPS)];
+    int k;
+    if (t < 0 || t >= EN_NDRUM || m <= DM_OFF || m >= DM_N || p[P_TRK(t, DP_GHITS)] > 0)
+        return 0;
+    k = (GEN[m].h0 + GEN[m].h1) / 2;
+    p[P_TRK(t, DP_GHITS)] = (int16_t)(k < n ? k : n);
+    return 1;
 }
 
 int en_scale(uint32_t pool, int *steps)
@@ -324,7 +446,7 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_TRIG };   /* at most 16 */
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_TRIG, C_STUTTER };   /* at most 16 */
 #define QN 512u                                /* a power of two; project_apply posts every param at once */
 _Static_assert(QN >= P_NPARAMS + 16u, "the command queue must hold a whole project_apply burst");
 static uint32_t q[QN];
@@ -348,6 +470,7 @@ void en_panic(void) { post(C_PANIC, 0, 0); }
 void en_clock(int msg) { post(C_CLOCK, msg, 0); }
 void en_regrow(void) { post(C_REGROW, 0, 0); }
 void en_trigger(int track, int vel) { post(C_TRIG, track, vel); }
+void en_stutter(int on) { post(C_STUTTER, on, 0); }
 
 /* -------------------------------------------------------------- state --- */
 volatile uint8_t en_playing, en_frozen, en_ext;
@@ -383,6 +506,19 @@ static uint32_t rnd(void)                       /* Marsaglia's xorshift (Xorshif
 }
 static float frand(void) { return (float)(rnd() >> 8) * (1.0f / 16777216.0f); }
 static int irand(int n) { return n > 0 ? (int)((rnd() >> 8) % (uint32_t)n) : 0; }
+/* the drums' own dice (xorshift as above): their living patterns do not stir the garden's, so a piece's loops and rests
+ * do not depend on how much the drums vary */
+static uint32_t drng = 0x2545F491u;
+static uint32_t drnd(void)
+{
+    uint32_t x = drng;
+    x = x ^ (x << 13);
+    x = x ^ (x >> 17);
+    drng = x ^ (x << 5);
+    return drng;
+}
+static float dfrand(void) { return (float)(drnd() >> 8) * (1.0f / 16777216.0f); }
+static int dirand(int n) { return n > 0 ? (int)((drnd() >> 8) % (uint32_t)n) : 0; }
 
 static void midi(uint32_t st, uint32_t d1, uint32_t d2)
 {
@@ -631,6 +767,12 @@ typedef struct {
 static drum_t drum[EN_NDRUM];
 static uint8_t drum_pos[EN_NDRUM];
 static uint32_t drum_pat[EN_NDRUM], drum_acc[EN_NDRUM];   /* a track's hits, and which of them are accents */
+/* the stutter (en_stutter): while held, every track that is on repeats its hit within a step, each to its own degree */
+static uint8_t stut_on;
+static uint32_t stut_t;                          /* sixteenths it has been held */
+static float stut_p[EN_NDRUM], stut_vel[EN_NDRUM], stut_dv[EN_NDRUM];   /* a track's degree, the velocity of its next repeat and its change */
+static int8_t stut_left[EN_NDRUM];               /* repeats still to come this step */
+static int32_t stut_gap[EN_NDRUM];               /* samples between them */
 static float pulse_vol, swing, hat_f = 0.9f, hat_open = 0.42f, choke_t = 0.02f;
 static float dr_lvl[EN_NDRUM], dr_pl[EN_NDRUM], dr_pr[EN_NDRUM], dr_rs[EN_NDRUM], dr_es[EN_NDRUM], dr_hf[EN_NDRUM];   /* P_TRK's, as the render uses them */
 static float step_len, pulse_left;               /* a sixteenth, in samples; to the next MIDI clock pulse */
@@ -867,11 +1009,28 @@ static void bell_ring(int l, int slot)
 }
 
 /* ---------------------------------------------------------------- pulse --- */
-static int drum_k[EN_NDRUM], drum_kb[EN_NDRUM], drum_rot[EN_NDRUM], pulse_rest;   /* rest: bars left */
+static int drum_k[EN_NDRUM], drum_kb[EN_NDRUM], pulse_rest;   /* rest: bars left */
+/* living patterns: a track's turn from its own (drum_off), which of its hits is the accent (drum_asel), and the ghosts of this bar */
+static int drum_off[EN_NDRUM], drum_asel[EN_NDRUM];
+static uint32_t drum_ghost[EN_NDRUM];
+
+static int popcount32(uint32_t x)
+{
+    int n = 0;
+    for (; x; x &= x - 1u)
+        n++;
+    return n;
+}
 
 static void drum_publish(int d)
 {
-    drum_pat[d] = en_euclid(drum_k[d], en_drum_len[d], drum_rot[d]);
+    const int n = en_drum_len[d];
+    uint32_t a = drum_pat[d] = en_euclid(drum_k[d], n, par[P_TRK(d, DP_GTURN)] + drum_off[d] + 16 * n);
+    int c = popcount32(a);
+    if (c > 1)
+        for (c = drum_asel[d] % c; c > 0; c--)
+            a &= a - 1u;                         /* the accent: the first hit of the bar, or the one it was moved to */
+    drum_acc[d] = a & (0u - a);
     en_drum_pat[d] = drum_pat[d];
 }
 
@@ -887,22 +1046,26 @@ static void drum_cfg(int d)
     dr_hf[d] = tone < 0 ? hat_f : 0.55f + 0.0070f * (float)tone;   /* a metal track's high-pass: Hats', or its own */
 }
 
+/* Hits 0 plays the drawn patterns (custom); above it the generated ones, Hits how many hits. Drum mode "Drawn" forces custom at any Hits */
+static int drums_custom(void) { return par[P_DMODE] || !par[P_HITS]; }
+
 static void drums_pattern(void)                 /* Hits (or the drawn patterns): the patterns' home */
 {
     int d;
+    const int custom = drums_custom();
     for (d = 0; d < EN_NDRUM; d++) {
         const int b = P_TRK(d, 0), n = par[b + DP_STEPS];
         const uint32_t all = (1u << n) - 1u;
         en_drum_len[d] = (uint8_t)n;
-        if (par[P_DMODE]) {                      /* drawn: the masks as they are (past the length, nothing) */
+        drum_ghost[d] = 0;
+        if (custom) {                            /* drawn: the masks as they are (past the length, nothing) */
             drum_kb[d] = drum_k[d] = 0;
             drum_pat[d] = (uint32_t)(par[b + DP_HHI] << 8 | par[b + DP_HLO]) & all;
             drum_acc[d] = (uint32_t)(par[b + DP_AHI] << 8 | par[b + DP_ALO]) & all;
             en_drum_pat[d] = drum_pat[d];
         } else {
             drum_kb[d] = drum_k[d] = (par[P_HITS] * par[b + DP_GHITS] + 50) / 100;
-            drum_rot[d] = par[b + DP_GTURN];
-            drum_acc[d] = 1u;                    /* the first step of the ring is the accent */
+            drum_off[d] = drum_asel[d] = 0;
             drum_publish(d);
         }
         if (drum_pos[d] >= n)
@@ -910,28 +1073,52 @@ static void drums_pattern(void)                 /* Hits (or the drawn patterns):
     }
 }
 
-static void drums_evolve(void)                  /* a bar: a pattern turns, or gains or loses a hit */
+/* A bar: the patterns live. Vary (0..100) is how much. Each bar a track may turn one step, gain or lose a hit, or move its
+ * accent, never far from where Hits and its own settings put it (and now and then it steps back); a ghost note, soft, may
+ * land on an empty step for the bar. A drawn pattern is played as drawn (only the hand's looseness, in tick). Vary 0: nothing moves. */
+static void drums_vary(void)
 {
-    int d, c = 0, n, i;
-    for (i = 0; i < EN_NDRUM; i++)
-        c += par[P_TRK(i, DP_GHITS)] > 0;        /* the tracks that have a generated pattern */
-    if (!c)
-        return;
-    c = irand(c);
-    for (d = 0; d < EN_NDRUM; d++)
-        if (par[P_TRK(d, DP_GHITS)] > 0 && c-- == 0)
-            break;
-    n = en_drum_len[d];
-    if (!drum_kb[d])
-        return;
-    if (frand() < 0.5f) {
-        drum_rot[d] = (drum_rot[d] + (frand() < 0.5f ? 1 : n - 1)) % n;
-    } else {
-        int k = drum_k[d] + (frand() < 0.5f ? 1 : -1);
-        if (k >= drum_kb[d] - 1 && k <= drum_kb[d] + 1 && k >= 1 && k <= n)
-            drum_k[d] = k;
+    const float v = (float)par[P_DVARY] * 0.01f;
+    const int lim = v > 0.7f ? 2 : 1;
+    int d;
+    for (d = 0; d < EN_NDRUM; d++) {
+        const int n = en_drum_len[d];
+        drum_ghost[d] = 0;                       /* last bar's ghosts are gone */
+        if (v <= 0.0f || drums_custom() || !par[P_TRK(d, DP_MACH)] || !drum_pat[d])
+            continue;                            /* (a drawn pattern is played as drawn) */
+        if (drum_kb[d]) {
+            if (dfrand() < v * 0.5f) {
+                int r = dirand(6);
+                if (r == 0 && (drum_k[d] != drum_kb[d] || drum_off[d])) {            /* back toward where it began */
+                    if (drum_off[d])
+                        drum_off[d] += drum_off[d] > 0 ? -1 : 1;
+                    else
+                        drum_k[d] += drum_k[d] < drum_kb[d] ? 1 : -1;
+                } else if (r <= 2) {
+                    const int o = drum_off[d] + (dfrand() < 0.5f ? 1 : -1);
+                    if (o >= -lim - 1 && o <= lim + 1)
+                        drum_off[d] = o;
+                } else if (r <= 4) {
+                    const int k = drum_k[d] + (dfrand() < 0.5f ? 1 : -1);
+                    if (k >= drum_kb[d] - lim && k <= drum_kb[d] + lim && k >= 1 && k < n)
+                        drum_k[d] = k;
+                } else {
+                    drum_asel[d] = dirand(popcount32(drum_pat[d]));
+                }
+                drum_publish(d);
+            }
+        }
+        if (dfrand() < v * 0.6f) {                /* a ghost: one in a quiet corner of the bar (two when Vary is high) */
+            int g = lim, tries = 6;
+            while (g-- > 0 && tries-- > 0) {
+                const int s = dirand(n);
+                if (!(drum_pat[d] >> s & 1u) && !(drum_ghost[d] >> s & 1u))
+                    drum_ghost[d] |= 1u << s;
+                else
+                    g++;
+            }
+        }
     }
-    drum_publish(d);
 }
 
 /* a hit: the track's machine starts. Its settings are read now; a: colour or noise, b: shape or the filter, as each needs */
@@ -1035,6 +1222,12 @@ static void drums_wait_step(int32_t k)          /* k samples went by: hits whose
         if (drum[d].wait > 0 && (drum[d].wait -= k) <= 0) {
             drum[d].wait = 0;
             drum_fire(d, drum[d].pend);
+            if (stut_left[d] > 0) {              /* a stutter's next repeat */
+                stut_left[d]--;
+                stut_vel[d] = fm_clampf(stut_vel[d] + stut_dv[d], 0.1f, 1.0f);
+                drum[d].wait = stut_gap[d];
+                drum[d].pend = stut_vel[d];
+            }
         }
 }
 
@@ -1044,7 +1237,7 @@ static void tick(void)
 {
     int d, l;
     const float pa = fm_clampf(1.0f + 1.3f * arcm, 0.3f, 1.15f);   /* the arc: the pulse fades (never out) */
-    if ((sixteenth & 15u) == 0u && par[P_DMODE]) {   /* drawn patterns play as drawn: no rests, no turns */
+    if ((sixteenth & 15u) == 0u && drums_custom()) {   /* drawn patterns play as drawn: no rests, no turns */
         pulse_rest = 0;
         en_pulse_rest = 0;
     } else if ((sixteenth & 15u) == 0u) {       /* a bar: Evolve's rests and turns */
@@ -1053,12 +1246,36 @@ static void tick(void)
         else if (frand() < evolve * 0.015f)
             pulse_rest = 2 + irand(3);           /* a short breath: 2 to 4 bars */
         en_pulse_rest = (uint8_t)(pulse_rest > 0);
-        if (frand() < evolve * 0.25f)
-            drums_evolve();
     }
+    if ((sixteenth & 15u) == 0u)
+        drums_vary();
+    if (stut_on)
+        stut_t++;
     for (d = 0; d < EN_NDRUM; d++) {
-        if (drum_pat[d] >> drum_pos[d] & 1u && !pulse_rest && par[P_TRK(d, DP_MACH)])
-            drum_hit(d, ((drum_acc[d] >> drum_pos[d] & 1u ? 0.95f : 0.6f) + 0.25f * frand()) * pa, (int)(sixteenth & 1u));
+        const float jit = 0.1f + 0.003f * (float)par[P_DVARY];       /* the hand's looseness grows with Vary */
+        if (stut_on && par[P_TRK(d, DP_MACH)] && drum[d].wait <= 0 &&
+            dfrand() < stut_p[d] * fm_minf(1.0f, 0.4f + 0.1f * (float)stut_t)) {
+            /* the stutter takes this step: a hit now and 1 to 3 repeats (halves, thirds or quarters of the step), louder or softer */
+            const int div = 2 + dirand(1 + (int)(stut_t / 4u > 2u ? 2u : stut_t / 4u));
+            const float v0 = (0.5f + 0.4f * dfrand()) * pa;
+            drum_fire(d, v0);
+            stut_left[d] = (int8_t)(div - 1);
+            stut_gap[d] = (int32_t)(step_len / (float)div);
+            stut_dv[d] = dfrand() < 0.5f ? 0.12f : -0.12f;
+            stut_vel[d] = v0;
+            if (stut_gap[d] > 0) {
+                drum[d].wait = stut_gap[d];
+                drum[d].pend = fm_clampf(v0 + stut_dv[d], 0.1f, 1.0f);
+                stut_vel[d] = drum[d].pend;
+            } else {
+                stut_left[d] = 0;
+            }
+        } else if (!pulse_rest && par[P_TRK(d, DP_MACH)]) {
+            if (drum_pat[d] >> drum_pos[d] & 1u)
+                drum_hit(d, ((drum_acc[d] >> drum_pos[d] & 1u ? 0.95f : 0.6f) + jit * frand()) * pa, (int)(sixteenth & 1u));
+            else if (drum_ghost[d] >> drum_pos[d] & 1u)
+                drum_hit(d, (0.22f + 0.12f * dfrand()) * pa, (int)(sixteenth & 1u));
+        }
         en_drum_pos[d] = drum_pos[d];
         if (++drum_pos[d] >= en_drum_len[d])
             drum_pos[d] = 0;
@@ -1628,11 +1845,24 @@ static void play_start(int from_top)
         midi(from_top ? 0xFA : 0xFB, 0, 0);
 }
 
+static void stutter_set(int on)
+{
+    int d;
+    stut_on = (uint8_t)(on != 0);
+    stut_t = 0;
+    for (d = 0; d < EN_NDRUM; d++) {
+        stut_left[d] = 0;                        /* (a repeat already on its way is the last) */
+        stut_p[d] = 0.35f + 0.65f * dfrand();    /* each track its own degree */
+    }
+}
+
 static void play_stop(void)
 {
     int d;
-    for (d = 0; d < EN_NDRUM; d++)
+    for (d = 0; d < EN_NDRUM; d++) {
         drum[d].wait = 0;                        /* a swung hit still waiting stays unplayed */
+        stut_left[d] = 0;
+    }
     en_playing = 0;
     pad_gate = 0.0f;
     if (!en_ext)
@@ -1674,6 +1904,9 @@ static void drain(void)
             rng ^= (uint32_t)(b & 0xFFFF) * 2654435761u;
             if (!rng)
                 rng = 1u;
+            drng ^= (uint32_t)(b & 0xFFFF) * 40503u;
+            if (!drng)
+                drng = 1u;
             break;
         case C_CLOCK:
             en_ext = 1;
@@ -1692,6 +1925,7 @@ static void drain(void)
             break;
         case C_PANIC: quiet(); break;
         case C_REGROW: regrow(); break;
+        case C_STUTTER: stutter_set(a); break;
         }
     }
 }

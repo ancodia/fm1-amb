@@ -5,6 +5,7 @@
  * its own -O2 unit). */
 #include "remote_core.c"
 #include "project.c"
+#include "voices.c"
 #include "ui.c"
 #include "remote.c"
 

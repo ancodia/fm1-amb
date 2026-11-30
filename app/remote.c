@@ -88,9 +88,48 @@ static void remote_tick(void)
     }
 }
 
-/* SysEx from USB: ours if F0 7D 41; the answer goes back at once */
 static uint8_t rc_reply[RC_MAX + 8];
 static rc_sets_t rc_sets;
+
+/* VOICES and VOICE (remote_core.c): the voice library over SysEx. The answer is built here, where the library is */
+static uint32_t remote_voices(uint8_t *o)
+{
+    const int kind = rc_sets.vkind;
+    uint32_t n = 0;
+    o[n++] = 0xF0, o[n++] = 0x7D, o[n++] = 0x41;
+    if (rc_sets.vcmd == 8) {                      /* VOICE: the entry into the layer (drum: the track); the entry as the library numbers it */
+        if (!voice_apply(kind, rc_sets.ventry, rc_sets.vtrack)) {
+            o[n++] = 0x7F, o[n++] = 3;
+        } else {
+            o[n++] = 8, o[n++] = (uint8_t)kind;
+            o[n++] = (uint8_t)(rc_sets.ventry >> 7 & 0x7F), o[n++] = (uint8_t)(rc_sets.ventry & 0x7F);
+            o[n++] = (uint8_t)rc_sets.vtrack;
+        }
+    } else {                                      /* VOICES: the names from START that fit */
+        const int total = voices_count(kind);
+        int i, cnt = 0, at;
+        uint32_t head;
+        o[n++] = 7, o[n++] = (uint8_t)kind;
+        o[n++] = (uint8_t)(total >> 7 & 0x7F), o[n++] = (uint8_t)(total & 0x7F);
+        o[n++] = (uint8_t)(rc_sets.ventry >> 7 & 0x7F), o[n++] = (uint8_t)(rc_sets.ventry & 0x7F);
+        head = n++;                               /* N, below */
+        for (i = rc_sets.ventry; i < total && cnt < 24; i++) {
+            char nm[VOICE_LABEL];
+            voice_label(kind, i, nm, VOICE_LABEL);
+            for (at = 0; nm[at]; at++)
+                ;
+            o[n++] = (uint8_t)at;
+            for (at = 0; nm[at]; at++)
+                o[n++] = (uint8_t)(nm[at] & 0x7F);
+            cnt++;
+        }
+        o[head] = (uint8_t)cnt;
+    }
+    o[n++] = 0xF7;
+    return n;
+}
+
+/* SysEx from USB: ours if F0 7D 41; the answer goes back at once */
 int app_sysex(const uint8_t *p, uint32_t n)
 {
     uint32_t out_n;
@@ -101,6 +140,10 @@ int app_sysex(const uint8_t *p, uint32_t n)
         remote_set(rc_sets.p[i], rc_sets.v[i]);
     if (rc_sets.trig >= 0)
         en_trigger(rc_sets.trig, rc_sets.trig_vel);
+    if (rc_sets.regen)
+        regenerate();
+    if (rc_sets.vcmd)
+        out_n = remote_voices(rc_reply);
     if (out_n)
         plat_sysex_send(rc_reply, out_n);
     return 1;

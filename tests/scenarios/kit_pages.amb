@@ -1,0 +1,104 @@
+# the pulse's pages (Pulse, Kit, Drum) and the layers' voice pages: SEL + OCT steps through a layer's pages, OCT alone is still the
+# bells' octave, SEL alone makes new patterns, SEL + the top row's first four keys mute the layers, a voice picked from the library
+# is copied into the layer
+wait 300
+tap SEQ
+expect view 7
+# SEL held, OCT+ taps: Kit, Drum, round to Pulse; OCT-: back round
+press SEL
+tap OCT+
+expect view 8
+tap OCT+
+expect view 9
+tap OCT+
+expect view 7
+tap OCT-
+expect view 9
+release SEL
+wait 100
+shot drum.png
+tap SEQ
+expect view 7
+# OCT alone: the bells' octave, and the page stays
+tap OCT+
+expect par21 1
+expect view 7
+tap OCT-
+expect par21 0
+# the SEL that stepped pages did not make new patterns
+expect par264 0
+# SEL alone: new patterns (the seed moves; every track that is on has its own)
+tap SEL
+expect par264 >0
+expect par129 0
+# Hits 0: the drawn patterns; SEL then brings Hits back up so what it made is heard
+spin K2 -100
+expect par7 0
+tap SEL
+expect par7 35
+# the Kit page: track 4 is off; Voice picks a machine (Off first, then the library), which switches it on with hits to play
+press SEL
+tap OCT+
+release SEL
+expect view 8
+spin K1 3
+expect par196 0
+spin K2 1
+expect par196 >0
+expect par216 >0
+wait 100
+shot kit_voice_list.png
+wait 1500
+shot kit_rest.png
+spin K1 -1
+wait 100
+shot kit_track.png
+spin K1 1
+# and Off again
+spin K2 -1
+expect par196 0
+# SEL + a top-row key mutes a layer, again unmutes; no note went in or out of the scale
+press SEL
+tapkey b0
+expect par125 1
+tapkey b0
+expect par125 0
+tapkey b3
+expect par128 1
+tapkey b3
+release SEL
+expect par128 0
+expect pool 0x6AD
+# the pad's voice page: Voices (the third piece's pad) is the library's third entry
+tap ENV
+expect view 1
+press SEL
+tap OCT+
+release SEL
+expect view 2
+spin K1 2
+expect par22 1
+expect par12 67
+wait 100
+shot padvoice.png
+tap ENV
+expect view 1
+# the editor's commands: VOICE takes a library entry into the pad (and says so), REGEN makes new patterns, VOICES of a kind that is not there is an error
+sysex_out
+sysex F0 7D 41 08 00 00 00 00 F7
+wait 50
+expect_sysex F0 7D 41 08 00 00 00 00 F7
+expect par22 0
+sysex F0 7D 41 08 00 00 02 00 F7
+wait 50
+expect par22 1
+sysex F0 7D 41 08 00 00 7F 00 F7
+wait 50
+expect_sysex F0 7D 41 7F 03 F7
+sysex F0 7D 41 07 09 00 00 F7
+wait 50
+expect_sysex F0 7D 41 7F 03 F7
+sysex F0 7D 41 06 F7
+wait 50
+expect_sysex F0 7D 41 06 F7
+expect par264 >0

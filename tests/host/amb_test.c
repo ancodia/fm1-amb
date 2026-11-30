@@ -200,6 +200,14 @@ static int map_main(int json)
                    p ? ",\n" : "", p, pi->name, rc_group(p), rc_global(p), rc_retired(p),
                    rc_cc_of(p) < 0 ? 127 : rc_cc_of(p), pi->lo, pi->hi, pi->def);
         }
+        printf("\n],\"pieces\":[\n");              /* the eight recipes, for the editor's simulated device (and its voice library) */
+        for (p = 0; p < EN_NPIECES; p++) {
+            int q;
+            printf("%s{\"name\":\"%s\",\"v\":[", p ? ",\n" : "", en_piece_name(p));
+            for (q = 0; q < P_NPARAMS; q++)
+                printf("%s%d", q ? "," : "", en_piece_value(p, q));
+            printf("]}");
+        }
         printf("\n]}\n");
         return 0;
     }
@@ -233,6 +241,23 @@ int main(int argc, char **argv)
                 for (r = 0; r < 16; r++)
                     h = (h ^ en_euclid(k, n, r)) * 16777619u;
         printf("%u\n", h);
+        return 0;
+    }
+    if (argc == 2 && !strcmp(argv[1], "--gen")) {      /* the new patterns for some seeds and machines (the editor's JS must draw the same) */
+        static const int M[2][EN_NDRUM] = {{1, 2, 3, 4, 5, 6}, {3, 0, 3, 1, 5, 2}};
+        int16_t pr[P_NPARAMS];
+        int seed, m, t, k;
+        for (seed = 0; seed < 50; seed++)
+            for (m = 0; m < 2; m++) {
+                for (k = 0; k < P_NPARAMS; k++)
+                    pr[k] = en_param_info(k)->def;
+                for (t = 0; t < EN_NDRUM; t++)
+                    pr[P_TRK(t, DP_MACH)] = (int16_t)M[m][t];
+                en_generate(pr, (uint32_t)seed);
+                for (t = 0; t < EN_NDRUM; t++)
+                    printf(M[m][t] ? "%d,%d,%d;" : "-;", pr[P_TRK(t, DP_STEPS)], pr[P_TRK(t, DP_GHITS)], pr[P_TRK(t, DP_GTURN)]);
+                printf("\n");
+            }
         return 0;
     }
     if (argc >= 3 && !strcmp(argv[1], "--kit"))
@@ -735,6 +760,74 @@ int main(int argc, char **argv)
             CHECK(rc_sysex(t1, 5, cur, o, &n, &sets) && sets.trig == 3 && sets.trig_vel == 90 && o[3] == 0x05 && o[4] == 3 && n == 6, "TRIG");
             CHECK(rc_sysex(t2, 5, cur, o, &n, &sets) && sets.trig == -1 && o[3] == 0x7F && o[4] == 3, "TRIG of a track that is not there");
         }
+    }
+
+    /* the drums' own life: a new set of patterns (en_generate) is repeatable and fits each machine, a track turned on plays,
+     * Hits 0 plays the drawn patterns, Vary 0 holds the patterns still and Vary 100 moves them, within bounds */
+    {
+        int16_t a[P_NPARAMS], b[P_NPARAMS];
+        int k, d, bar, moved, bad;
+        uint32_t first[EN_NDRUM];
+        for (k = 0; k < P_NPARAMS; k++)
+            a[k] = en_param_info(k)->def;
+        a[P_TRK(3, DP_MACH)] = DM_FM;
+        a[P_TRK(4, DP_MACH)] = DM_NOISE;              /* track 6 stays off */
+        memcpy(b, a, sizeof a);
+        en_generate(a, 7);
+        en_generate(b, 7);
+        CHECK(!memcmp(a, b, sizeof a), "en_generate: the same seed gives the same patterns");
+        en_generate(b, 8);
+        CHECK(memcmp(a, b, sizeof a), "en_generate: another seed gives other patterns");
+        for (d = 0, bad = 0; d < EN_NDRUM; d++) {
+            const int n = a[P_TRK(d, DP_STEPS)], g = a[P_TRK(d, DP_GHITS)];
+            if (a[P_TRK(d, DP_MACH)] == DM_OFF)
+                bad += n != 16 || g != en_param_info(P_TRK(d, DP_GHITS))->def;
+            else
+                bad += n < 3 || n > 16 || g < 1 || g > n || a[P_TRK(d, DP_GTURN)] >= n;
+        }
+        CHECK(!bad, "en_generate: %d tracks out of their ranges (off tracks are left alone)", bad);
+        a[P_TRK(5, DP_MACH)] = DM_TONE;
+        a[P_TRK(5, DP_GHITS)] = 0;
+        CHECK(en_track_on(a, 5) && a[P_TRK(5, DP_GHITS)] > 0 && !en_track_on(a, 5), "a track turned on gets hits (once)");
+
+        for (k = 0; k < P_NPARAMS; k++)
+            en_set(k, en_param_info(k)->def);
+        for (k = P_DTRK; k <= P_DEND; k++)
+            en_set(k, a[k]);
+        en_set(P_HITS, 70);
+        en_set(P_TEMPO, 120);
+        en_set(P_DVARY, 0);
+        en_play(1);
+        run(6.0f);
+        for (d = 0; d < EN_NDRUM; d++)
+            first[d] = en_drum_pat[d];
+        for (bar = 0, moved = 0; bar < 40; bar++) {
+            run(2.0f);
+            for (d = 0; d < EN_NDRUM; d++)
+                moved += en_drum_pat[d] != first[d];
+        }
+        CHECK(!moved, "Vary 0: the patterns moved %d times", moved);
+        en_set(P_DVARY, 100);
+        for (bar = 0, moved = 0, bad = 0; bar < 80; bar++) {
+            run(2.0f);
+            for (d = 0; d < EN_NDRUM; d++) {
+                int c = 0, c0 = 0;                    /* the hits now, and at the start: within two of it */
+                uint32_t x = en_drum_pat[d], y = first[d];
+                moved += x != y;
+                for (; x; x &= x - 1u)
+                    c++;
+                for (; y; y &= y - 1u)
+                    c0++;
+                bad += c0 && (c < c0 - 2 || c > c0 + 2);
+            }
+        }
+        CHECK(moved > 10, "Vary 100: the patterns moved only %d times in 80 bars", moved);
+        CHECK(!bad, "Vary 100: %d patterns strayed more than two hits from where they began", bad);
+        en_set(P_HITS, 0);
+        run(0.2f);
+        CHECK(en_drum_pat[0] == 0x1111u, "Hits 0 plays the drawn patterns (got %x)", (unsigned)en_drum_pat[0]);
+        en_play(0);
+        run(10.0f);
     }
 
     /* stop: the tails die away */
