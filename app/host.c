@@ -3,12 +3,67 @@
 /* AMB-1 in fm1-base's host simulator (host/plat_host.c, which includes app.c and so this): AMB-1's checks for
  * "expect", its command, a reboot and the screen reader's dump.
  *
- * AMB-1's checks: playing frozen view piece pool dirty sixteenths ext pad_level bass_level chordroot chordN loopnotes
+ * AMB-1's checks: menu_dups menu_missing (the menus' audit) playing frozen view piece pool dirty sixteenths ext pad_level bass_level chordroot chordN loopnotes
  * parN battery (fm1-base's own: store_writes clocks_out midi_out peak_db_max peak_db_min). Its commands: storev3 N
  * (the project as AMB-1 0.9 before the layer pages wrote it, format 3, the playing piece's Pad at N); storev4 N
  * (the same as format 4, which had 28 settings and no count); storev5 N (format 5 as it was before the drum kit: 129 settings, the
  * thump's decay at N); battery N (the
  * battery read as N, plat.h's plat_battery: -1..4; "battery off" the simulator's own, full). */
+
+/* the audit of the menus (menu_dups, menu_missing): how many pages show each setting. A knob that is a role of the drum track is its setting of
+ * track 0 (the sound's eight: when some machine has it). More than one page: a duplicate. A setting the editor's cards have (MENU_NEED, made by
+ * tools/gen_menu.mjs) or the track has, on no page: missing. */
+#undef MENU_WANT_TABLE
+#define MENU_WANT_AUDIT
+#include "menu.gen.h"
+static int audit_id(int k)
+{
+    static const struct { uint16_t role; uint8_t dp; } R[] = {{K_THITS, DP_GHITS}, {K_TSTEPS, DP_STEPS}, {K_TTURN, DP_GTURN}, {K_TCHOKE, DP_CHOKES},
+        {K_TLEVEL, DP_LEVEL}, {K_TPAN, DP_PAN}, {K_TREVERB, DP_REVERB}, {K_TECHO, DP_ECHO}, {K_TNOTE, DP_NOTE}};
+    unsigned i;
+    if (k < K_LEDS)
+        return k;
+    for (i = 0; i < sizeof R / sizeof R[0]; i++)
+        if (R[i].role == k)
+            return P_TRK(0, R[i].dp);
+    if (k >= K_TSND0 && k <= K_TSND7) {
+        int m;
+        for (m = 1; m < DM_N; m++)
+            if (MACH_LABEL[m][k - K_TSND0][0])
+                return P_TRK(0, DP_PITCH + k - K_TSND0);
+    }
+    return -1;
+}
+static int menu_audit(int which)
+{
+    static uint8_t cnt[P_NPARAMS];
+    int v, i, n = 0;
+    memset(cnt, 0, sizeof cnt);
+    for (v = 0; v < NVIEWS; v++)
+        for (i = 0; i < 4; i++) {
+            const int id = audit_id(view_knob(v, i));
+            if (id >= 0 && id < P_NPARAMS && cnt[id] < 255) {
+                if (cnt[id]++ == 1 && which == 0)
+                    printf("  menu: %s shown on more than one page (again on %s)\n", en_param_info(id)->name, view_name(v));
+            }
+        }
+    if (which == 0) {
+        for (i = 0; i < P_NPARAMS; i++)
+            n += cnt[i] > 1;
+        return n;
+    }
+    for (i = 0; i < (int)(sizeof MENU_NEED / sizeof MENU_NEED[0]); i++)
+        if (!cnt[MENU_NEED[i]]) {
+            printf("  menu: %s is on no page\n", en_param_info(MENU_NEED[i])->name);
+            n++;
+        }
+    for (i = DP_PITCH; i <= DP_GTURN; i++)
+        if (!cnt[P_TRK(0, i)] && i != DP_HLO && i != DP_HHI && i != DP_ALO && i != DP_AHI) {
+            printf("  menu: track setting %s is on no page\n", en_param_info(P_TRK(0, i))->name);
+            n++;
+        }
+    return n;
+}
 
 int app_expect(const char *what, int *got)
 {
@@ -19,6 +74,10 @@ int app_expect(const char *what, int *got)
         g = en_frozen;
     else if (!strcmp(what, "view"))
         g = ui.view;
+    else if (!strcmp(what, "menu_dups"))
+        g = menu_audit(0);
+    else if (!strcmp(what, "menu_missing"))
+        g = menu_audit(1);
     else if (!strcmp(what, "stutter"))
         g = ui.stutter;
     else if (!strcmp(what, "piece"))

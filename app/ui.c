@@ -17,23 +17,23 @@
 #include "menu.gen.h"                      /* MENU_NGEN: the pages made from the editor's cards (tools/gen_menu.mjs) */
 /* the pages: the panel's own (a button each for the layers; the rest under them), then the ones made from the editor's cards, so a
  * sound's every setting can be set here. SELECT moves along a level, SEL goes into a page's menu, SEL twice goes back up. */
-enum { V_GARDEN, V_PAD, V_PAD2, V_BELLS, V_BELLS2, V_BASS, V_BASS2, V_PULSE, V_KIT, V_DRUM, V_SPACE, V_GLITCH, V_SETUP,
+enum { V_GARDEN, V_PAD, V_PAD2, V_BELLS, V_BELLS2, V_BASS, V_BASS2, V_PULSE, V_KIT, V_DRUM, V_SPACE, V_SETUP,
        V_DSND1, V_DSND2, V_DMIX,                /* under Drum: the track's sound (what its machine has), and its mix */
        V_NHAND, NVIEWS = V_NHAND + MENU_NGEN };
-static const char *const VIEW_NAME[V_NHAND] = {"Song", "Pad", "Pad voice", "Bells", "Bell voice", "Bass", "Bass voice", "Drums", "Kit", "Drum",
-                                               "FX", "Glitch", "Setup", "Sound", "Sound 2", "Mix"};
+static const char *const VIEW_NAME[V_NHAND] = {"Song", "Pad", "Pad voice", "Bells", "Bell voice", "Bass", "Bass voice", "Drums", "Kit", "Pattern",
+                                               "FX", "Setup", "Sound", "Sound 2", "Mix"};
 /* each page's parent page (-1: a top level one) */
-static const int8_t VIEW_PARENT[V_NHAND] = {-1, -1, V_PAD, -1, V_BELLS, -1, V_BASS, -1, V_PULSE, V_KIT, -1, -1, -1, V_DRUM, V_DRUM, V_DRUM};
+static const int8_t VIEW_PARENT[V_NHAND] = {-1, -1, V_PAD, -1, V_BELLS, -1, V_BASS, -1, V_PULSE, V_KIT, -1, -1, V_DRUM, V_DRUM, V_DRUM};
 /* a layer's first page has its button; the others (VB_NONE) are reached through the menu (SEL), SELECT, or SEL and OCT+ / OCT- */
 #define VB_NONE 0xFFu
-static const uint8_t VIEW_BTN[V_NHAND] = {B_HOME, B_ENV, VB_NONE, B_ARP, VB_NONE, B_LFO, VB_NONE, B_SEQ, VB_NONE, VB_NONE, B_FX, VB_NONE, B_GLO,
+static const uint8_t VIEW_BTN[V_NHAND] = {B_HOME, B_ENV, VB_NONE, B_ARP, VB_NONE, B_LFO, VB_NONE, B_SEQ, VB_NONE, VB_NONE, B_FX, B_GLO,
                                           VB_NONE, VB_NONE, VB_NONE};
 /* the four knobs of each page: a parameter, or one of these; and what the knob is called there */
 enum { K_LEDS = 400, K_CPU, K_SPK, K_NONE,              /* the knobs that are not engine settings: above any setting the project can hold */
        K_TRACK, K_VPAD, K_VBELLS, K_VBASS, K_VDRUM,   /* the drum track being set up; a voice of the pad, bells, bass, or the track's */
-       K_THITS, K_TSTEPS, K_TPITCH, K_TDECAY, K_TLEVEL, K_TPAN,   /* the track's own settings, as P_TRK(track, ...) */
+       K_THITS, K_TSTEPS, K_TTURN, K_TCHOKE, K_TLEVEL, K_TPAN,   /* the track's own settings, as P_TRK(track, ...) */
        K_VTYPE,                                        /* the kind of drum (machine) the voice list is of: 0 all */
-       K_TREVERB, K_TECHO,
+       K_TREVERB, K_TECHO, K_TNOTE,
        K_TSND0, K_TSND7 = K_TSND0 + 7 };               /* the track's pitch, follow, decay, sweep, sweep time, colour, shape, tone: what each is depends on its machine */
 _Static_assert(PROJ_NPAR_MAX < K_LEDS, "a setting's number would be taken for a knob that is not one");
 /* what each of those eight is called for each machine ("": the machine has no such setting) */
@@ -48,38 +48,36 @@ static const char *const MACH_LABEL[DM_N][8] = {
 };
 #define MENU_WANT_TABLE
 static const uint16_t VIEW_KNOB[V_NHAND][4] = {
-    {P_TEMPO, P_EVOLVE, P_MOTION, P_DRIFT},
+    {P_TEMPO, P_DENSITY, P_EVOLVE, P_DRIFT},
     {P_PAD, P_SWELL, P_BRIGHT, P_PADTONE},
     {K_VPAD, P_PRISE, P_PFALL, P_PCUT},
-    {P_BELLS, P_DENSITY, P_BTONE, P_BOCT},
-    {K_VBELLS, P_BIDX0, P_BIDEC0, P_BRING},
+    {P_BELLS, P_BTONE, P_BOCT, P_BRING},
+    {K_VBELLS, P_BIDX0, P_BIDEC0, P_BIDXMAX},
     {P_BASS, P_BASSOCT, P_GLIDE, P_FIFTH},
     {K_VBASS, P_BFUND, P_BSUB, P_BREL},
     {P_PULSE, P_HITS, P_SWING, P_DVARY},
     {K_TRACK, K_VTYPE, K_VDRUM, K_THITS},
-    {K_TSTEPS, K_TPITCH, K_TDECAY, K_TLEVEL},
-    {P_ECHO, P_ETIME, P_REVERB, P_SIZE},
-    {P_STDEPTH, P_STRATE, P_STBUILD, P_STSTEP},
-    {P_ROOT, P_TUNE, K_SPK, K_LEDS},
+    {K_TSTEPS, K_TTURN, K_TCHOKE, K_TNOTE},
+    {P_ECHO, P_REVERB, P_SIZE, P_DRIVE},
+    {P_TUNE, P_CTLCH, K_SPK, K_LEDS},
     {K_TSND0, K_TSND0 + 1, K_TSND0 + 2, K_TSND0 + 3},
     {K_TSND0 + 4, K_TSND0 + 5, K_TSND0 + 6, K_TSND7},
     {K_TLEVEL, K_TPAN, K_TREVERB, K_TECHO},
 };
 #include "menu.gen.h"
 static const char *const KNOB_LABEL[V_NHAND][4] = {
-    {"Tempo", "Evolve", "Motion", "Drift"},
+    {"Tempo", "Density", "Evolve", "Drift"},
     {"Level", "Swell", "Bright", "Colour"},
     {"Voice", "Attack", "Release", "Cutoff"},
-    {"Level", "Density", "Tone", "Octave"},
-    {"Voice", "Index", "Idx decay", "Decay"},
+    {"Level", "Tone", "Octave", "Decay"},
+    {"Voice", "FM index", "Idx decay", "Strike"},
     {"Level", "Octave", "Glide", "Fifth"},
     {"Voice", "Sine", "Sub", "Release"},
     {"Level", "Hits", "Swing", "Vary"},
     {"Track", "Type", "Voice", "Hits"},
-    {"Steps", "Pitch", "Decay", "Level"},
-    {"Delay", "Delay time", "Reverb", "Size"},
-    {"Depth", "Rate", "Build", "Step"},
-    {"Root", "Tune", "Speaker", "Lights"},
+    {"Steps", "Turn", "Chokes", "MIDI note"},
+    {"Delay", "Reverb", "Size", "Drive"},
+    {"Tune", "Ctl ch", "Speaker", "Lights"},
     {"", "", "", ""},                            /* (the machine's own words: MACH_LABEL) */
     {"", "", "", ""},
     {"Level", "Pan", "Reverb", "Delay"},
@@ -90,17 +88,15 @@ static const char *const KNOB_HINT[V_NHAND][4] = {
     {0, 0, 0, 0},
     {0, 0, 0, 0},
     {"COPIES A PIECE'S PAD SOUND IN", "WHERE THE ATTACK ENDS", "WHERE THE RELEASE ENDS", "FILTER CUTOFF: LOW IS DARK"},
-    {0, 0, 0, 0},
-    {"COPIES A PIECE'S BELLS IN", "FM INDEX AT THE STRIKE", "HOW QUICKLY THE INDEX DECAYS", "HOW LONG THE BELLS DECAY"},
+    {0, 0, 0, "HOW LONG THE BELLS DECAY"},
+    {"COPIES A PIECE'S BELLS IN", "BRIGHTNESS ONCE THE BELL SETTLES", "HOW QUICKLY THE INDEX DECAYS", "EXTRA BRIGHTNESS IN THE STRIKE"},
     {0, 0, 0, 0},
     {"COPIES A PIECE'S BASS IN", "THE PURE LOW SINE", "THE OCTAVE BELOW IT", "HOW LONG IT TAILS OFF"},
     {0, "0 PLAYS YOUR DRAWN PATTERNS", "HOW LATE THE OFF BEATS LAND", "HOW MUCH PATTERNS MOVE"},
     {"WHICH DRUM YOU ARE SETTING UP", "THE KIND OF DRUM TO CHOOSE FROM", "COPIES A DRUM SOUND INTO IT", "MOST HITS IT PLAYS, AT HITS 100"},
-    {"THE LENGTH OF ITS LOOP", "THE NOTE IT PLAYS", "HOW LONG IT RINGS", "HOW LOUD THIS TRACK IS"},
-    {0, 0, 0, 0},
-    {0, 0, 0, 0},
-    {0, 0, "OFF: SOUND OVER USB ONLY (WHEN CONNECTED)", 0},
-    {0, 0, 0, 0},
+    {"THE LENGTH OF ITS LOOP", "HOW FAR THE GENERATED PATTERN TURNS", "A HIT HERE CUTS THIS TRACK SHORT", "THE NOTE IT SENDS ON CHANNEL 10"},
+    {"HOW MUCH IS SENT TO THE DELAY", "HOW MUCH IS SENT TO THE REVERB", "ALSO SETS THE TAILS ON AUTO", "GENTLE SATURATION ON THE WAY OUT"},
+    {0, "THE CHANNEL THE EDITOR AND YOUR DAW USE", "OFF: SOUND OVER USB ONLY (WHEN CONNECTED)", 0},
     {0, 0, 0, 0},
     {0, 0, 0, 0},
 };
@@ -276,13 +272,13 @@ static const char *mode_name(void)
 /* the Drum page's knobs are the chosen track's own settings */
 static int kres(int k)
 {
-    static const uint8_t DP[6] = {DP_GHITS, DP_STEPS, DP_PITCH, DP_DECAY, DP_LEVEL, DP_PAN};
+    static const uint8_t DP[6] = {DP_GHITS, DP_STEPS, DP_GTURN, DP_CHOKES, DP_LEVEL, DP_PAN};
     if (k >= K_TSND0 && k <= K_TSND7) {          /* the sound's eight: those the track's machine has */
         const int m = proj.par[P_TRK(ui.track, DP_MACH)];
         return MACH_LABEL[m < DM_N ? m : 0][k - K_TSND0][0] ? P_TRK(ui.track, DP_PITCH + k - K_TSND0) : K_NONE;
     }
-    if (k == K_TREVERB || k == K_TECHO)
-        return P_TRK(ui.track, k == K_TREVERB ? DP_REVERB : DP_ECHO);
+    if (k == K_TREVERB || k == K_TECHO || k == K_TNOTE)
+        return P_TRK(ui.track, k == K_TREVERB ? DP_REVERB : k == K_TECHO ? DP_ECHO : DP_NOTE);
     return k >= K_THITS && k <= K_TPAN ? P_TRK(ui.track, DP[k - K_THITS]) : k;
 }
 static int voice_kind(int k) { return k == K_VPAD ? VK_PAD : k == K_VBELLS ? VK_BELLS : k == K_VBASS ? VK_BASS : VK_DRUM; }

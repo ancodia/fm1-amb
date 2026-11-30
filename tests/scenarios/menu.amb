@@ -2,18 +2,16 @@
 wait 300
 tap SEQ
 expect view 7
-# the Drums' level: SELECT skips the pages below (Kit, Drum, ...) and goes on to FX, Glitch, Setup, and stops at the end
+# the Drums' level: SELECT skips the pages below (Kit, Pattern, ...) and goes on to FX, Setup, and stops at the end
 turn SELECT 1 100
 expect view 10
 turn SELECT 1 100
 expect view 11
 turn SELECT 1 100
-expect view 12
-turn SELECT 1 100
-expect view 12
-turn SELECT -3 100
+expect view 11
+turn SELECT -2 100
 expect view 7
-# SEL once: into the menu (Drums > Kit > Drum > Sound); where there is nothing below it stays
+# SEL once: into the menu (Drums > Groove ..., Kit > Pattern > Sound); where there is nothing below it stays
 tap SEL
 wait 600
 expect view 8
@@ -22,15 +20,15 @@ wait 600
 expect view 9
 tap SEL
 wait 600
-expect view 13
+expect view 12
 tap SEL
 wait 600
-expect view 13
-# Drum's pages: Sound, Sound 2, Mix; SELECT stops at the ends
+expect view 12
+# Pattern's pages: Sound, Sound 2, Mix; SELECT stops at the ends
 turn SELECT 5 100
-expect view 15
-turn SELECT -1 100
 expect view 14
+turn SELECT -1 100
+expect view 13
 # SEL twice: back up, a level a time
 tap SEL
 wait 100
@@ -66,29 +64,32 @@ tap SEL
 wait 600
 expect view 2
 turn SELECT 1 100
-expect view 22
+expect view 19
 spin K2 1
-expect par89 >0
+expect par90 >0
+turn SELECT 1 100
+expect view 20
+turn SELECT 1 100
+expect view 21
+turn SELECT 1 100
+expect view 22
 turn SELECT 1 100
 expect view 23
 turn SELECT 1 100
-expect view 24
-turn SELECT 1 100
-expect view 25
-turn SELECT 1 100
-expect view 26
-turn SELECT 1 100
-expect view 26
+expect view 23
 tap SEL
 wait 100
 tap SEL
 wait 600
 expect view 1
-# Glitch has no button: SELECT reaches it, and its knobs are the stutter's settings
+# Glitch has no button: it is the last page under FX, and its knobs are the stutter's settings
 tap FX
 expect view 10
-turn SELECT 1 100
-expect view 11
+tap SEL
+wait 600
+expect view 35
+turn SELECT 9 100
+expect view 40
 spin K1 -10
 expect par279 90
 # FX held: new patterns from any page, and the page stays
@@ -96,5 +97,5 @@ press FX
 wait 2200
 release FX
 wait 100
-expect view 11
+expect view 40
 expect par264 >0

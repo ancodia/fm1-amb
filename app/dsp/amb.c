@@ -239,6 +239,16 @@ void en_param_text(int i, int v, char *b)
             fmt_unit(b, v, 0);
             return;
         }
+        if (k == DP_CHOKES) {                    /* the track it cuts short */
+            if (!v) {
+                const char *c = "None";
+                while ((*b++ = *c++))
+                    ;
+            } else {
+                b[0] = 'T', b[1] = 'r', b[2] = 'k', b[3] = ' ', b[4] = (char)('0' + v), b[5] = 0;
+            }
+            return;
+        }
         if (k == DP_PAN) {
             if (!v) {
                 const char *c = "Centre";

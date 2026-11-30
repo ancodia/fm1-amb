@@ -3,7 +3,7 @@
 wait 200
 listen
 wait 100
-said Song page: Tempo 72, Evolve 35, Motion 50, Drift 39 seconds. Piece Garden, D Dorian, growing
+said Song page: Tempo 72, Density 40, Evolve 35, Drift 39 seconds. Piece Garden, D Dorian, growing
 # (the garden follows, queued: the chord, how far to the next, the scale from the root up)
 listen
 where
@@ -14,9 +14,9 @@ wait 300
 said Pad page: Level 60, Swell 60, Bright 40, Colour Rhodes
 tap GLO
 wait 300
-said Setup page: Root D, Tune 0, Speaker On, Lights On
+said Setup page: Tune 0, Ctl ch 16, Speaker On, Lights On
 # a knob: its name and value, once it settles
-spin K2 3
+spin K1 3
 wait 300
 said Tune +3
 spin K4 1
@@ -27,13 +27,10 @@ wait 300
 # SELECT turns the pages
 turn SELECT -1
 wait 300
-said Glitch page: Depth 100, Rate Auto, Build 6, Step 12
-turn SELECT -1
+said FX page: Delay 45, Reverb 65, Size 80, Drive 36
+spin K3 -1
 wait 300
-said FX page: Delay 45, Delay time 1 bar, Reverb 65, Size 80
-spin K2 -1
-wait 300
-said Delay time 1/2.
+said Size 79
 tap HOME
 wait 300
 said Song page
@@ -122,4 +119,4 @@ wait 1000
 said Tempo 74
 # WHERE: everything again
 where
-said Song page: Tempo 74, Evolve 35, Motion 50, Drift 1 minute 8 seconds. Piece Garden, D Dorian, resting
+said Song page: Tempo 74, Density 40, Evolve 35, Drift 1 minute 8 seconds. Piece Garden, D Dorian, resting

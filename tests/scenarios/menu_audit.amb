@@ -1,0 +1,3 @@
+# every setting is on one page of the device's menus, and every setting of the editor's cards is on a page
+expect menu_dups == 0
+expect menu_missing == 0

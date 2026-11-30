@@ -159,7 +159,7 @@ spin K4 -40
 expect par104 200
 wait 100
 shot cut.png
-# the Drum page: Decay steps by size, and Auto (-1) is below the lowest; its arc is a plain one, not a pan's
+# the Drum page's Sound page: Decay steps by size, and Auto (-1) is below the lowest; its arc is a plain one, not a pan's
 tap SEQ
 expect view 7
 press SEL
@@ -170,6 +170,9 @@ press SEL
 tap OCT+
 release SEL
 expect view 9
+tap SEL
+wait 600
+expect view 12
 spin K3 1
 expect par133 480
 spin K3 -60
@@ -181,12 +184,9 @@ expect par133 10
 spin K3 40
 wait 100
 shot decay.png
-# the Drum page's Mix page (under Sound and Sound 2): the track's Pan
-tap SEL
-wait 600
-expect view 13
+# the Mix page (after Sound and Sound 2): the track's Pan
 turn SELECT 2 100
-expect view 15
+expect view 14
 spin K2 -3
 expect par140 -3
 wait 100
@@ -203,7 +203,7 @@ expect view 0
 press SEL
 tap OCT-
 release SEL
-expect view 50
+expect view 43
 press SEL
 tap OCT+
 release SEL
