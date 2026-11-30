@@ -152,7 +152,7 @@ export const voiceSettings = (t, m) => Object.entries(MACHINE_INFO[m].voice || {
 export function renderKit(host, a) {
   const { el, icon, put, val, reg } = a;
   let sel = 1, dispose = null;
-  const heads = [], mutedAt = new Array(NTRACKS + 1).fill(null);
+  const heads = [];
   host.classList.add("kit");
   const writeMasks = (t, hits, acc) => { put(`T${t} hits lo`, hits & 255); put(`T${t} hits hi`, hits >> 8); put(`T${t} acc lo`, acc & 255); put(`T${t} acc hi`, acc >> 8); };
   const copyGenerated = () => { put("Drum mode", 1); for (let t = 1; t <= NTRACKS; t++) { const p = pattern(val, t, false); writeMasks(t, p.hits, p.acc); } };
@@ -182,8 +182,8 @@ export function renderKit(host, a) {
   for (let t = 1; t <= NTRACKS; t++) {
     const row = el("div", "kit-row"), head = el("button", "kit-head"), cs = [], steps = el("div", "kit-steps");
     head.type = "button"; head.onclick = () => { sel = t; drawSel(); soundCard(); };
-    const mute = el("button", "kit-mute"); mute.type = "button"; mute.title = "Mute this track (sets its level to 0, and back)";
-    mute.onclick = () => { if (mutedAt[t] == null) { mutedAt[t] = val(`T${t} level`); put(`T${t} level`, 0); } else { put(`T${t} level`, mutedAt[t] || 60); mutedAt[t] = null; } };
+    const mute = el("button", "kit-mute"); mute.type = "button"; mute.title = "Mute this track (on the FM-1: hold SEL and ENV and press its top-row key). Not saved with the piece.";
+    mute.onclick = () => put(`T${t} mute`, val(`T${t} mute`) ? 0 : 1);
     for (let s = 0; s < 16; s++) {
       const b = el("button", "kit-cell"); b.type = "button"; b.setAttribute("aria-label", `Track ${t} step ${s + 1}`);
       b.onclick = () => {
@@ -208,9 +208,9 @@ export function renderKit(host, a) {
       cs.forEach((b, s) => { const hit = (p.hits >> s) & 1, ac = (p.acc >> s) & 1; b.dataset.s = s >= p.len ? "x" : hit ? (ac ? "2" : "1") : "0"; b.disabled = s >= p.len; b.classList.toggle("beat", s % 4 === 0); });
       n.textContent = p.len + (p.len === 1 ? " step" : " steps");
       head.innerHTML = icon(MACH_ICON[m], 18) + `<b>${t}</b><span>${MACHINES[m]}</span>`;
-      const muted = val(`T${t} level`) === 0; mute.innerHTML = icon(muted ? "muted" : "speaker", 15); mute.setAttribute("aria-pressed", String(muted));
+      const muted = val(`T${t} mute`) === 1; mute.innerHTML = icon(muted ? "muted" : "speaker", 15); mute.setAttribute("aria-pressed", String(muted));
     };
-    for (const f of ["machine", "steps", "hits lo", "hits hi", "acc lo", "acc hi", "gen hits", "gen turn", "level"]) reg(`T${t} ${f}`, draw);
+    for (const f of ["machine", "steps", "hits lo", "hits hi", "acc lo", "acc hi", "gen hits", "gen turn", "mute"]) reg(`T${t} ${f}`, draw);
     reg("Drum mode", draw); reg("Hits", draw);
   }
   host.append(grid);

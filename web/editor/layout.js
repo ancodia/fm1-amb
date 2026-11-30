@@ -54,7 +54,7 @@ export const AUTO = new Set(["Echo fb", "Plate dec"]);
 // The drum kit's settings: "T1 machine" .. "T6 gen turn" (kit.js draws them, as a step grid and a sound card)
 export const KIT_FIELDS = ["machine", "pitch", "follow", "decay", "sweep", "sweep t", "colour", "shape", "tone", "level", "pan", "reverb", "echo",
   "chokes", "note", "hits lo", "hits hi", "acc lo", "acc hi", "steps", "gen hits", "gen turn"];
-export const KIT_NAMES = ["Drum mode", "Drum seed", ...[1, 2, 3, 4, 5, 6].flatMap((t) => KIT_FIELDS.map((f) => `T${t} ${f}`))];
+export const KIT_NAMES = ["Drum mode", "Drum seed", ...[1, 2, 3, 4, 5, 6].map((t) => `T${t} mute`), ...[1, 2, 3, 4, 5, 6].flatMap((t) => KIT_FIELDS.map((f) => `T${t} ${f}`))];
 
 // c(name, label, fmt, help)
 const c = (n, l, f, h, o) => ({ n, l, f, h, o });

@@ -83,6 +83,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Audio out", 0, 1, 0},
     {"Drum vary", 0, 100, 35}, {"Drum seed", 0, 9999, 0},
     {"Fade in", 0, 32, 8},
+    {"T1 mute", 0, 1, 0}, {"T2 mute", 0, 1, 0}, {"T3 mute", 0, 1, 0}, {"T4 mute", 0, 1, 0}, {"T5 mute", 0, 1, 0}, {"T6 mute", 0, 1, 0},
 };
 static const char *const MACHINE_NAME[DM_N] = {"Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"};
 const char *en_machine_name(int m) { return MACHINE_NAME[(unsigned)m < DM_N ? m : 0]; }
@@ -1276,7 +1277,7 @@ static void tick(void)
     for (d = 0; d < EN_NDRUM; d++) {
         const float ge = enter_g(0.15f + 0.5f * (float)d / (float)EN_NDRUM, 0.35f), pd = pa * ge;   /* a track comes in in its turn */
         const float jit = 0.1f + 0.003f * (float)par[P_DVARY];       /* the hand's looseness grows with Vary */
-        if (stut_on && ge >= 0.02f && par[P_TRK(d, DP_MACH)] && drum[d].wait <= 0 &&
+        if (stut_on && ge >= 0.02f && !par[P_DMUTE + d] && par[P_TRK(d, DP_MACH)] && drum[d].wait <= 0 &&
             dfrand() < stut_p[d] * fm_minf(1.0f, 0.4f + 0.1f * (float)stut_t)) {
             /* the stutter takes this step: a hit now and 1 to 3 repeats (halves, thirds or quarters of the step), louder or softer */
             const int div = 2 + dirand(1 + (int)(stut_t / 4u > 2u ? 2u : stut_t / 4u));
@@ -1293,7 +1294,7 @@ static void tick(void)
             } else {
                 stut_left[d] = 0;
             }
-        } else if (!pulse_rest && ge >= 0.02f && par[P_TRK(d, DP_MACH)]) {
+        } else if (!pulse_rest && ge >= 0.02f && !par[P_DMUTE + d] && par[P_TRK(d, DP_MACH)]) {
             if (drum_pat[d] >> drum_pos[d] & 1u)
                 drum_hit(d, ((drum_acc[d] >> drum_pos[d] & 1u ? 0.95f : 0.6f) + jit * frand()) * pd, (int)(sixteenth & 1u));
             else if (drum_ghost[d] >> drum_pos[d] & 1u)

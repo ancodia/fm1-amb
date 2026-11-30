@@ -54,13 +54,14 @@ for (const [n, f] of ctls) {
   if (CHOICE[f]) check(CHOICE[f].length === p.hi - p.lo + 1, `${n}: ${CHOICE[f].length} choices for ${p.lo}..${p.hi}`);
 }
 check(table.params.filter((p) => /^Mute /.test(p.name)).every((p) => p.global), "the mutes are the player's, not a piece's");
+check(table.params.filter((p) => /^T\d mute$/.test(p.name)).length === 6 && table.params.filter((p) => /^T\d mute$/.test(p.name)).every((p) => p.global), "the drum tracks' mutes are the player's too");
 
 // the drum kit
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { euclid, pattern, fromString, KITS, kitSettings, MACHINES, MACHINE_INFO, voiceSettings, NTRACKS, COMMON, TRACK_NOTE } from "../../web/editor/kit.js";
 import { KIT_NAMES, KIT_FIELDS } from "../../web/editor/layout.js";
-check(KIT_NAMES.length === 2 + NTRACKS * KIT_FIELDS.length && KIT_NAMES.every((n) => byName.has(n)), "every kit setting is in the firmware's table");
+check(KIT_NAMES.length === 8 + NTRACKS * KIT_FIELDS.length && KIT_NAMES.every((n) => byName.has(n)), "every kit setting is in the firmware's table");
 check(table.params.filter((p) => p.retired).length === 9, "nine settings are retired (the thump's and hats' own)");
 if (existsSync("app/build/tests/amb_test")) {
   const want = +execFileSync("app/build/tests/amb_test", ["--euclid"]).toString().trim();

@@ -479,6 +479,14 @@ static void mute_layer(int l)                    /* SEL + a key of the top row, 
     say(LAYER[l], proj.par[P_MPAD + l] ? "MUTED" : "ON");
 }
 
+static void mute_track(int t)                    /* a drum track's mute (not saved) */
+{
+    char n[8] = "TRACK 1";
+    n[6] = (char)('1' + t);
+    knob_set(P_DMUTE + t, !proj.par[P_DMUTE + t]);
+    say(n, proj.par[P_DMUTE + t] ? "MUTED" : "ON");
+}
+
 static void button(int b)
 {
     int v;
@@ -614,16 +622,26 @@ static void input(void)
     ui.keys = keys;
     for (i = 0; i < NKEYS; i++)
         if ((ch & keys) >> i & 1u) {
-            static const int8_t TOP[NKEYS] = {-1, 0, -1, 1, -1, 2, -1, -1, 3};   /* the top row's first four keys (F#3, G#3, A#3, C#4) */
-            if (btn >> B_SEL & 1u) {             /* with SEL held, those four mute the layers; nothing else is played */
-                if (i < 9u && TOP[i] >= 0) {     /* the first press opens the layer's pages, the next (SEL still held) mutes it */
+            /* the top row's black keys (F#3 G#3 A#3 C#4 | D#4 F#4 G#4 A#4 C#5 D#5): the first four are the layers, the next six the drum tracks */
+            static const int8_t TOP[NKEYS] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -1, -1, 5, -1, 6, -1, 7, -1, -1, 8, -1, 9, -1, -1, -1, -1};
+            if (btn >> B_SEL & 1u) {             /* with SEL held, those keys open (and with ENV too, mute); nothing else is played */
+                const int mute = btn >> B_ENV & 1u;
+                if (TOP[i] >= 4) {               /* a drum track: opens its Kit page, selected; with ENV, its mute */
+                    const int t = TOP[i] - 4;
+                    if (mute) {
+                        mute_track(t);
+                    } else {
+                        ui.track = (uint8_t)t;
+                        set_view(V_KIT);
+                    }
+                } else if (TOP[i] >= 0) {        /* a layer: opens its pages; with ENV, its mute */
                     static const uint8_t FIRST[4] = {V_PAD, V_BELLS, V_BASS, V_PULSE};
-                    if (view_first(ui.view) == FIRST[TOP[i]])
+                    if (mute)
                         mute_layer(TOP[i]);
                     else
                         set_view(FIRST[TOP[i]]);
                 }
-                ui.btn_used |= 1u << B_SEL;
+                ui.btn_used |= 1u << B_SEL | (uint32_t)mute << B_ENV;   /* (ENV's release then does not open the Pad page) */
             } else {
                 toggle_note((int)((5u + i) % 12u));  /* key 0 is F3 */
             }
@@ -1117,6 +1135,7 @@ static void draw_kit(void)
         const uint16_t ink = sel ? K_TEXT : on ? K_DIM : K_LINE;
         char n[2] = {(char)('1' + d), 0};
         int32_t x, s, lv;
+        const int mut = proj.par[P_DMUTE + d];
         if (sel)
             cv_round(2, y - 1, 236, 19, 5, K_PANEL);
         cv_text(10, y + 1, &FONT_S, n, sel ? K_ACC : ink);
@@ -1126,11 +1145,15 @@ static void draw_kit(void)
         for (s = 0, x = 84; s < en_drum_len[d]; s++, x += 8) {
             const int cur = en_playing && s == en_drum_pos[d];
             if (en_drum_pat[d] >> s & 1u)
-                cv_round(x, y + 3, 6, 11, 2, en_pulse_rest ? K_LINE : cur ? K_TEXT : K_PULSE);
+                cv_round(x, y + 3, 6, 11, 2, en_pulse_rest || mut ? K_LINE : cur ? K_TEXT : K_PULSE);
             else
                 cv_rect(x + 2, y + 8, 3, 3, cur ? K_DIM : K_LINE);
         }
         lv = (int32_t)proj.par[P_TRK(d, DP_LEVEL)] * 20 / 200;
+        if (mut) {
+            cv_text(214, y + 1, &FONT_XS, "mute", K_DIM);
+            continue;
+        }
         cv_rect(216, y + 8, 20, 3, K_LINE);
         if (lv > 0)
             cv_rect(216, y + 8, lv, 3, sel ? K_ACC : K_DIM);

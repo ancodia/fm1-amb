@@ -698,6 +698,18 @@ int main(int argc, char **argv)
             bad_note += r->note[k] != 36 && r->note[k] != 42 && r->note[k] != 46;
         CHECK(r->n > 20 && !bad_note, "generated drums: %d notes, %d not the thump or hats", r->n, bad_note);
 
+        /* a drum track muted plays nothing (the others go on), stuttering or not */
+        {
+            int ks, c36 = 0, c_other = 0;
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=1 9999=1", P_DMODE, P_HITS, P_DMUTE);
+            r = kit_run(self, 12, a, &KA);
+            for (ks = 0; ks < r->n; ks++) {
+                c36 += r->note[ks] == 36;
+                c_other += r->note[ks] != 36;
+            }
+            CHECK(c36 == 0 && c_other > 10, "a muted track plays nothing: %d notes from it, %d from the others", c36, c_other);
+        }
+
         /* the stutter: held, the tracks that are on repeat their hits (more notes, each from a track that is on, within the step's
          * length), each to its own degree; the volume stays in bounds; not held, the patterns are as they were */
         {

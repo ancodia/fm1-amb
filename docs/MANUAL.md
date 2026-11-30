@@ -316,10 +316,16 @@ garden is growing, and GLO's usual job (the Setup page) is not done.
 
 #### SEL and the top keys: pages and mutes
 
-Hold **SEL** and press one of the first four keys of the top row (F♯3, G♯3, A♯3, C♯4): the first
-press opens the pad's, bells', bass's or pulse's pages. Press the same key again, with SEL still held,
-and that layer is muted; again, and it is back. The keys play no note while SEL is held, and the mutes
-are not saved with the piece.
+Hold **SEL** and press the keys of the top row (the black keys, from F♯3):
+
+- **The first four** (F♯3, G♯3, A♯3, C♯4) are the pad, bells, bass and pulse. SEL and a key open that
+  layer's pages.
+- **The next six** (D♯4, F♯4, G♯4, A♯4, C♯5, D♯5) are the six drum tracks. SEL and a key open the Kit page with
+  that track selected and highlighted, ready to set up.
+- Hold **SEL and ENV** together and press one of those keys to **mute** that layer or drum track
+  ("mute" shows on a track's row); press it again to bring it back.
+
+The keys play no note while SEL is held, and mutes are not saved with the piece.
 
 ### FX: Space
 
