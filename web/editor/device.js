@@ -115,14 +115,26 @@ export class Native extends Midi {
 }
 
 export async function connect() {
-  if (!navigator.requestMIDIAccess) throw new Error("This browser has no Web MIDI (use Chrome or Edge).");
-  const acc = await navigator.requestMIDIAccess({ sysex: true });
+  if (!navigator.requestMIDIAccess) throw new Error("This browser has no Web MIDI. Use Chrome or Edge (on Android, Chrome; an iPhone's browsers have none).");
+  let acc;
+  try { acc = await navigator.requestMIDIAccess({ sysex: true }); }
+  catch (e) { throw new Error("MIDI was not allowed. Allow \"MIDI devices\" for this site in the browser's site settings, then try again."); }
   // The FM-1 has two USB MIDI ports: the first is a DAW's (notes, clock), the second ("MIDI 2") is for this editor, so a DAW can hold
-  // the first at the same time. Older firmware has one: take it.
-  const pick = (m) => { const all = [...m.values()].filter((p) => /fm-?1|amb/i.test(p.name)); return all.find((p) => /midi 2|editor/i.test(p.name)) || all[0]; };
-  const inp = pick(acc.inputs), out = pick(acc.outputs);
-  if (!inp || !out) throw new Error("No FM-1 found. Plug it in over USB, then try again.");
-  return new Midi(inp, out);
+  // the first at the same time. Older firmware has one. A phone may name the ports differently (or not at all), so the likely ports are
+  // asked in turn: the one that answers HELLO is the editor's.
+  const like = (l) => { const m = l.filter((p) => /fm-?1|amb/i.test(p.name)); return m.length ? m : l; };
+  const rank = (p) => (/midi 2|editor/i.test(p.name) ? 0 : 1);
+  const ins = like([...acc.inputs.values()]), outs = like([...acc.outputs.values()]).sort((a, b) => rank(a) - rank(b));
+  if (!ins.length || !outs.length) throw new Error("No FM-1 found. Plug it in over USB with a data cable (on a phone, USB-C with OTG, allowed for this app), then try again.");
+  for (const out of outs) {
+    const inp = await new Promise((res) => {
+      const t = setTimeout(() => { for (const i of ins) i.onmidimessage = null; res(null); }, 700);
+      for (const i of ins) i.onmidimessage = (e) => { if (e.data[0] === 0xF0 && e.data[3] === 1) { clearTimeout(t); for (const k of ins) k.onmidimessage = null; res(i); } };
+      try { out.send(P.hello()); } catch (_) { clearTimeout(t); res(null); }
+    });
+    if (inp) return new Midi(inp, out);
+  }
+  throw new Error("The FM-1 did not answer on any MIDI port. Is it the AMB-1 firmware? Unplug it, plug it in again and retry.");
 }
 
 // Read the whole table from the device (HELLO, then INFO for each setting), as the editor builds its controls from it.

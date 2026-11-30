@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MPL-2.0
+# The web editor (web/editor, static files) on GitHub Pages: https://<owner>.github.io/<repo>/. It talks to the FM-1 over Web MIDI
+# (Chrome or Edge; Chrome on Android with the FM-1 on the phone's USB-C).
+name: Editor on GitHub Pages
+
+on:
+  push:
+    branches: [main, remote-control]
+    paths: ['web/editor/**', '.github/workflows/editor-pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The editor's tests
+        run: node tests/host/editor_test.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/editor
+      - id: deployment
+        uses: actions/deploy-pages@v4

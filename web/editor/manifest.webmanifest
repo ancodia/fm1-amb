@@ -1,0 +1,15 @@
+{
+  "name": "AMB-1 editor",
+  "short_name": "AMB-1",
+  "description": "Edit the AMB-1 on an FM-1 over USB (Web MIDI).",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d0f10",
+  "theme_color": "#131616",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

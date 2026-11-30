@@ -309,7 +309,7 @@ async function open(d) {
     sel.value = table.piece ?? 0; showPieces();                         // the piece playing on the device
     d.onPiece = (n) => { sel.value = n; showPieces(); clearHistory(); reloadValues(); };   // chosen on the panel: the settings are the new piece's
     L.stop(); $("#listen").hidden = d instanceof Sim || d instanceof Native; listenUi(); $("#conn").hidden = true; $("#tools").hidden = false; $("#body").hidden = false;
-    rail(); mixer(); show(current);
+    rail(); mixer(); show(current); keepAwake();
     status(`${d.name}: ${table.params.length} settings.` + (table.version < 2 ? " This firmware is older than the editor: install the latest for the drum kit." : ""));
   } catch (e) { status(e.message, true); }
 }
@@ -324,6 +324,13 @@ $("#connect").innerHTML = icon("plug", 18) + "Connect FM-1";
 for (const [id, ic, t] of [["save", "save", "Save piece"], ["loadb", "load", "Load piece"], ["reset", "reset", "Clear piece"]]) { $("#" + id).innerHTML = icon(ic, 16) + `<span class="t">${t}</span>`; $("#" + id).title = t; }
 $("#connect").onclick = async () => { try { await open(await connect()); } catch (e) { status(e.message, true); } };
 $("#sim").onclick = async () => { const t = await (await fetch("params.json")).json(); const d = new Sim(t); window.sim = d; await open(d); };
+// the phone's Mix toggle (the strips take a third of a small screen), the screen kept awake while editing, and the installable copy
+$("#mixt").innerHTML = icon("speaker", 16) + `<span class="t">Mix</span>`;
+$("#mixt").onclick = () => { const o = document.body.classList.toggle("mixopen"); $("#mixt").setAttribute("aria-expanded", String(o)); };
+let wake = null;
+async function keepAwake() { try { if (navigator.wakeLock && document.visibilityState === "visible" && table) wake = await navigator.wakeLock.request("screen"); } catch (_) {} }
+document.addEventListener("visibilitychange", keepAwake);
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 $("#undo").innerHTML = icon("undo", 16) + `<span class="t">Undo</span>`; $("#redo").innerHTML = icon("redo", 16) + `<span class="t">Redo</span>`; $("#undo").title = "Undo (Ctrl+Z)"; $("#redo").title = "Redo (Ctrl+Shift+Z)";
 $("#undo").onclick = undo; $("#redo").onclick = redo;
 document.addEventListener("keydown", (e) => {                 // Ctrl or Cmd + Z undoes; with Shift (or Y) redoes. Text fields keep their own.
