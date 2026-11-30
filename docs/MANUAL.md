@@ -380,6 +380,21 @@ the box only the drums stutter, as ever. The bells re-strike their last note in 
 the bass and the pad, which hold their notes, are chopped open and shut at the same divisions, so
 a drone is re-struck in rolls. Depth, Rate, Build-up and Velocity step apply to them all.
 
+#### Your own sounds
+
+Every sound control of a layer is in the editor, and the sound as it is now can be kept in the FM-1:
+in the editor's layer card (Pad, Bells, Bass: the Sound card; Drums: a track's sound card) **My sounds** has
+a name box and **Save as new**, **Save over**, **Rename** and **Delete**; pick a saved sound in the list to
+put it into the layer. A saved sound is a voice like the pieces' own: it is listed first in the Preset
+list and on the panel's Voice knob (SEL + OCT on the layer, or the Voice knob on its Voice page), and
+a drum's can be put on any track, with its tone and crush. Up to 32 of each kind, 96 in all. They are
+not part of a piece: a piece change leaves them. Saving takes a moment, during which the sound stops.
+
+The sound controls added for this: the pad's **Vowels** (where the colour sweep starts and ends, and a vibrato), the
+bass's **Wave** (sine, triangle, saw, square) and **Filter** (cutoff, resonance, how far the note opens it, drive),
+the bells' **Op 3** (a third operator and a noise burst on the strike) and, for each drum track, **Track FX**
+(a low-pass or high-pass, and crush). They all start where the old sound was.
+
 #### The drum keys: SEL opens, EDIT mutes
 
 The first six black keys (F♯3, G♯3, A♯3, C♯4, D♯4, F♯4) are the six drum tracks.

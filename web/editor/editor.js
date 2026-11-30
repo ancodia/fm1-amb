@@ -154,15 +154,55 @@ function loopTable(color) {
 }
 
 const version3 = () => table.version >= 3;
+const version4 = () => table.version >= 4;
+// "My sounds" for a layer (kind 0 pad, 1 bells, 2 bass, 3 a drum track): the sound as it is now saved in the device under a name (new, or over
+// the one chosen), or a saved one chosen, renamed, deleted. onChange: the lists that name them are drawn again
+function userRow(kind, track, color, onChange = () => {}) {
+  const box = el("div", "usounds"); box.style.setProperty("--c", `var(${color})`);
+  const sel = el("select"), name = el("input"), btn = (t, h) => { const b = el("button", "quiet", t); b.type = "button"; b.title = h; return b; };
+  const save = btn("Save as new", "Keeps this sound in the device under the name, as a voice for the pad, bells, bass or a drum track."),
+    over = btn("Save over", "Replaces the chosen sound with this one."), ren = btn("Rename", "Gives the chosen sound the name."), del = btn("Delete", "Takes the chosen sound out of the device.");
+  name.placeholder = "Name (11 letters)"; name.maxLength = 11; name.setAttribute("aria-label", "Name for the sound");
+  let list = [];
+  const ask = async (f, ok) => {
+    try { const r = P.parse(await dev.ask(f)); if (!r || r.cmd === "error") throw new Error(r && r.code === 4 ? "The device has no room for another sound." : r && r.code === 5 ? "The flash would not take it." : "The device did not take that.");
+      libs.delete(kind); await load(); onChange(); status(ok); } catch (e) { status(e.message, true); }
+  };
+  const chosen = () => list.find((u) => String(u.id) === sel.value);
+  function update() {
+    const u = chosen(), nm = name.value.trim();
+    save.disabled = !nm; over.disabled = !u || !nm; ren.disabled = !u || !nm; del.disabled = !u;
+  }
+  async function load() {
+    const r = P.parse(await dev.ask(P.usounds(kind))); list = r && r.cmd === "usounds" ? r.sounds : [];
+    const keep = sel.value; sel.textContent = "";
+    sel.append(new Option(list.length ? "My sounds…" : "None saved yet", ""), ...list.map((u) => new Option(u.name, u.id)));
+    if (list.some((u) => String(u.id) === keep)) sel.value = keep;
+    update();
+  }
+  sel.onchange = async () => { const k = list.findIndex((u) => String(u.id) === sel.value); if (k >= 0) { name.value = list[k].name; await takeVoice(kind, k, track); } update(); };
+  name.oninput = update;
+  save.onclick = () => ask(P.usave(kind, track, null, name.value.trim()), "Saved " + name.value.trim() + ".");
+  over.onclick = () => ask(P.usave(kind, track, chosen().id, name.value.trim()), "Saved over " + name.value.trim() + ".");
+  ren.onclick = () => ask(P.uname(kind, chosen().id, name.value.trim()), "Renamed.");
+  del.onclick = () => ask(P.udel(kind, chosen().id), "Deleted.");
+  const top = el("label", "row voice"); top.style.setProperty("--c", `var(${color})`);
+  top.title = "Sounds you made and kept in the device. Choosing one puts it into this layer; they also come first in the Preset list and on the panel's Voice knob.";
+  top.append(el("span", "lab", "My sounds"), sel);
+  const low = el("div", "usave"); low.append(name, save, over, ren, del);
+  box.append(top, low); load().catch(() => box.remove()); update();
+  return box;
+}
 // a "Preset" menu for a layer (kind 0 pad, 1 bells, 2 bass): choosing one copies that sound into the layer
 function voiceSelect(kind, track, color) {
   const row = el("label", "row voice"), sel = el("select"); row.style.setProperty("--c", `var(${color})`);
   row.title = "The voices of all eight pieces. Choosing one copies its sound settings here (the level stays). You can undo it.";
   row.append(el("span", "lab", "Preset"), sel);
-  voiceList(kind).then((names) => {
-    sel.append(new Option("Choose…", ""), ...names.map((n, k) => new Option(n, k)));
+  const fill = () => voiceList(kind).then((names) => {
+    sel.textContent = ""; sel.append(new Option("Choose…", ""), ...names.map((n, k) => new Option(n, k)));
     sel.onchange = async () => { if (sel.value === "") return; await takeVoice(kind, +sel.value, track); sel.value = ""; };
   }).catch(() => row.remove());
+  row.refill = fill; fill();
   return row;
 }
 
@@ -186,9 +226,12 @@ function card(L, k) {
   h.append(rb); c.append(h);
   if (k.h) c.append(el("p", "help", k.h));
   if (k.kit && !by.has("Drum mode")) { c.append(el("p", "help", "This firmware has no drum kit. Install the latest AMB-1 firmware to use it.")); return c; }
-  if (k.kit) { c.classList.add("wide"); renderKit(c, { el, icon, put, val, reg, control, scoped, audition, regen, voices: version3() ? voiceList : null, takeVoice }); return c; }
+  if (k.kit) { c.classList.add("wide"); renderKit(c, { el, icon, put, val, reg, control, scoped, audition, regen, voices: version3() ? voiceList : null, takeVoice, userRow: version4() ? userRow : null, forgetVoices: (kind) => libs.delete(kind) }); return c; }
   if (k.hold) c.append(holdButton(k.hold, color));
-  if (k.voice != null && version3()) c.append(voiceSelect(k.voice, 0, color));
+  if (k.voice != null && version3()) {
+    const pre = voiceSelect(k.voice, 0, color); c.append(pre);
+    if (version4()) c.append(userRow(k.voice, 0, color, () => pre.refill()));
+  }
   if (k.env) envelope(c);
   if (k.bars) {
     const g = el("div", "bars");

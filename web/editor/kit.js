@@ -251,6 +251,7 @@ export function renderKit(host, a) {
         a.voices(3).then((names) => { sel.append(new Option("Choose…", ""), ...names.map((n, k) => new Option(n, k)));
           sel.onchange = async () => { if (sel.value !== "") { await a.takeVoice(3, +sel.value, t - 1); sel.value = ""; } }; }).catch(() => row.remove());
       }
+      if (a.userRow) snd.append(a.userRow(3, t - 1, "--pulse", () => { a.forgetVoices(3); soundCard(); }));
       for (const [f, l, fmt, help, o] of info.c) snd.append(a.control({ n: `T${t} ${f}`, l, f: fmt, h: help, o }, "--pulse"));
       if (m) { snd.append(el("div", "sep")); for (const [f, l, fmt, help, o] of COMMON) snd.append(a.control({ n: `T${t} ${f}`, l, f: fmt, h: help, o }, "--pulse")); }
     });

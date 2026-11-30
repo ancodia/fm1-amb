@@ -73,6 +73,7 @@ of that kind.
 - **Web editor** (`web/editor`): every setting, the mixer, the voice library and kit, undo and redo, saving a piece
   to a file. Rename the piece in the box beside the piece selector (up to 11 letters; saved with the project and
   shown on the FM-1). **Clear piece** is there too. It follows the piece you choose on the panel.
+- **Your own sounds:** save any layer's sound (or a drum track's) under a name from the editor; it joins the voice list on the panel and in the editor. New controls: pad vowels and vibrato, bass wave and filter, bell op 3 and strike noise, a drum track's tone and crush.
 - **Glitch:** a hold-to-stutter button (SEL + GLO) and Depth, Rate, Build-up and Velocity step, under FX on the panel; Glitch 2 picks the parts that stutter (pad, bells, bass, which drum tracks). A new piece's drums can be placed with Drum wait and Stagger (Song > Entry).
 - **Scope:** a faint trace of what is selected runs behind the screen: the layer on the Pad, Bells and Bass pages, the track on the drum pages, the whole mix on Song, FX and Setup.
 - **CLAP plug-in** (`plugin/`): every setting is a DAW parameter, and the editor is its fixed 960×640 window, over the

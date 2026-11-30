@@ -1,0 +1,674 @@
+# The player's own sounds: saved from the layer as it is (USAVE), listed first in the library (USOUNDS, VOICES), applied with VOICE, renamed, deleted;
+# they survive a reboot, a drum's go on any track, a kind holds 32, and the store takes back its dead records when it fills (the spare sector)
+sysex_out
+wait 300
+# Bass wave (293) to saw (2): 293 is 02 25; the value 2 + 2^20 is 40 00 02
+sysex F0 7D 41 04 00 01 02 25 40 00 02 F7
+wait 50
+expect par293 2
+# USAVE bass, new, 'Growl'
+sysex F0 7D 41 0C 02 00 7F 05 47 72 6F 77 6C F7
+wait 100
+expect_sysex F0 7D 41 0C 02 00 F7
+sysex F0 7D 41 0A 02 F7
+wait 50
+expect_sysex F0 7D 41 0A 02 01 00 00 05 47 72 6F 77 6C F7
+# the layer goes back to a sine, then entry 0 (the user sound is first) brings the saw back
+sysex F0 7D 41 04 00 01 02 25 40 00 00 F7
+wait 50
+expect par293 0
+sysex F0 7D 41 08 02 00 00 00 F7
+wait 50
+expect par293 2
+# the voice list names it first: 'Growl' is 5 characters
+sysex F0 7D 41 07 02 00 00 F7
+wait 50
+# rename to 'Howl', and over: 'Howl' again with the sound as it is now (the same id)
+sysex F0 7D 41 0E 02 00 04 48 6F 77 6C F7
+wait 100
+expect_sysex F0 7D 41 0E 02 00 F7
+sysex F0 7D 41 0A 02 F7
+wait 50
+expect_sysex F0 7D 41 0A 02 01 00 00 04 48 6F 77 6C F7
+sysex F0 7D 41 04 00 01 02 25 40 00 03 F7
+wait 50
+sysex F0 7D 41 0C 02 00 00 04 48 6F 77 6C F7
+wait 100
+expect_sysex F0 7D 41 0C 02 00 F7
+sysex F0 7D 41 04 00 01 02 25 40 00 00 F7
+wait 50
+sysex F0 7D 41 08 02 00 00 00 F7
+wait 50
+expect par293 3
+# a reboot keeps it
+reboot
+wait 300
+sysex_out
+sysex F0 7D 41 0A 02 F7
+wait 50
+expect_sysex F0 7D 41 0A 02 01 00 00 04 48 6F 77 6C F7
+# a drum: track 3's filter (T3 filter is 305: 02 31) to 40, saved from track 3 (index 2) as 'Thud', applied to track 5 (index 4: T5 filter 309)
+sysex F0 7D 41 04 00 01 02 31 40 00 28 F7
+wait 50
+expect par305 40
+sysex F0 7D 41 0C 03 02 7F 04 54 68 75 64 F7
+wait 100
+expect_sysex F0 7D 41 0C 03 00 F7
+sysex F0 7D 41 08 03 00 00 04 F7
+wait 50
+expect par309 40
+# delete
+sysex F0 7D 41 0D 02 00 F7
+wait 100
+expect_sysex F0 7D 41 0D 02 00 F7
+sysex F0 7D 41 0A 02 F7
+wait 50
+expect_sysex F0 7D 41 0A 02 00 F7
+sysex F0 7D 41 0D 02 00 F7
+wait 50
+expect_sysex F0 7D 41 7F 03 F7
+# a name with a control character is refused; so is a track that is not there
+sysex F0 7D 41 0C 00 00 7F 01 07 F7
+wait 50
+expect_sysex F0 7D 41 7F 03 F7
+# a kind holds 32; the 33rd is refused. Then all of them go and 32 more come, four times over: the store (128 records) fills and takes back its dead ones
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 50
+expect_sysex F0 7D 41 7F 04 F7
+sysex F0 7D 41 0A 00 F7
+wait 50
+expect_sysex F0 7D 41 0A 00 20 00 00 01 61 01 00 01 61 02 00 01 61 03 00 01 61 04 00 01 61 05 00 01 61 06 00 01 61 07 00 01 61 08 00 01 61 09 00 01 61 0A 00 01 61 0B 00 01 61 0C 00 01 61 0D 00 01 61 0E 00 01 61 0F 00 01 61 10 00 01 61 11 00 01 61 12 00 01 61 13 00 01 61 14 00 01 61 15 00 01 61 16 00 01 61 17 00 01 61 18 00 01 61 19 00 01 61 1A 00 01 61 1B 00 01 61 1C 00 01 61 1D 00 01 61 1E 00 01 61 1F 00 01 61 F7
+sysex F0 7D 41 0D 00 00 F7
+wait 20
+sysex F0 7D 41 0D 00 01 F7
+wait 20
+sysex F0 7D 41 0D 00 02 F7
+wait 20
+sysex F0 7D 41 0D 00 03 F7
+wait 20
+sysex F0 7D 41 0D 00 04 F7
+wait 20
+sysex F0 7D 41 0D 00 05 F7
+wait 20
+sysex F0 7D 41 0D 00 06 F7
+wait 20
+sysex F0 7D 41 0D 00 07 F7
+wait 20
+sysex F0 7D 41 0D 00 08 F7
+wait 20
+sysex F0 7D 41 0D 00 09 F7
+wait 20
+sysex F0 7D 41 0D 00 0A F7
+wait 20
+sysex F0 7D 41 0D 00 0B F7
+wait 20
+sysex F0 7D 41 0D 00 0C F7
+wait 20
+sysex F0 7D 41 0D 00 0D F7
+wait 20
+sysex F0 7D 41 0D 00 0E F7
+wait 20
+sysex F0 7D 41 0D 00 0F F7
+wait 20
+sysex F0 7D 41 0D 00 10 F7
+wait 20
+sysex F0 7D 41 0D 00 11 F7
+wait 20
+sysex F0 7D 41 0D 00 12 F7
+wait 20
+sysex F0 7D 41 0D 00 13 F7
+wait 20
+sysex F0 7D 41 0D 00 14 F7
+wait 20
+sysex F0 7D 41 0D 00 15 F7
+wait 20
+sysex F0 7D 41 0D 00 16 F7
+wait 20
+sysex F0 7D 41 0D 00 17 F7
+wait 20
+sysex F0 7D 41 0D 00 18 F7
+wait 20
+sysex F0 7D 41 0D 00 19 F7
+wait 20
+sysex F0 7D 41 0D 00 1A F7
+wait 20
+sysex F0 7D 41 0D 00 1B F7
+wait 20
+sysex F0 7D 41 0D 00 1C F7
+wait 20
+sysex F0 7D 41 0D 00 1D F7
+wait 20
+sysex F0 7D 41 0D 00 1E F7
+wait 20
+sysex F0 7D 41 0D 00 1F F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0A 00 F7
+wait 50
+expect_sysex F0 7D 41 0A 00 20 00 00 01 61 01 00 01 61 02 00 01 61 03 00 01 61 04 00 01 61 05 00 01 61 06 00 01 61 07 00 01 61 08 00 01 61 09 00 01 61 0A 00 01 61 0B 00 01 61 0C 00 01 61 0D 00 01 61 0E 00 01 61 0F 00 01 61 10 00 01 61 11 00 01 61 12 00 01 61 13 00 01 61 14 00 01 61 15 00 01 61 16 00 01 61 17 00 01 61 18 00 01 61 19 00 01 61 1A 00 01 61 1B 00 01 61 1C 00 01 61 1D 00 01 61 1E 00 01 61 1F 00 01 61 F7
+sysex F0 7D 41 0D 00 00 F7
+wait 20
+sysex F0 7D 41 0D 00 01 F7
+wait 20
+sysex F0 7D 41 0D 00 02 F7
+wait 20
+sysex F0 7D 41 0D 00 03 F7
+wait 20
+sysex F0 7D 41 0D 00 04 F7
+wait 20
+sysex F0 7D 41 0D 00 05 F7
+wait 20
+sysex F0 7D 41 0D 00 06 F7
+wait 20
+sysex F0 7D 41 0D 00 07 F7
+wait 20
+sysex F0 7D 41 0D 00 08 F7
+wait 20
+sysex F0 7D 41 0D 00 09 F7
+wait 20
+sysex F0 7D 41 0D 00 0A F7
+wait 20
+sysex F0 7D 41 0D 00 0B F7
+wait 20
+sysex F0 7D 41 0D 00 0C F7
+wait 20
+sysex F0 7D 41 0D 00 0D F7
+wait 20
+sysex F0 7D 41 0D 00 0E F7
+wait 20
+sysex F0 7D 41 0D 00 0F F7
+wait 20
+sysex F0 7D 41 0D 00 10 F7
+wait 20
+sysex F0 7D 41 0D 00 11 F7
+wait 20
+sysex F0 7D 41 0D 00 12 F7
+wait 20
+sysex F0 7D 41 0D 00 13 F7
+wait 20
+sysex F0 7D 41 0D 00 14 F7
+wait 20
+sysex F0 7D 41 0D 00 15 F7
+wait 20
+sysex F0 7D 41 0D 00 16 F7
+wait 20
+sysex F0 7D 41 0D 00 17 F7
+wait 20
+sysex F0 7D 41 0D 00 18 F7
+wait 20
+sysex F0 7D 41 0D 00 19 F7
+wait 20
+sysex F0 7D 41 0D 00 1A F7
+wait 20
+sysex F0 7D 41 0D 00 1B F7
+wait 20
+sysex F0 7D 41 0D 00 1C F7
+wait 20
+sysex F0 7D 41 0D 00 1D F7
+wait 20
+sysex F0 7D 41 0D 00 1E F7
+wait 20
+sysex F0 7D 41 0D 00 1F F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0A 00 F7
+wait 50
+expect_sysex F0 7D 41 0A 00 20 00 00 01 61 01 00 01 61 02 00 01 61 03 00 01 61 04 00 01 61 05 00 01 61 06 00 01 61 07 00 01 61 08 00 01 61 09 00 01 61 0A 00 01 61 0B 00 01 61 0C 00 01 61 0D 00 01 61 0E 00 01 61 0F 00 01 61 10 00 01 61 11 00 01 61 12 00 01 61 13 00 01 61 14 00 01 61 15 00 01 61 16 00 01 61 17 00 01 61 18 00 01 61 19 00 01 61 1A 00 01 61 1B 00 01 61 1C 00 01 61 1D 00 01 61 1E 00 01 61 1F 00 01 61 F7
+sysex F0 7D 41 0D 00 00 F7
+wait 20
+sysex F0 7D 41 0D 00 01 F7
+wait 20
+sysex F0 7D 41 0D 00 02 F7
+wait 20
+sysex F0 7D 41 0D 00 03 F7
+wait 20
+sysex F0 7D 41 0D 00 04 F7
+wait 20
+sysex F0 7D 41 0D 00 05 F7
+wait 20
+sysex F0 7D 41 0D 00 06 F7
+wait 20
+sysex F0 7D 41 0D 00 07 F7
+wait 20
+sysex F0 7D 41 0D 00 08 F7
+wait 20
+sysex F0 7D 41 0D 00 09 F7
+wait 20
+sysex F0 7D 41 0D 00 0A F7
+wait 20
+sysex F0 7D 41 0D 00 0B F7
+wait 20
+sysex F0 7D 41 0D 00 0C F7
+wait 20
+sysex F0 7D 41 0D 00 0D F7
+wait 20
+sysex F0 7D 41 0D 00 0E F7
+wait 20
+sysex F0 7D 41 0D 00 0F F7
+wait 20
+sysex F0 7D 41 0D 00 10 F7
+wait 20
+sysex F0 7D 41 0D 00 11 F7
+wait 20
+sysex F0 7D 41 0D 00 12 F7
+wait 20
+sysex F0 7D 41 0D 00 13 F7
+wait 20
+sysex F0 7D 41 0D 00 14 F7
+wait 20
+sysex F0 7D 41 0D 00 15 F7
+wait 20
+sysex F0 7D 41 0D 00 16 F7
+wait 20
+sysex F0 7D 41 0D 00 17 F7
+wait 20
+sysex F0 7D 41 0D 00 18 F7
+wait 20
+sysex F0 7D 41 0D 00 19 F7
+wait 20
+sysex F0 7D 41 0D 00 1A F7
+wait 20
+sysex F0 7D 41 0D 00 1B F7
+wait 20
+sysex F0 7D 41 0D 00 1C F7
+wait 20
+sysex F0 7D 41 0D 00 1D F7
+wait 20
+sysex F0 7D 41 0D 00 1E F7
+wait 20
+sysex F0 7D 41 0D 00 1F F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0A 00 F7
+wait 50
+expect_sysex F0 7D 41 0A 00 20 00 00 01 61 01 00 01 61 02 00 01 61 03 00 01 61 04 00 01 61 05 00 01 61 06 00 01 61 07 00 01 61 08 00 01 61 09 00 01 61 0A 00 01 61 0B 00 01 61 0C 00 01 61 0D 00 01 61 0E 00 01 61 0F 00 01 61 10 00 01 61 11 00 01 61 12 00 01 61 13 00 01 61 14 00 01 61 15 00 01 61 16 00 01 61 17 00 01 61 18 00 01 61 19 00 01 61 1A 00 01 61 1B 00 01 61 1C 00 01 61 1D 00 01 61 1E 00 01 61 1F 00 01 61 F7
+sysex F0 7D 41 0D 00 00 F7
+wait 20
+sysex F0 7D 41 0D 00 01 F7
+wait 20
+sysex F0 7D 41 0D 00 02 F7
+wait 20
+sysex F0 7D 41 0D 00 03 F7
+wait 20
+sysex F0 7D 41 0D 00 04 F7
+wait 20
+sysex F0 7D 41 0D 00 05 F7
+wait 20
+sysex F0 7D 41 0D 00 06 F7
+wait 20
+sysex F0 7D 41 0D 00 07 F7
+wait 20
+sysex F0 7D 41 0D 00 08 F7
+wait 20
+sysex F0 7D 41 0D 00 09 F7
+wait 20
+sysex F0 7D 41 0D 00 0A F7
+wait 20
+sysex F0 7D 41 0D 00 0B F7
+wait 20
+sysex F0 7D 41 0D 00 0C F7
+wait 20
+sysex F0 7D 41 0D 00 0D F7
+wait 20
+sysex F0 7D 41 0D 00 0E F7
+wait 20
+sysex F0 7D 41 0D 00 0F F7
+wait 20
+sysex F0 7D 41 0D 00 10 F7
+wait 20
+sysex F0 7D 41 0D 00 11 F7
+wait 20
+sysex F0 7D 41 0D 00 12 F7
+wait 20
+sysex F0 7D 41 0D 00 13 F7
+wait 20
+sysex F0 7D 41 0D 00 14 F7
+wait 20
+sysex F0 7D 41 0D 00 15 F7
+wait 20
+sysex F0 7D 41 0D 00 16 F7
+wait 20
+sysex F0 7D 41 0D 00 17 F7
+wait 20
+sysex F0 7D 41 0D 00 18 F7
+wait 20
+sysex F0 7D 41 0D 00 19 F7
+wait 20
+sysex F0 7D 41 0D 00 1A F7
+wait 20
+sysex F0 7D 41 0D 00 1B F7
+wait 20
+sysex F0 7D 41 0D 00 1C F7
+wait 20
+sysex F0 7D 41 0D 00 1D F7
+wait 20
+sysex F0 7D 41 0D 00 1E F7
+wait 20
+sysex F0 7D 41 0D 00 1F F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0C 00 00 7F 01 61 F7
+wait 20
+sysex F0 7D 41 0A 00 F7
+wait 50
+expect_sysex F0 7D 41 0A 00 20 00 00 01 61 01 00 01 61 02 00 01 61 03 00 01 61 04 00 01 61 05 00 01 61 06 00 01 61 07 00 01 61 08 00 01 61 09 00 01 61 0A 00 01 61 0B 00 01 61 0C 00 01 61 0D 00 01 61 0E 00 01 61 0F 00 01 61 10 00 01 61 11 00 01 61 12 00 01 61 13 00 01 61 14 00 01 61 15 00 01 61 16 00 01 61 17 00 01 61 18 00 01 61 19 00 01 61 1A 00 01 61 1B 00 01 61 1C 00 01 61 1D 00 01 61 1E 00 01 61 1F 00 01 61 F7
+reboot
+wait 300
+sysex_out
+sysex F0 7D 41 0A 00 F7
+wait 50
+expect_sysex F0 7D 41 0A 00 20 00 00 01 61 01 00 01 61 02 00 01 61 03 00 01 61 04 00 01 61 05 00 01 61 06 00 01 61 07 00 01 61 08 00 01 61 09 00 01 61 0A 00 01 61 0B 00 01 61 0C 00 01 61 0D 00 01 61 0E 00 01 61 0F 00 01 61 10 00 01 61 11 00 01 61 12 00 01 61 13 00 01 61 14 00 01 61 15 00 01 61 16 00 01 61 17 00 01 61 18 00 01 61 19 00 01 61 1A 00 01 61 1B 00 01 61 1C 00 01 61 1D 00 01 61 1E 00 01 61 1F 00 01 61 F7

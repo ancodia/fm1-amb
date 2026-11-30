@@ -8,9 +8,9 @@ export const KINDS = ["Pad", "Bells", "Bass", "Drums"];
 // ---- the library: what a voice is made of, by setting name ([first, last] of a run of settings). A drum voice's are the track's
 // sound (machine .. tone, the two sends, the MIDI note); its level, place, choke and pattern stay.
 const SPANS = [
-  [["Pad tone", "Pad tone"], ["Bright", "Bright"], ["Swell", "Swell"], ["Pad rise", "Pad high"]],
-  [["Bell tone", "Bell tone"], ["Bell oct", "Bell oct"], ["Bell idx", "Humanize"], ["Loop1 pan", "Loop4 rat"], ["Ratio 1", "Ratio 5"]],
-  [["Bass oct", "Fifth"], ["Bass sine", "Bass verb"]],
+  [["Pad tone", "Pad tone"], ["Bright", "Bright"], ["Swell", "Swell"], ["Pad rise", "Pad high"], ["Vowel from", "Vib rate"]],
+  [["Bell tone", "Bell tone"], ["Bell oct", "Bell oct"], ["Bell idx", "Humanize"], ["Loop1 pan", "Loop4 rat"], ["Ratio 1", "Ratio 5"], ["Bell op3 rat", "Bell noise"]],
+  [["Bass oct", "Fifth"], ["Bass sine", "Bass verb"], ["Bass wave", "Bass drive"]],
 ];
 const DRUM_SPANS = [["machine", "tone"], ["reverb", "echo"], ["note", "note"]];
 const DRUM_ORDER = ["machine", "pitch", "follow", "decay", "sweep", "sweep t", "colour", "shape", "tone", "level", "pan", "reverb", "echo", "chokes", "note"];
@@ -21,6 +21,7 @@ function indexes(table, kind, track) {
   const at = (n) => table.params.findIndex((p) => p.name === n), out = [];
   if (kind === 3) {
     for (const [a, b] of DRUM_SPANS) for (let k = DRUM_ORDER.indexOf(a); k <= DRUM_ORDER.indexOf(b); k++) out.push(at(`T${track} ${DRUM_ORDER[k]}`));
+    out.push(at(`T${track} filter`), at(`T${track} crush`));          // and the track's tone and crush
   } else {
     for (const [a, b] of SPANS[kind]) for (let i = at(a); i <= at(b); i++) out.push(i);
   }

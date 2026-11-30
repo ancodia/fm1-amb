@@ -26,6 +26,13 @@ export const set = (pairs) => {          // [[index, value], ...], at most SET_M
 export const setMany = (pairs) => { const o = []; for (let k = 0; k < pairs.length; k += SET_MAX) o.push(set(pairs.slice(k, k + SET_MAX))); return o; };
 
 // An answer (whole frame, F0 and F7 included) -> {cmd, ...}; null when it isn't ours.
+// the player's own sounds (firmware protocol 4): the list of a kind, save the layer's (or the drum track's) sound as new (id null) or over one,
+// delete, rename. A name is up to 11 printable characters.
+const text = (t) => [t.length, ...[...t].map((c) => c.charCodeAt(0))];
+export const usounds = (kind) => [...HDR, 0x0A, kind, 0xF7];
+export const usave = (kind, track, id, name) => [...HDR, 0x0C, kind, track, id == null ? 0x7F : id, ...text(name), 0xF7];
+export const udel = (kind, id) => [...HDR, 0x0D, kind, id, 0xF7];
+export const uname = (kind, id, name) => [...HDR, 0x0E, kind, id, ...text(name), 0xF7];
 export function parse(f) {
   if (f.length < 5 || f[0] !== 0xF0 || f[1] !== 0x7D || f[2] !== 0x41 || f[f.length - 1] !== 0xF7) return null;
   const c = f[3], b = f.slice(4, -1);
@@ -41,6 +48,9 @@ export function parse(f) {
       return { cmd: "voices", kind: b[0], total: get2(b, 1), start: get2(b, 3), names }; }
     case 0x08: return { cmd: "voice", kind: b[0], entry: get2(b, 1), track: b[3] };
     case 0x09: return { cmd: "name", piece: b[0], name: String.fromCharCode(...b.slice(2, 2 + b[1])) };
+    case 0x0A: { const sounds = []; let o = 2; for (let k = 0; k < b[1]; k++) { const id = b[o], machine = b[o + 1], n = b[o + 2]; sounds.push({ id, machine, name: String.fromCharCode(...b.slice(o + 3, o + 3 + n)) }); o += 3 + n; }
+      return { cmd: "usounds", kind: b[0], sounds }; }
+    case 0x0C: case 0x0D: case 0x0E: return { cmd: c === 0x0C ? "usave" : c === 0x0D ? "udel" : "uname", kind: b[0], id: b[1] };
     case 0x7F: return { cmd: "error", code: b[0] };
   }
   return null;

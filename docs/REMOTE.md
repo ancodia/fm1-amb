@@ -46,7 +46,13 @@ significant first. A count or index is two bytes, 7 bits each.
 | `07` VOICES | `07 KIND START(2)` | `07 KIND TOTAL(2) START(2) N`, then N names, each `LENGTH CHARS...`: the voice library's entries of a kind (0 pad, 1 bells, 2 bass, 3 drums) from START, at most 24 a frame. The library is the eight pieces' voices, the same sound once, and for the drums the six machines' stock voices first |
 | `08` VOICE | `08 KIND ENTRY(2) TRACK` | `08 KIND ENTRY(2) TRACK`: entry ENTRY of the library into the layer (kind 3: into the drum TRACK 0..5; its level, place, choke and pattern stay). GET the settings after |
 | `09` NAME | `09 PIECE` or `09 PIECE LENGTH CHARS...` | `09 PIECE LENGTH CHARS...`: the name of piece PIECE 0..7, after setting it when LENGTH and CHARS (0 to 11 printable ASCII characters) were sent; LENGTH 0 gives the piece its own name again. The names are saved with the project. Error 3: no such piece, or a character that is not text |
-| `7F` | | `7F CODE`: 1 unknown command, 2 frame too short, 3 no such setting (or no such kind or entry) |
+| `0A` USOUNDS | `0A KIND` | `0A KIND N`, then N x `ID MACHINE LENGTH CHARS...`: the player's own sounds of the kind (protocol 4), in id order. They are the first entries of the library: the Nth is entry N-1 in VOICES and VOICE |
+| `0C` USAVE | `0C KIND TRACK ID LENGTH CHARS...` | `0C KIND ID`: the layer's sound as it is now (kind 3: the drum TRACK's, with its tone and crush) is kept in the device under the name (0 to 11 printable characters). ID 7F: as a new sound; else over that one. Error 4: no room (32 of a kind, 96 in all), 5: the flash did not take it. The sound stops for a moment while the flash is written |
+| `0D` UDEL | `0D KIND ID` | `0D KIND ID` |
+| `0E` UNAME | `0E KIND ID LENGTH CHARS...` | `0E KIND ID` |
+| `7F` | | `7F CODE`: 1 unknown command, 2 frame too short, 3 no such setting (or no such kind, entry or sound), 4 no room, 5 flash failed |
+
+A user sound is kept by setting number (a drum's as track 1's), so one saved now still loads after a later firmware adds settings (they take their defaults), and a drum's goes on any track. It lives in eight sectors of the data area (0xC0000..0xC7FFF) that the update leaves alone.
 
 The editor reads INFO for every setting once, so a newer firmware with more settings needs no new editor. To read or write a
 piece, pick it by program change, then GET or SET. SET does not save. SAVE on the panel does, and so does the autosave, but only while the garden is resting and the pad has faded: while it plays, what you set from the computer is kept only until power-off unless you press SAVE.

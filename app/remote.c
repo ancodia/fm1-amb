@@ -163,6 +163,39 @@ static uint32_t remote_voices(uint8_t *o)
     return n;
 }
 
+/* USOUNDS, USAVE, UDEL, UNAME: the player's own sounds (usound.c) */
+static uint32_t remote_usound(uint8_t *o)
+{
+    const int kind = rc_sets.vkind;
+    uint32_t n = 0;
+    int id = -9, i, at;
+    o[n++] = 0xF0, o[n++] = 0x7D, o[n++] = 0x41;
+    switch (rc_sets.vcmd) {
+    case 0x0A:
+        o[n++] = 0x0A, o[n++] = (uint8_t)kind, o[n++] = (uint8_t)usounds_count(kind);
+        for (i = 0; i < usounds_count(kind); i++) {
+            const char *nm = usound_name(kind, i);
+            for (at = 0; nm[at]; at++)
+                ;
+            o[n++] = (uint8_t)usound_id(kind, i), o[n++] = (uint8_t)usound_machine(kind, i), o[n++] = (uint8_t)at;
+            for (at = 0; nm[at]; at++)
+                o[n++] = (uint8_t)(nm[at] & 0x7F);
+        }
+        o[n++] = 0xF7;
+        return n;
+    case 0x0C: id = usound_save(kind, rc_sets.vtrack, rc_sets.ventry == 0x7F ? 0xFF : rc_sets.ventry, rc_sets.name, rc_sets.vlen); break;
+    case 0x0D: id = usound_delete(kind, rc_sets.ventry); break;
+    default: id = usound_rename(kind, rc_sets.ventry, rc_sets.name, rc_sets.vlen); break;
+    }
+    if (id < 0) {
+        o[n++] = 0x7F, o[n++] = (uint8_t)(id == -1 ? 4 : id == -2 ? 5 : 3);
+    } else {
+        o[n++] = rc_sets.vcmd, o[n++] = (uint8_t)kind, o[n++] = (uint8_t)id;
+    }
+    o[n++] = 0xF7;
+    return n;
+}
+
 /* SysEx from USB: ours if F0 7D 41; the answer goes back at once */
 int app_sysex(const uint8_t *p, uint32_t n)
 {
@@ -178,6 +211,8 @@ int app_sysex(const uint8_t *p, uint32_t n)
         regenerate();
     if (rc_sets.vcmd == 9)
         out_n = remote_name(rc_reply);
+    else if (rc_sets.vcmd >= 0x0A)
+        out_n = remote_usound(rc_reply);
     else if (rc_sets.vcmd)
         out_n = remote_voices(rc_reply);
     if (out_n > 4 && rc_reply[3] == 1 && rc_reply[out_n - 1] == 0xF7u) {   /* HELLO: the piece playing, as one byte more */

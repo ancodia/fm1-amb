@@ -22,12 +22,18 @@
  *                              (0 pad, 1 bells, 2 bass, 3 drums) from START, as many as fit (about 24); the drums' list is
  *                              preceded by "Off" as entry 0 on the panel, not here
  *   08 VOICE KIND ENTRY(2) TRACK -> 08 KIND ENTRY(2) TRACK   (entry ENTRY of the kind into the layer, or the drum TRACK; GET after)
- *   7F ERR CODE            (1 unknown command, 2 short, 3 no such setting)
+ *   0A USOUNDS KIND        -> 0A KIND N, then N x (ID MACHINE LEN chars): the player's own sounds of a kind, in the order the library
+ *                              lists them (first, before the factory's): the entry number of the Nth is N-1 in 07 and 08
+ *   0C USAVE KIND TRACK ID LEN chars -> 0C KIND ID   (the layer's sound now, or the drum TRACK's, saved under the name; ID 7F: as a
+ *                              new sound, else over that one; error 4: no room, 5: the flash did not take it)
+ *   0D UDEL KIND ID        -> 0D KIND ID
+ *   0E UNAME KIND ID LEN chars -> 0E KIND ID    (a new name for the sound)
+ *   7F ERR CODE            (1 unknown command, 2 short, 3 no such setting or sound, 4 no room for another sound, 5 flash failed)
  * 7-bit everywhere; no frame is longer than RC_MAX bytes. */
 #include <stdint.h>
 
-#define RC_VERSION 3                     /* 2: GET has a start and a count, and its answer says them; NRPN reaches 384 settings.
-                                          * 3: REGEN, VOICES and VOICE */
+#define RC_VERSION 4                     /* 2: GET has a start and a count, and its answer says them; NRPN reaches 384 settings.
+                                          * 3: REGEN, VOICES and VOICE. 4: USOUNDS, USAVE, UDEL, UNAME (the player's own sounds) */
 #define RC_MAX 520                       /* a frame's most: GET of RC_GET_MAX settings is 4 + 4 + 384 + 1 */
 #define RC_GET_MAX 128                   /* settings one GET answers */
 #define RC_SETS 64                       /* settings one SET may carry */
@@ -178,7 +184,7 @@ typedef struct {
     uint8_t trig_vel;
     uint8_t regen;                                  /* a REGEN */
     uint8_t vcmd;                                   /* 7 VOICES or 8 VOICE: the caller answers (it has the library), from varg */
-    int vkind, ventry, vtrack;
+    int vkind, ventry, vtrack, vlen;
     char name[12];                                  /* 9 NAME: the characters (vkind 1: set it, vtrack of them), else just asked */
 } rc_sets_t;
 
@@ -330,6 +336,41 @@ static int rc_sysex(const uint8_t *in, uint32_t n, const int16_t *cur, uint8_t *
         sets->vkind = n > 4;
         sets->ventry = in[3];
         sets->vtrack = (int)len;
+        break;
+    }
+    case 0x0A: case 0x0C: case 0x0D: case 0x0E: {  /* the player's sounds: the caller (it has the store) answers */
+        const uint32_t cmd = in[2], base = cmd == 0x0A ? 4u : cmd == 0x0C ? 7u : cmd == 0x0D ? 5u : 6u;   /* bytes before the name, from in[0] */
+        uint32_t i, len = 0;
+        if (n < base || in[3] > 3) {
+            ERR(n < base ? 2 : 3);
+            break;
+        }
+        if (cmd == 0x0C || cmd == 0x0E) {
+            len = in[base - 1];
+            if (len > 11 || n != base + len) {
+                ERR(2);
+                break;
+            }
+            for (i = 0; i < len; i++)
+                if (in[base + i] < 0x20 || in[base + i] > 0x7E)
+                    break;
+            if (i < len) {
+                ERR(3);
+                break;
+            }
+            for (i = 0; i < len; i++)
+                sets->name[i] = (char)in[base + i];
+        }
+        sets->name[len] = 0;
+        sets->vcmd = (uint8_t)cmd;
+        sets->vkind = in[3];
+        sets->vtrack = cmd == 0x0C ? in[4] : 0;
+        sets->ventry = cmd == 0x0C ? in[5] : cmd == 0x0A ? 0 : in[4];
+        sets->vlen = (int)len;
+        if (sets->vtrack >= EN_NDRUM) {
+            sets->vcmd = 0;
+            ERR(3);
+        }
         break;
     }
     default:

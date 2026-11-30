@@ -2,6 +2,7 @@
 // A device the editor talks to: the FM-1 over Web MIDI, or a simulated one (no hardware: try the editor, test it).
 import * as P from "./proto.js";
 import { library, voiceValues, generate, trackOnHits } from "./library.js";
+import { MACHINES as MACH } from "./kit.js";
 
 // What the editor needs of a device: ask(frame) -> answer frame (a promise), send(bytes), onEcho(fn(i, value)), close().
 export class Sim {            // answers like the firmware (app/remote_core.c) from the table (params.json)
@@ -33,13 +34,16 @@ export class Sim {            // answers like the firmware (app/remote_core.c) f
       return out(6, []); }
     if (c === 7 || c === 8) {
       if (b.length < (c === 7 ? 3 : 4) || b[0] > 3) return out(0x7F, [b[0] > 3 && b.length ? 3 : 2]);
-      const lib = library(t, b[0]), entry = (b[1] << 7) | b[2];
-      if (c === 7) { const names = lib.slice(entry, entry + 24).map((e) => e.name);
-        return out(7, [b[0], ...put2(lib.length), ...put2(entry), names.length, ...names.flatMap((nm) => [nm.length, ...[...nm].map((ch) => ch.charCodeAt(0) & 0x7F)])]); }
-      const vv = entry < lib.length && b[3] < 6 ? voiceValues(t, b[0], entry, b[3]) : null;
+      const us = (this.us ||= [[], [], [], []])[b[0]], lib = library(t, b[0]), entry = (b[1] << 7) | b[2], total = us.length + lib.length;
+      if (c === 7) { const names = [...us.map((u) => (b[0] === 3 ? MACH[u.machine] + " - " : "") + u.name), ...lib.map((e) => e.name)].slice(entry, entry + 24);
+        return out(7, [b[0], ...put2(total), ...put2(entry), names.length, ...names.flatMap((nm) => [nm.length, ...[...nm].map((ch) => ch.charCodeAt(0) & 0x7F)])]); }
+      if (entry >= total || b[3] >= 6) return out(0x7F, [3]);
+      if (entry < us.length) { for (const [i, v] of this.userValues(b[0], us[entry], b[3])) this.setOne(i, v); return out(8, [b[0], ...put2(entry), b[3]]); }
+      const vv = voiceValues(t, b[0], entry - us.length, b[3]);
       if (!vv) return out(0x7F, [3]);
       for (const [i, v] of vv) this.setOne(i, v);
       return out(8, [b[0], ...put2(entry), b[3]]); }
+    if (c >= 0x0A && c <= 0x0E && c !== 0x0B) return this.userSounds(c, b, out);
     if (c === 9) { if (b.length < 1) return out(0x7F, [2]); if (b[0] >= t.npieces) return out(0x7F, [3]);
       this.names = this.names || Array(t.npieces).fill("");
       if (b.length > 1) { const len = b[1]; if (len > 11 || b.length !== 2 + len || b.slice(2).some((x) => x < 32 || x > 126)) return out(0x7F, [b.length !== 2 + len || len > 11 ? 2 : 3]);
@@ -48,6 +52,31 @@ export class Sim {            // answers like the firmware (app/remote_core.c) f
       return out(9, [b[0], nm.length, ...[...nm].map((ch) => ch.charCodeAt(0))]); }
     if (c === 5) { if (b.length < 2) return out(0x7F, [2]); if (b[0] >= 6) return out(0x7F, [3]); this.trigs = (this.trigs || []).concat([[b[0], b[1]]]); return out(5, [b[0]]); }
     return out(0x7F, [1]);
+  }
+  // the player's own sounds, as app/usound.c keeps them: a sound is the layer's (the drum track's) settings by name, a track's with "T#" for its number
+  names(kind, track) { const idx = voiceValues(this.t, kind, 0, track) || []; return idx.map(([i]) => this.t.params[i].name); }
+  userValues(kind, u, track) { return u.vals.map(([n, v]) => [this.t.params.findIndex((p) => p.name === n.replace("T#", `T${track + 1}`)), v]); }
+  userSounds(c, b, out) {
+    const us = (this.us ||= [[], [], [], []]), put3 = (v) => { const x = v + (1 << 20); return [(x >> 14) & 0x7F, (x >> 7) & 0x7F, x & 0x7F]; };
+    const kind = b[0], list = us[kind], name = (a, n) => String.fromCharCode(...b.slice(a, a + n));
+    if (kind > 3) return out(0x7F, [3]);
+    const okName = (a, n) => n <= 11 && b.length === a + n && b.slice(a).every((x) => x >= 32 && x <= 126);
+    if (c === 0x0A) return out(0x0A, [kind, list.length, ...list.flatMap((u) => [u.id, u.machine, u.name.length, ...[...u.name].map((ch) => ch.charCodeAt(0))])]);
+    if (c === 0x0C) {
+      if (b.length < 4 || b[1] >= 6 || !okName(4, b[3])) return out(0x7F, [b.length < 4 || b[3] > 11 ? 2 : 3]);
+      let id = b[2], at = list.findIndex((u) => u.id === id);
+      if (id === 0x7F) { if (list.length >= 32) return out(0x7F, [4]); for (id = 0; list.some((u) => u.id === id); id++); at = -1; }
+      else if (at < 0) return out(0x7F, [3]);
+      const track = b[1], at_ = (n) => this.t.params.findIndex((p) => p.name === n);
+      const u = { id, name: name(4, b[3]), machine: kind === 3 ? this.v[at_(`T${track + 1} machine`)] : 0,
+        vals: this.names(kind, kind === 3 ? track : 0).map((n) => [kind === 3 ? n.replace(`T${track + 1} `, "T# ") : n, this.v[at_(n)]]) };
+      if (at >= 0) list[at] = u; else { list.push(u); list.sort((x, y) => x.id - y.id); }
+      return out(0x0C, [kind, id]);
+    }
+    if (c === 0x0D) { const at = list.findIndex((u) => u.id === b[1]); if (b.length < 2 || at < 0) return out(0x7F, [b.length < 2 ? 2 : 3]); list.splice(at, 1); return out(0x0D, [kind, b[1]]); }
+    if (b.length < 3 || !okName(3, b[2])) return out(0x7F, [b.length < 3 || b[2] > 11 ? 2 : 3]);
+    const u = list.find((x) => x.id === b[1]); if (!u) return out(0x7F, [3]);
+    u.name = name(3, b[2]); return out(0x0E, [kind, b[1]]);
   }
   setOne(i, v) {                                         // a setting as the knob sets it; a track turned on with no hits gets its machine's
     const t = this.t, p = t.params[i]; this.v[i] = Math.min(Math.max(v, p.lo), p.hi);

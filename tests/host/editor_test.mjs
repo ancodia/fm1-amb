@@ -195,4 +195,24 @@ check(TRACK_NOTE.every((v, i) => v === byName.get(`T${i + 1} note`).def), "the t
   check((await ask(P.pieceName(0, ""))).name === "Garden", "an empty name is the piece's own");
   check((await ask(P.pieceName(9))).code === 3 && (await ask(P.pieceName(1, "ABCDEFGHIJKL"))).code === 2, "a piece that is not there, a name that is too long: errors");
 }
+{ // the player's own sounds: saved, listed first in the library, applied, renamed, deleted; a drum's go on any track
+  const dv = new Sim(table), at = (n) => byName.get(n).i, ask = async (f) => P.parse(await dv.ask(f));
+  dv.setOne(at("Bass wave"), 2); dv.setOne(at("Bass cut"), 35);
+  const saved = await ask(P.usave(2, 0, null, "Growl"));
+  check(saved.cmd === "usave" && saved.kind === 2 && saved.id === 0, "USAVE makes a new sound with the first id");
+  check(JSON.stringify((await ask(P.usounds(2))).sounds) === JSON.stringify([{ id: 0, machine: 0, name: "Growl" }]), "USOUNDS lists it");
+  check((await ask(P.voices(2, 0))).names[0] === "Growl", "VOICES has it first");
+  dv.setOne(at("Bass wave"), 0); dv.setOne(at("Bass cut"), 100);
+  await ask(P.voice(2, 0, 0));
+  check(dv.v[at("Bass wave")] === 2 && dv.v[at("Bass cut")] === 35, "VOICE entry 0 brings the saved sound back, the new settings too");
+  check((await ask(P.uname(2, 0, "Howl"))).cmd === "uname" && (await ask(P.usounds(2))).sounds[0].name === "Howl", "UNAME renames it");
+  check((await ask(P.usave(2, 0, 5, "x"))).code === 3 && (await ask(P.usave(0, 0, null, "bad\x07"))).code === 3 && (await ask(P.usave(0, 0, null, "ABCDEFGHIJKL"))).code === 2, "a sound that is not there, a bad name, a long one: errors");
+  dv.setOne(at("T3 filter"), 40); dv.setOne(at("T3 crush"), 25);
+  const th = await ask(P.usave(3, 2, null, "Thud"));
+  await ask(P.voice(3, 0, 4));
+  check(th.id === 0 && dv.v[at("T5 filter")] === 40 && dv.v[at("T5 crush")] === 25, "a drum's sound, saved from track 3, goes onto track 5 (tone and crush too)");
+  for (let k = 0; k < 32; k++) await ask(P.usave(0, 0, null, "p" + k));
+  check((await ask(P.usave(0, 0, null, "one more"))).code === 4, "a kind holds 32: the 33rd is error 4");
+  check((await ask(P.udel(2, 0))).cmd === "udel" && (await ask(P.usounds(2))).sounds.length === 0 && (await ask(P.udel(2, 0))).code === 3, "UDEL takes it out, and once only");
+}
 console.log(fails ? "EDITOR TESTS FAILED" : "editor ok"); process.exit(fails ? 1 : 0);
