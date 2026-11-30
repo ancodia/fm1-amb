@@ -7,7 +7,11 @@
  * Tune and MIDI out are global. */
 project_t proj;
 
-const char *piece_name(int i) { return en_piece_name(i); }
+const char *piece_name(int i)
+{
+    i = (unsigned)i < NPIECES ? i : 0;
+    return proj.name[i][0] ? proj.name[i] : en_piece_name(i);
+}
 
 static int global_par(int p) { return p == P_TUNE || p == P_MIDI || p == P_CTLCH || p == P_CCOUT || p == P_AOUT || p == P_ENTER || p == P_USBAUDIO || (p >= P_CLKIN && p <= P_STSTEP) || (p >= P_MPAD && p <= P_MPULSE) || (p >= P_DMUTE && p <= P_DMUTE_END); }
 
@@ -201,7 +205,7 @@ static void from_disk(const project_disk_t *d, const kit_disk_t *k, int kit_n)
         for (p = 0; p < PROJ_NPAR_DISK; p++)
             proj.slot[i].par[p] = d->slot[i].par[p];
     }
-    if (d->npar == PROJ_NPAR_DISK && kit_n >= (int)sizeof *k && k->magic == KIT_MAGIC && k->seq == d->seq &&
+    if (d->npar == PROJ_NPAR_DISK && kit_n >= (int)(sizeof(kit_disk_t) - sizeof k->name) && k->magic == KIT_MAGIC && k->seq == d->seq &&
         k->npar > PROJ_NPAR_DISK && k->npar <= PROJ_NPAR_MAX) {
         for (p = PROJ_NPAR_DISK; p < k->npar; p++) {
             proj.par[p] = k->par[p - PROJ_NPAR_DISK];
@@ -209,6 +213,16 @@ static void from_disk(const project_disk_t *d, const kit_disk_t *k, int kit_n)
                 proj.slot[i].par[p] = k->slot[i][p - PROJ_NPAR_DISK];
         }
         proj.npar = k->npar;
+        if (kit_n >= (int)sizeof *k) {                 /* the names (an older object has none), kept if they are text */
+            for (i = 0; i < NPIECES; i++) {
+                int j, ok = 1;
+                for (j = 0; j < PIECE_NAME; j++)
+                    ok &= k->name[i][j] == 0 || (k->name[i][j] >= 0x20 && k->name[i][j] <= 0x7E);
+                if (ok)
+                    for (j = 0; j < PIECE_NAME; j++)
+                        proj.name[i][j] = k->name[i][j];
+            }
+        }
     }
 }
 
@@ -275,6 +289,9 @@ int project_save(void)
         k.magic = KIT_MAGIC;
         k.seq = proj.seq;
         k.npar = (uint16_t)P_NPARAMS;
+        for (i = 0; i < NPIECES; i++)
+            for (p = 0; p < PIECE_NAME; p++)
+                k.name[i][p] = proj.name[i][p];
         for (p = PROJ_NPAR_DISK; p < P_NPARAMS; p++) {
             k.par[p - PROJ_NPAR_DISK] = proj.par[p];
             for (i = 0; i < NPIECES; i++)

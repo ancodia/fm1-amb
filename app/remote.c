@@ -104,6 +104,28 @@ static uint8_t rc_reply[RC_MAX + 8];
 static rc_sets_t rc_sets;
 
 /* VOICES and VOICE (remote_core.c): the voice library over SysEx. The answer is built here, where the library is */
+static uint32_t remote_name(uint8_t *o)           /* NAME: the piece's name, after setting it if asked (empty: the recipe's) */
+{
+    const int p = rc_sets.ventry;
+    const char *s;
+    uint32_t n = 0;
+    int i;
+    if (rc_sets.vkind) {
+        for (i = 0; i < PIECE_NAME; i++)
+            proj.name[p][i] = i < rc_sets.vtrack ? rc_sets.name[i] : 0;
+        proj.name[p][PIECE_NAME] = 0;
+        mark_dirty();
+    }
+    s = piece_name(p);
+    for (i = 0; s[i]; i++)
+        ;
+    o[n++] = 0xF0, o[n++] = 0x7D, o[n++] = 0x41, o[n++] = 9, o[n++] = (uint8_t)p, o[n++] = (uint8_t)i;
+    for (i = 0; s[i]; i++)
+        o[n++] = (uint8_t)s[i];
+    o[n++] = 0xF7;
+    return n;
+}
+
 static uint32_t remote_voices(uint8_t *o)
 {
     const int kind = rc_sets.vkind;
@@ -154,7 +176,9 @@ int app_sysex(const uint8_t *p, uint32_t n)
         en_trigger(rc_sets.trig, rc_sets.trig_vel);
     if (rc_sets.regen)
         regenerate();
-    if (rc_sets.vcmd)
+    if (rc_sets.vcmd == 9)
+        out_n = remote_name(rc_reply);
+    else if (rc_sets.vcmd)
         out_n = remote_voices(rc_reply);
     if (out_n > 4 && rc_reply[3] == 1 && rc_reply[out_n - 1] == 0xF7u) {   /* HELLO: the piece playing, as one byte more */
         rc_reply[out_n - 1] = (uint8_t)proj.piece;

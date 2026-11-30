@@ -1,0 +1,35 @@
+# a piece's name: NAME asks for it, or sets it (the editor renames a piece); an empty one is the recipe's name; it is saved with the project
+wait 300
+sysex_out
+sysex F0 7D 41 09 00 F7
+wait 50
+expect_sysex F0 7D 41 09 00 06 47 61 72 64 65 6E F7
+sysex F0 7D 41 09 00 05 4D 79 20 6F 6E F7
+wait 50
+expect_sysex F0 7D 41 09 00 05 4D 79 20 6F 6E F7
+# the other pieces keep theirs
+sysex F0 7D 41 09 01 F7
+wait 50
+expect_sysex F0 7D 41 09 01 0A 44 65 70 61 72 74 75 72 65 73 F7
+# kept over a save and a start
+tap SAVE
+expect store_writes 2
+reboot
+wait 300
+sysex F0 7D 41 09 00 F7
+wait 50
+expect_sysex F0 7D 41 09 00 05 4D 79 20 6F 6E F7
+# nothing as the name: the recipe's again
+sysex F0 7D 41 09 00 00 F7
+wait 50
+expect_sysex F0 7D 41 09 00 06 47 61 72 64 65 6E F7
+# a piece that is not there, a name too long, a character that is not text: errors
+sysex F0 7D 41 09 08 F7
+wait 50
+expect_sysex F0 7D 41 7F 03 F7
+sysex F0 7D 41 09 00 02 01 41 F7
+wait 50
+expect_sysex F0 7D 41 7F 03 F7
+sysex F0 7D 41 09 00 0C 41 41 41 41 41 41 41 41 41 41 41 41 F7
+wait 50
+expect_sysex F0 7D 41 7F 02 F7

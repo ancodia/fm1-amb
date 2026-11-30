@@ -177,6 +177,7 @@ typedef struct {
     uint8_t regen;                                  /* a REGEN */
     uint8_t vcmd;                                   /* 7 VOICES or 8 VOICE: the caller answers (it has the library), from varg */
     int vkind, ventry, vtrack;
+    char name[12];                                  /* 9 NAME: the characters (vkind 1: set it, vtrack of them), else just asked */
 } rc_sets_t;
 
 /* in: the bytes between F0 and F7 (n of them). 1 if the frame is ours (7D 41): out gets the answer, whole with its F0 and
@@ -300,6 +301,35 @@ static int rc_sysex(const uint8_t *in, uint32_t n, const int16_t *cur, uint8_t *
         sets->ventry = rc_get2(in + 4);
         sets->vtrack = in[2] == 0x08 ? in[6] : 0;
         break;
+    case 0x09: {                                    /* NAME piece [len chars]: ask for, or set, a piece's name; the caller answers */
+        uint32_t i, len = 0;
+        if (n < 4 || in[3] >= EN_NPIECES) {
+            ERR(n < 4 ? 2 : 3);
+            break;
+        }
+        if (n > 4) {
+            len = in[4];
+            if (len > 11 || n != 5u + len) {
+                ERR(2);
+                break;
+            }
+            for (i = 0; i < len; i++)
+                if (in[5 + i] < 0x20 || in[5 + i] > 0x7E)
+                    break;
+            if (i < len) {
+                ERR(3);
+                break;
+            }
+            for (i = 0; i < len; i++)
+                sets->name[i] = (char)in[5 + i];
+        }
+        sets->name[len] = 0;
+        sets->vcmd = 9;
+        sets->vkind = n > 4;
+        sets->ventry = in[3];
+        sets->vtrack = (int)len;
+        break;
+    }
     default:
         ERR(1);
         break;

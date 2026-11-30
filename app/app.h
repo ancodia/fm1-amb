@@ -26,6 +26,7 @@ enum { OBJ_PROJ, OBJ_PANEL, OBJ_KIT, OBJ_NOBJ };
 #define PROJ_NPAR_DISK 160               /* the first of them are stored in OBJ_PROJ (format 5, as ever); the rest in OBJ_KIT */
 #define KIT_NPAR (PROJ_NPAR_MAX - PROJ_NPAR_DISK)
 #define NPIECES EN_NPIECES
+#define PIECE_NAME 11                    /* characters of a piece's name */
 #define APP_SYSEX                        /* app_sysex (remote.c): the editor's frames, F0 7D 41 */
 int app_sysex(const uint8_t *p, uint32_t n);
 
@@ -44,6 +45,7 @@ typedef struct {                         /* in RAM: every setting of the piece p
     uint16_t npar;                       /* how many settings were saved: those after it take their defaults */
     uint32_t seq;                        /* the save the two stored objects belong to */
     slot_t slot[NPIECES];                /* every piece as it was left (Tune and MIDI out are global) */
+    char name[NPIECES][PIECE_NAME + 1];  /* the pieces' own names (the player's; empty: the recipe's) */
 } project_t;
 
 /* on flash: OBJ_PROJ is format 5 as it always was (the first PROJ_NPAR_DISK settings; seq in rsv), OBJ_KIT has the rest of
@@ -69,6 +71,7 @@ typedef struct {
     uint16_t npar;                       /* the settings in all, when saved */
     int16_t par[KIT_NPAR];
     int16_t slot[NPIECES][KIT_NPAR];
+    char name[NPIECES][PIECE_NAME + 1];  /* added later: an older object ends before it */
 } kit_disk_t;
 _Static_assert(sizeof(kit_disk_t) <= 3840, "the kit must fit one stored object (plat.h PLAT_STORE_MAX)");
 

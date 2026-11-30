@@ -269,7 +269,7 @@ function rail() {
 }
 
 $("#connect").innerHTML = icon("plug", 18) + "Connect FM-1";
-for (const [id, ic, t] of [["save", "save", "Save piece"], ["loadb", "load", "Load piece"], ["reset", "reset", "Reset all"]]) { $("#" + id).innerHTML = icon(ic, 16) + `<span class="t">${t}</span>`; $("#" + id).title = t; }
+for (const [id, ic, t] of [["save", "save", "Save piece"], ["loadb", "load", "Load piece"], ["reset", "reset", "Clear piece"]]) { $("#" + id).innerHTML = icon(ic, 16) + `<span class="t">${t}</span>`; $("#" + id).title = t; }
 $("#connect").onclick = async () => { try { await open(await connect()); } catch (e) { status(e.message, true); } };
 $("#sim").onclick = async () => { const t = await (await fetch("params.json")).json(); const d = new Sim(t); window.sim = d; await open(d); };
 $("#undo").innerHTML = icon("undo", 16) + `<span class="t">Undo</span>`; $("#redo").innerHTML = icon("redo", 16) + `<span class="t">Redo</span>`; $("#undo").title = "Undo (Ctrl+Z)"; $("#redo").title = "Redo (Ctrl+Shift+Z)";
@@ -279,7 +279,11 @@ document.addEventListener("keydown", (e) => {                 // Ctrl or Cmd + Z
   const k = e.key.toLowerCase();
   if (k === "z") { e.preventDefault(); (e.shiftKey ? redo : undo)(); } else if (k === "y") { e.preventDefault(); redo(); }
 });
-$("#reset").onclick = () => { if (confirm("Put every setting of this piece back to its default?")) table.params.filter((p) => !p.global && !p.retired).forEach((p) => setValue(p.i, p.def, true)); };
+$("#reset").onclick = () => {                                 // the piece from nothing: the layers silent, the drum tracks on no machine (one undo step)
+  if (!confirm("Clear this piece? The pad, bells and bass go silent and every drum track goes to Off. You can undo it.")) return;
+  for (const n of ["Pad", "Bells", "Bass", "T1 machine", "T2 machine", "T3 machine", "T4 machine", "T5 machine", "T6 machine"]) setValue(by.get(n).i, 0, true);
+  status("Piece cleared.");
+};
 $("#save").onclick = () => {   // a piece as JSON: the settings by name (so a later firmware can still read it)
   const o = { amb1: 1, settings: Object.fromEntries(table.params.filter((p) => !p.global && !p.retired).map((p) => [p.name, vals[p.i]])) };
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: "application/json" }));

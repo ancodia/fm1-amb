@@ -137,7 +137,7 @@ static void voice_name(int kind, int i, char *b)
     b[0] = 0;
     if (!voice_entry(kind, i, &v))
         return;
-    s = kind == VK_DRUM ? en_machine_name(v.piece < 0 ? v.track : en_piece_value(v.piece, P_TRK(v.track, DP_MACH))) : piece_name(v.piece);
+    s = kind == VK_DRUM ? en_machine_name(v.piece < 0 ? v.track : en_piece_value(v.piece, P_TRK(v.track, DP_MACH))) : en_piece_name(v.piece);
     while (*s && k < VOICE_NAME)
         b[k++] = *s++;
     b[k] = 0;
@@ -155,7 +155,7 @@ static void voice_label(int kind, int i, char *b, int max)
     if (!voice_entry(kind, i, &v))
         return;
     if (kind != VK_DRUM) {
-        s = piece_name(v.piece);
+        s = en_piece_name(v.piece);
         while (*s && k < max - 1)
             b[k++] = *s++;
         b[k] = 0;
@@ -175,7 +175,7 @@ static void voice_label(int kind, int i, char *b, int max)
         s = " - ";
         while (*s && k < max - 1)
             b[k++] = *s++;
-        s = piece_name(v.piece);
+        s = en_piece_name(v.piece);
         while (*s && k < max - 1)
             b[k++] = *s++;
     }
