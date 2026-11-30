@@ -1,0 +1,41 @@
+# GLO + a layer's button solos that layer (the others muted); again, all on. GLO + a black key does the same for the drum tracks.
+# Neither opens Setup, and neither is saved (they are mutes).
+wait 300
+expect view 0
+press GLO
+tap ARP
+expect par125 1
+expect par126 0
+expect par127 1
+expect par128 1
+tap ARP
+expect par125 0
+expect par126 0
+expect par127 0
+expect par128 0
+tap SEQ
+expect par125 1
+expect par128 0
+release GLO
+wait 100
+expect view 0
+press GLO
+tap SEQ
+expect par125 0
+tapkey b1
+expect par266 1
+expect par267 0
+expect par268 1
+expect par269 1
+tapkey b1
+expect par266 0
+expect par269 0
+tapkey b0
+expect par266 0
+expect par267 1
+release GLO
+wait 100
+expect view 0
+# a tap of GLO alone still opens Setup
+tap GLO
+expect view 11

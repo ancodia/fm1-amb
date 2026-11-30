@@ -39,6 +39,7 @@ installer can reach.
 | Hold **SEL**, press one of the first six black keys (F♯3 G♯3 A♯3 C♯4 D♯4 F♯4) | Open that drum track's Kit page |
 | Hold **EDIT**, press one of those six keys | Mute or unmute that drum track |
 | Hold **EDIT**, press **ENV / ARP / LFO / SEQ** | Mute or unmute the pad / bells / bass / drums (lit = muted while EDIT is held) |
+| Hold **GLO**, press **ENV / ARP / LFO / SEQ** or one of those six keys | Solo that layer or drum track (the others of its kind are muted); again, everything back on (lit = sounding while GLO is held) |
 | Hold **EDIT**, press the first white key (F3) | **Undo** |
 | Hold **EDIT**, press the second white key (G3) | **Redo** |
 | Hold **SEL + GLO** | Stutter the drums while held |

@@ -94,7 +94,7 @@ The drawing at the top shows every control. Here they are in more detail.
 | Keys | The keys are the scale, and they light up for the notes in it. Press a key to add its note or take it out. Every octave of a note is the same key. The root always stays, and the scale keeps at least three notes. |
 | PLAY | Grows or rests the garden. AMB-1 starts growing by itself when you switch it on. When it rests, the sounds slowly fade out and the reverb rings away. PLAY is lit green while it grows. |
 | REC | Freezes the chord. The reverb rings on forever, while the bells and pulse go on dry above it. Press REC again to thaw. It's lit while frozen. |
-| EDIT | Moves to the next chord at the start of the next bar, or right away while resting. Hold it and press ENV, ARP, LFO or SEQ to mute that layer, or a drum key to mute that track. |
+| EDIT | Moves to the next chord at the start of the next bar, or right away while resting. Hold it and press ENV, ARP, LFO or SEQ to mute that layer, or a drum key to mute that track. GLO held with the same buttons and keys solos instead. |
 | HOME | Opens the Song page, for the whole piece. |
 | ENV · ARP · LFO · SEQ | Open the layers' pages: Pad, Bells, Bass and Drums. |
 | FX · GLO | Open the FX and Setup pages. The lit button shows which page you're on. Hold FX for 2 s for new drum patterns. FX lists its effects (Delay, Reverb, Tape, Echoplex, Glitch): turn SELECT to move the cursor, click SEL to go in, click twice to come back. |
@@ -387,6 +387,7 @@ The first six black keys (F♯3, G♯3, A♯3, C♯4, D♯4, F♯4) are the six 
 - Hold **SEL** and press one: the Kit page opens with that track selected and highlighted, ready to set up.
 - Hold **EDIT** and press one to **mute** that track ("mute" shows on its row); press it again to bring it back.
 - Hold **EDIT** and press **ENV**, **ARP**, **LFO** or **SEQ** to mute the pad, bells, bass or drums as a whole.
+- Hold **GLO** and press one of those four buttons or one of the six keys to **solo** it: every other layer (or every other drum track) is muted. Press the same one again and everything is back on. While GLO is held the buttons and keys show what is sounding (lit). A solo is a set of mutes: it is not saved with the piece, and GLO's own Setup page does not open.
   The page stays where it is. EDIT alone (a press and release) is still "next chord on the bar".
 
 The keys play no note while SEL or EDIT is held, and mutes are not saved with the piece. While EDIT is held the

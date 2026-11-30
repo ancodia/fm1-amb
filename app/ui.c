@@ -844,11 +844,36 @@ static void clear_piece(void)
     say("CLEARED", piece_name(proj.piece));
 }
 
+static const char *const LAYER[4] = {"PAD", "BELLS", "BASS", "DRUMS"};
 static void mute_layer(int l)                    /* EDIT + a layer's button: that layer's mute */
 {
-    static const char *const LAYER[4] = {"PAD", "BELLS", "BASS", "DRUMS"};
     knob_set(P_MPAD + l, !proj.par[P_MPAD + l]);
     say(LAYER[l], proj.par[P_MPAD + l] ? "MUTED" : "ON");
+}
+
+/* GLO + a layer's button or a drum track's key: solo it (the others of its kind muted); again, everything back on. Not saved, as the mutes */
+static void solo_layer(int l)
+{
+    int i, only = !proj.par[P_MPAD + l];
+    for (i = 0; i < 4; i++)
+        if (i != l && !proj.par[P_MPAD + i])
+            only = 0;
+    for (i = 0; i < 4; i++)
+        knob_set(P_MPAD + i, only ? 0 : i != l);
+    say(LAYER[l], only ? "ALL ON" : "SOLO");
+}
+
+static void solo_track(int t)
+{
+    char n[8] = "TRACK 1";
+    int i, only = !proj.par[P_DMUTE + t];
+    n[6] = (char)('1' + t);
+    for (i = 0; i < 6; i++)
+        if (i != t && !proj.par[P_DMUTE + i])
+            only = 0;
+    for (i = 0; i < 6; i++)
+        knob_set(P_DMUTE + i, only ? 0 : i != t);
+    say(n, only ? "ALL ON" : "SOLO");
 }
 
 static void mute_track(int t)                    /* a drum track's mute (not saved) */
@@ -1030,6 +1055,10 @@ static void input(void)
                 mute_layer(i == B_ENV ? 0 : i == B_ARP ? 1 : i == B_LFO ? 2 : 3);
                 ui.btn_used |= m | 1u << B_EDIT;
             }
+            if ((btn >> B_GLO & 1u) && !(btn >> B_SEL & 1u) && (i == B_ENV || i == B_ARP || i == B_LFO || i == B_SEQ)) {   /* GLO + a layer's button: solo */
+                solo_layer(i == B_ENV ? 0 : i == B_ARP ? 1 : i == B_LFO ? 2 : 3);
+                ui.btn_used |= m | 1u << B_GLO;
+            }
             if (i == B_FX)
                 ui.regen_done = 0;
             if (i == B_GLO && (btn >> B_SEL & 1u)) {                       /* SEL + GLO held: the drums stutter */
@@ -1073,6 +1102,10 @@ static void input(void)
                 else if (TOP[i] >= 0)
                     mute_track(TOP[i]);
                 ui.btn_used |= 1u << B_EDIT;     /* (EDIT's release then does not ask for the next chord) */
+            } else if ((btn >> B_GLO & 1u) && !(btn >> B_SEL & 1u)) {   /* with GLO held, a track's key solos it */
+                if (TOP[i] >= 0)
+                    solo_track(TOP[i]);
+                ui.btn_used |= 1u << B_GLO;      /* (GLO's release then does not open Setup) */
             } else if (btn >> B_SEL & 1u) {      /* with SEL held, a track's key opens its Kit page; nothing else is played */
                 if (TOP[i] >= 0) {
                     ui.track = (uint8_t)TOP[i];
@@ -1554,7 +1587,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_LFO: L("THE BASS"); L("LEVEL, OCTAVE, GLIDE, FIFTH"); L("SEL+OCT: VOICES"); break;
     case B_SEQ: L("THE DRUMS"); L("LEVEL, HITS (0: DRAWN), SWING,"); L("VARY. SEL+OCT: ALL THE PAGES"); L("SEL: NEW. KIT KEYS: STEPS"); break;
     case B_FX: L("THE FX"); L("DELAY, DELAY TIME, REVERB,"); L("SIZE"); L("KEEP HOLDING: NEW PATTERNS"); break;
-    case B_GLO: L("SETUP"); L("ROOT, TUNE, SPEAKER, LIGHTS"); L("SEL + GLO HELD: STUTTER"); break;
+    case B_GLO: L("SETUP"); L("ROOT, TUNE, SPEAKER, LIGHTS"); L("SEL + GLO HELD: STUTTER"); L("+ LAYER BUTTON OR BLACK KEY: SOLO"); break;
     case B_EDIT: L("THE NEXT CHORD, ON THE BAR"); L("+ F3: UNDO. + G3: REDO"); L("+ A BLACK KEY: MUTE A TRACK"); L("+ ENV, ARP, LFO, SEQ: MUTE"); break;
     case B_REC: L("FREEZE: THE CHORD HOLDS"); L(" AND THE REVERB RINGS ON"); L("AGAIN: THAW"); break;
     case B_OCTDN: L("THE BELLS AN OCTAVE DOWN"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT+, 5 S: UPDATE MODE"); break;
@@ -1962,6 +1995,20 @@ static void leds(void)
             if (en_playing && i == en_drum_pos[ui.track] && i < len)
                 lit ^= 1u;
             k = (k & ~(1u << WHITE[i])) | lit << WHITE[i];
+        }
+    }
+    if ((ui.btn >> B_GLO & 1u) && !(ui.btn >> B_SEL & 1u)) {   /* GLO held: the solos. Lit: sounding */
+        static const uint8_t TOPK[6] = {1, 3, 5, 8, 10, 13};
+        static const uint8_t LBTN[4] = {B_ENV, B_ARP, B_LFO, B_SEQ};
+        for (i = 0; i < 4; i++) {
+            b &= ~(1u << LBTN[i]);
+            if (!proj.par[P_MPAD + i])
+                b |= 1u << LBTN[i];
+        }
+        for (i = 0; i < 6; i++) {
+            k &= ~(1u << TOPK[i]);
+            if (!proj.par[P_DMUTE + i] && proj.par[P_TRK(i, DP_MACH)])
+                k |= 1u << TOPK[i];
         }
     }
     if (ui.btn >> B_EDIT & 1u) {                 /* EDIT held: the mutes. Lit: muted. Dark: playing, or a track with no machine (two levels: a dim one is too hard to tell).
