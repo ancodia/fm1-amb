@@ -1,4 +1,4 @@
-# the pieces: PRESETS picks one, each remembers its settings, SAVE held resets one, all saved
+# the pieces: PRESETS picks one, each remembers its settings, SAVE held clears one (after asking), all saved
 wait 500
 expect piece 0
 # Garden's pad down (the Pad page: ENV)
@@ -37,12 +37,31 @@ turn PRESET 2
 expect par22 0
 turn PRESET -2
 expect par22 1
-# SAVE held: Garden's recipe again
+# SAVE held asks to clear the piece; another control calls it off and nothing changes
+expect par130 >0
 press SAVE
 wait 1700
 release SAVE
-expect par0 60
-expect par22 0
+tap EDIT
+expect par0 50
+expect par130 >0
+# asked again, SAVE says yes: the layers silent and the drum tracks off; the sound's colour stays
+press SAVE
+wait 1700
+release SAVE
+tap SAVE
+expect par0 0
+expect par1 0
+expect par2 0
+expect par130 0
+expect par22 1
+# and undo brings it back
+press EDIT
+tapkey w0
+release EDIT
+expect par0 50
+expect par1 65
+expect par130 >0
 expect store_writes 0
 # a tweak, saved, survives a reboot, on the piece it was made on (the Bells page: ARP)
 tap ARP

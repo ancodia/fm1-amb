@@ -80,7 +80,6 @@ int project_save(void);                  /* 0 = saved and verified */
 void project_apply(void);                /* every value to the engine (boot, load) */
 const char *piece_name(int i);
 void project_piece(int i);               /* the playing piece kept, piece i taken up as it was left */
-void project_piece_reset(void);          /* the playing piece back to its recipe */
 
 void ui_init(void);
 void ui_frame(void);

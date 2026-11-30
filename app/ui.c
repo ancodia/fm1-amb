@@ -136,7 +136,9 @@ static struct {
     uint32_t down_t[NB];               /* when each button went down */
     uint32_t turn_t;                   /* the last knob turn */
     uint8_t help;                      /* a button's card is up: the button + 1 */
-    uint8_t reset_done;                /* SAVE held: the piece went back to its recipe this hold */
+    uint8_t reset_done;                /* SAVE held: it asked to clear the piece this hold */
+    uint8_t confirm;                   /* the clear is asked: SAVE does it, anything else calls it off */
+    uint32_t confirm_t;
     uint8_t dirty;                     /* the project changed since the last save */
     uint32_t act_t, saved_t;
     char msg[2][24];
@@ -337,6 +339,117 @@ static void knob_text(int k, char *b)
     }
 }
 
+/* UNDO and REDO (EDIT + the first two white keys). What the panel or the editor changes is kept as steps: a setting's old and new value.
+ * A sweep of one knob (changes of the same setting less than UNDO_GAP apart) is one step, and so is anything that sets many at a time (a voice, new
+ * patterns, clearing the piece: undo_begin .. undo_end). What comes in as a CC or NRPN is not kept (a DAW's lane would fill it), nor
+ * are the mutes and the stutter (the hands' switches). A new piece starts with none. */
+#define UNDO_N 128
+#define UNDO_START 0x8000u                       /* an entry that starts a step */
+#define UNDO_POOL 0x3FFu                         /* the scale, not a setting */
+#define UNDO_GAP 700u
+static struct {
+    uint16_t id;
+    int16_t from, to;
+} undo_e[UNDO_N];
+static uint8_t undo_cnt, undo_cur;               /* the entries kept, and how many of them are in force (the rest can be redone) */
+static uint8_t undo_hold, undo_fresh, undo_off;  /* a step is open, nothing written to it yet; recording off (undoing, a CC) */
+static uint32_t undo_t;
+static void undo_begin(void)
+{
+    undo_hold = 1;
+    undo_fresh = 1;
+}
+static void undo_end(void)
+{
+    undo_hold = 0;
+    undo_t = 0;
+}
+static void undo_clear(void) { undo_cnt = undo_cur = 0; }
+static int untracked(int k) { return (k >= P_MPAD && k <= P_MPULSE) || (k >= P_DMUTE && k <= P_DMUTE_END) || k == P_STUTTER; }
+static void undo_note(int id, int from, int to)
+{
+    const uint32_t now = plat_ms();
+    int start;
+    if (undo_off || from == to)
+        return;
+    if (undo_cur < undo_cnt)                     /* a change after an undo: what was undone can no longer be redone */
+        undo_cnt = undo_cur;
+    if (undo_hold) {
+        start = undo_fresh;
+        undo_fresh = 0;
+    } else {
+        start = !undo_cnt || !undo_t || now - undo_t > UNDO_GAP || id == (int)UNDO_POOL || (int)(undo_e[undo_cnt - 1].id & 0x3FFu) != id;
+    }
+    undo_t = now;
+    if (undo_cnt == UNDO_N) {                    /* full: the oldest step goes */
+        unsigned g = 1, i;
+        while (g < undo_cnt && !(undo_e[g].id & UNDO_START))
+            g++;
+        for (i = g; i < undo_cnt; i++)
+            undo_e[i - g] = undo_e[i];
+        undo_cnt = (uint8_t)(undo_cnt - g);
+    }
+    undo_e[undo_cnt].id = (uint16_t)(id | (start ? UNDO_START : 0));
+    undo_e[undo_cnt].from = (int16_t)from;
+    undo_e[undo_cnt].to = (int16_t)to;
+    undo_cnt++;
+    undo_cur = undo_cnt;
+}
+static void knob_set(int k, int v);
+static void undo_apply(int id, int v)
+{
+    if (id == (int)UNDO_POOL) {
+        proj.pool = (uint16_t)v;
+        en_pool(proj.pool);
+        mark_dirty();
+    } else {
+        knob_set(id, v);
+    }
+}
+static void undo_step(int dir)                   /* -1 undo, 1 redo */
+{
+    char t[16];
+    int n = 0, e;
+    if (dir < 0) {
+        if (!undo_cur) {
+            warn("NOTHING TO", "UNDO");
+            return;
+        }
+        e = undo_cur - 1;
+        while (e > 0 && !(undo_e[e].id & UNDO_START))
+            e--;
+        undo_off = 1;
+        for (n = undo_cur - 1; n >= e; n--)
+            undo_apply(undo_e[n].id & 0x3FFu, undo_e[n].from);
+        undo_off = 0;
+        n = undo_cur - e;
+        undo_cur = (uint8_t)e;
+    } else {
+        if (undo_cur >= undo_cnt) {
+            warn("NOTHING TO", "REDO");
+            return;
+        }
+        e = undo_cur;
+        undo_off = 1;
+        do {
+            undo_apply(undo_e[e].id & 0x3FFu, undo_e[e].to);
+            e++;
+            n++;
+        } while (e < undo_cnt && !(undo_e[e].id & UNDO_START));
+        undo_off = 0;
+        undo_cur = (uint8_t)e;
+    }
+    undo_t = 0;
+    itoa_u((uint32_t)n, t);
+    {
+        int l = 0;
+        while (t[l])
+            l++;
+        memcpy(t + l, n == 1 ? " CHANGE" : " CHANGES", 9);
+    }
+    say(dir < 0 ? "UNDO" : "REDO", t);
+}
+
 static void knob_set(int k, int v)
 {
     int lo, hi;
@@ -364,6 +477,7 @@ static void knob_set(int k, int v)
     }
     if (is_voice_knob(k)) {                      /* a voice from the library, into the layer */
         const int kind = voice_kind(k);
+        undo_begin();
         ui.vsel[kind] = (uint8_t)v;
         if (kind != VK_DRUM) {
             voice_apply(kind, v, 0);
@@ -372,9 +486,12 @@ static void knob_set(int k, int v)
         } else if (voice_apply(kind, v - 1, ui.track)) {
             en_trigger(ui.track, 100);
         }
+        undo_end();
         return;
     }
     if (k < P_NPARAMS) {
+        if (!untracked(k))
+            undo_note(k, proj.par[k], v);
         proj.par[k] = (int16_t)v;
         en_set(k, v);
         if (k >= P_DTRK && k <= P_DEND && (k - P_DTRK) % DP_N == DP_MACH) {      /* a track turned on has hits to play */
@@ -451,6 +568,7 @@ static void toggle_note(int pc)                 /* a key: its note in or out of 
         warn("3 NOTES", "AT LEAST");
         return;
     }
+    undo_note((int)UNDO_POOL, proj.pool, (int)p);
     proj.pool = (uint16_t)p;
     en_pool(p);
     say(p >> rel & 1u ? "ADDED" : "REMOVED", EN_NOTE_NAME[pc]);
@@ -460,6 +578,10 @@ static void toggle_note(int pc)                 /* a key: its note in or out of 
 static void set_mode(int m)
 {
     m = (m % EN_NMODES + EN_NMODES) % EN_NMODES;
+    undo_begin();
+    undo_note(P_MODE, proj.par[P_MODE], m);
+    undo_note((int)UNDO_POOL, proj.pool, EN_MODE_POOL[m]);
+    undo_end();
     proj.par[P_MODE] = (int16_t)m;
     proj.pool = EN_MODE_POOL[m];
     en_set(P_MODE, m);
@@ -470,6 +592,7 @@ static void set_mode(int m)
 
 static void set_piece(int i)                    /* the piece playing kept as it is; piece i as it was left */
 {
+    undo_clear();
     project_piece(i);
     project_apply();
     en_seed(plat_ms());
@@ -501,9 +624,11 @@ static void regenerate(void)
     en_generate(t, (uint32_t)t[P_DSEED]);
     if (!t[P_HITS])
         t[P_HITS] = en_param_info(P_HITS)->def;
+    undo_begin();
     for (k = 0; k < P_NPARAMS; k++)
         if ((k == P_HITS || k == P_DMODE || k == P_DSEED || (k >= P_DTRK && k <= P_DEND)) && t[k] != proj.par[k])
             knob_set(k, t[k]);
+    undo_end();
     say("NEW PATTERN", 0);
 }
 
@@ -533,6 +658,7 @@ static void step_press(int s)
     uint32_t hits, acc;
     if (s >= n)
         return;
+    undo_begin();
     if (proj.par[P_HITS] > 0 && !proj.par[P_DMODE]) {   /* generated: what plays now becomes the drawn patterns */
         int d;
         for (d = 0; d < EN_NDRUM; d++) {
@@ -551,6 +677,23 @@ static void step_press(int s)
     else
         hits &= ~(1u << s), acc &= ~(1u << s);
     set_masks(t, hits, acc);
+    undo_end();
+}
+
+/* CLEAR THE PIECE: every layer silent (the pad's, bells' and bass's level 0) and every drum track on no machine. The scale, the tempo, the
+ * FX and the name stay. One undo step. Asked for with SAVE held, and done by a press of SAVE (any other control calls it off) */
+#define CONFIRM_MS 6000u
+static void clear_piece(void)
+{
+    int t;
+    undo_begin();
+    knob_set(P_PAD, 0);
+    knob_set(P_BELLS, 0);
+    knob_set(P_BASS, 0);
+    for (t = 0; t < EN_NDRUM; t++)
+        knob_set(P_TRK(t, DP_MACH), 0);
+    undo_end();
+    say("CLEARED", piece_name(proj.piece));
 }
 
 static void mute_layer(int l)                    /* EDIT + a layer's button: that layer's mute */
@@ -693,6 +836,31 @@ static void input(void)
 {
     uint32_t btn = plat_buttons(), keys = plat_keys(), ch, i;
     int32_t e;
+    if (ui.confirm) {                            /* asked to clear the piece: SAVE says yes; a button, key or knob says no and does nothing else */
+        const uint32_t pr = btn & ~ui.btn;
+        int any = 0;
+        for (i = 0; i < NE; i++)
+            if (plat_enc((int)i))
+                any = 1;
+        for (i = 0; i < NB; i++)
+            if (pr >> i & 1u)
+                ui.down_t[i] = plat_ms();
+        ui.btn_used = btn;                       /* (what is held does nothing when let go) */
+        midi_in();
+        if (pr >> B_SAVE & 1u) {
+            ui.confirm = 0;
+            clear_piece();
+        } else if (pr || (keys & ~ui.keys) || any || plat_ms() - ui.confirm_t > CONFIRM_MS) {
+            ui.confirm = 0;
+            warn("NOT CLEARED", 0);
+        } else {
+            ui.msg_until = plat_ms() + 1300u;    /* the question stays up */
+        }
+        ui.btn = btn;
+        ui.keys = keys;
+        ui.act_t = plat_ms();
+        return;
+    }
     ch = btn ^ ui.btn;
     ui.btn = btn;
     for (i = 0; i < NB; i++) {
@@ -750,7 +918,9 @@ static void input(void)
             /* the first six black keys (F#3 G#3 A#3 C#4 D#4 F#4) are the six drum tracks; the first two white keys, with EDIT, undo and redo */
             static const int8_t TOP[NKEYS] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -1, -1, 5, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
             if (btn >> B_EDIT & 1u) {            /* with EDIT held, a track's key mutes it; nothing else is played */
-                if (TOP[i] >= 0)
+                if (i == 0 || i == 2)            /* the first two white keys: undo, redo */
+                    undo_step(i == 0 ? -1 : 1);
+                else if (TOP[i] >= 0)
                     mute_track(TOP[i]);
                 ui.btn_used |= 1u << B_EDIT;     /* (EDIT's release then does not ask for the next chord) */
             } else if (btn >> B_SEL & 1u) {      /* with SEL held, a track's key opens its Kit page; nothing else is played */
@@ -796,14 +966,12 @@ static void input(void)
         ui.turn_t = plat_ms();
     }
     if ((btn >> B_SAVE & 1u) && !ui.reset_done && plat_ms() - ui.down_t[B_SAVE] > RESET_HOLD) {
-        ui.reset_done = 1;                     /* held: the piece back to its recipe (not saved) */
+        ui.reset_done = 1;                     /* held: clear the piece? */
         ui.btn_used |= 1u << B_SAVE;
         ui.help = 0;
-        project_piece_reset();
-        project_apply();
-        en_regrow();
-        say("RESET", piece_name(proj.piece));
-        mark_dirty();
+        ui.confirm = 1;
+        ui.confirm_t = plat_ms();
+        warn("CLEAR PIECE?", "SAVE: YES");
     }
     for (i = 0; i < 4; i++)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0) {
@@ -1230,12 +1398,12 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_SEQ: L("THE DRUMS"); L("LEVEL, HITS (0: DRAWN), SWING,"); L("VARY. SEL+OCT: ALL THE PAGES"); L("SEL: NEW. KIT KEYS: STEPS"); break;
     case B_FX: L("THE FX"); L("DELAY, DELAY TIME, REVERB,"); L("SIZE"); L("KEEP HOLDING: NEW PATTERNS"); break;
     case B_GLO: L("SETUP"); L("ROOT, TUNE, SPEAKER, LIGHTS"); L("SEL + GLO HELD: STUTTER"); break;
-    case B_EDIT: L("THE NEXT CHORD,"); L("ON THE NEXT BAR."); L("+ A KEY: MUTE A DRUM TRACK"); L("+ ENV, ARP, LFO, SEQ: MUTE"); break;
+    case B_EDIT: L("THE NEXT CHORD, ON THE BAR"); L("+ F3: UNDO. + G3: REDO"); L("+ A BLACK KEY: MUTE A TRACK"); L("+ ENV, ARP, LFO, SEQ: MUTE"); break;
     case B_REC: L("FREEZE: THE CHORD HOLDS"); L(" AND THE REVERB RINGS ON"); L("AGAIN: THAW"); break;
     case B_OCTDN: L("THE BELLS AN OCTAVE DOWN"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT+, 5 S: UPDATE MODE"); break;
     case B_OCTUP: L("THE BELLS AN OCTAVE UP"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT-, 5 S: UPDATE MODE"); break;
     case B_SEL: L("THE MENUS"); L("CLICK: INTO A PAGE'S MENU"); L("TWICE: BACK. + A BLACK KEY:"); L(" THAT DRUM TRACK"); break;
-    case B_SAVE: L("SAVES ALL EIGHT PIECES"); L("KEEP HOLDING: THE PIECE"); L(" BACK TO ITS RECIPE"); break;
+    case B_SAVE: L("SAVES ALL EIGHT PIECES"); L("KEEP HOLDING: CLEAR THE PIECE,"); L(" THEN SAVE TO CONFIRM"); break;
     default: break;
     }
 #undef L
@@ -1920,9 +2088,11 @@ static void speak_dump(void)
 {
     static const char *const MSG[][2] = {{"UPDATE MODE IN", "3.."}, {"UPDATE MODE", "CANCELLED"},
                                          {"NEXT CHORD", "ON THE BAR"}, {"NEXT CHORD", 0}, {"RESTING", 0},
-                                         {"GROWING", 0}, {"FREEZE", "ON"}, {"FREEZE", "OFF"}, {"SAVED", 0}};
+                                         {"GROWING", 0}, {"FREEZE", "ON"}, {"FREEZE", "OFF"}, {"SAVED", 0}, {"CLEARED", "GARDEN"},
+                                         {"UNDO", "3 CHANGES"}, {"REDO", "1 CHANGE"}};
     static const char *const WARN[][2] = {{"THE ROOT STAYS", "(SETUP)"}, {"3 NOTES", "AT LEAST"},
-                                          {"NOT SAVED", "FLASH ERROR"}};
+                                          {"NOT SAVED", "FLASH ERROR"}, {"CLEAR PIECE?", "SAVE: YES"}, {"NOT CLEARED", 0},
+                                          {"NOTHING TO", "UNDO"}, {"NOTHING TO", "REDO"}};
     project_t keep = proj;
     uint8_t keep_view = ui.view, keep_help = ui.help, keep_dirty = ui.dirty, keep_play = sp_tp.playing;
     uint8_t keep_ext = en_ext, keep_frozen = en_frozen, keep_rest = en_pulse_rest;

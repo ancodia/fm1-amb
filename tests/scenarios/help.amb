@@ -33,7 +33,9 @@ shot help_save.png
 wait 700
 release SAVE
 wait 200
-expect par0 60
+expect par0 2
+# (held to 1.5 s, SAVE asks to clear the piece; another button says no)
+tap EDIT
 tap FX
 turn K2 1 80
 wait 100

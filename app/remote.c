@@ -32,12 +32,17 @@ static int remote_midi(uint32_t pkt)
         return 0;
     if ((st & 0xF0u) == 0xB0u) {
         if (rc_nrpn_cc(&rc_nr, (int)d1, (int)d2, &p, &v)) {
+            undo_off = 1;                        /* (a DAW's lane is not kept as undo steps) */
             remote_set(p, v);
+            undo_off = 0;
             return 1;
         }
         p = rc_param_of_cc((int)d1);
-        if (p >= 0)
+        if (p >= 0) {
+            undo_off = 1;
             remote_set(p, rc_value_of_cc(p, (int)d2));
+            undo_off = 0;
+        }
         return p >= 0 || d1 == 99 || d1 == 98 || d1 == 6 || d1 == 38;
     }
     if ((st & 0xF0u) == 0xC0u) {                 /* program change: the piece */

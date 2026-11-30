@@ -105,12 +105,12 @@ The drawing at the top shows every control. Here they are in more detail.
 | KNOB 1–4 | Set the four values on the screen. A few clicks always move one step at a time, and a quick turn speeds up, so half a turn sweeps the whole range. |
 | OCT− / OCT+ | Move the bells down or up an octave, up to two either way, from any page. |
 | MASTER | Sets the volume. |
-| SAVE | Saves all eight pieces. |
+| SAVE | Saves all eight pieces. Hold it for 1.5 s to clear the piece (it asks first). |
 
 To find out what a button does, hold it for a second (any button but PLAY), and a card explains it.
 A key, a knob or another button puts the card away, and letting go does nothing else.
 
-![SAVE's card over the Pad page: SAVES ALL EIGHT PIECES. KEEP HOLDING: THE PIECE BACK TO ITS RECIPE](img/screen-help.png "SAVE's card")
+![SAVE's card over the Pad page: SAVES ALL EIGHT PIECES. KEEP HOLDING: CLEAR THE PIECE](img/screen-help.png "SAVE's card")
 
 ---
 
@@ -187,8 +187,19 @@ Two things move over it all:
 
 Turn PRESETS to choose one of eight pieces. Each piece is a recipe for the whole garden: the
 layers, the sounds, the tempo, key and mode, how busy it is and how far it moves. Each one
-remembers how you left it. To put the piece you're on back to its recipe, hold SAVE for 1.5 s.
+remembers how you left it. To start a piece from nothing, see [Clearing a piece](#clear) below.
 Tune, MIDI out and Lights are shared by all the pieces.
+
+<a id="clear"></a>
+**Clearing a piece.** Hold SAVE for 1.5 s and the screen asks **CLEAR PIECE? SAVE: YES**. Press SAVE to
+clear it, or press anything else (a button, a key, a knob), or wait six seconds, and nothing changes. A
+cleared piece has the pad, bells and bass at level 0 and no machine on any drum track: silent, ready to
+build up with the keys, the voices and the editor. Its key, scale, tempo, FX and name stay. You can undo it.
+
+**Undo and redo.** Hold **EDIT** and press the first white key (F3) to undo, or the second (G3) to
+redo. The panel and the editor's changes are kept, a knob's sweep as one step, so are a voice you picked,
+new patterns, a scale key and a cleared piece (up to about a hundred steps; a new piece starts afresh).
+Control changes from a DAW are not kept, so automation never fills the list.
 
 | Piece | What it is |
 |---|---|
@@ -332,8 +343,7 @@ it holds still while you play.
 When you switch pieces, the new one does not start at full strength. Over the next several bars (the
 **Fade in** setting, 8 bars unless you change it; 0 is straight away) the drums enter one track at a
 time, with the kick first, and the bells and bass ease in. The pad already swells in by itself. Fade
-in is set in the editor (Song, Switching pieces); it is yours, not saved with a piece. The same
-happens after a reset to the recipe.
+in is set in the editor (Song, Switching pieces); it is yours, not saved with a piece.
 
 #### SEL and GLO: stutter
 
@@ -485,8 +495,8 @@ the tempo, the pad's sound and the bells' octave, plus Tune, MIDI out and Lights
   memory interrupts the sound for a moment, so it never saves while the garden grows. A dot at the
   top of the screen means there are unsaved changes.
 - Press SAVE to save now, whether it's playing or not.
-- Hold SAVE for 1.5 s to put the piece back to its recipe. That isn't saved until the next save,
-  so if you switch off before then, your version comes back.
+- Hold SAVE for 1.5 s to clear the piece (see below). That isn't saved until the next save, so if you
+  switch off before then, your version comes back.
 
 ---
 

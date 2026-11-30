@@ -294,13 +294,6 @@ void project_piece(int i)
     take(&proj.slot[proj.piece]);
 }
 
-void project_piece_reset(void)
-{
-    slot_t s;
-    recipe(proj.piece, &s);
-    take(&s);
-}
-
 void project_apply(void)
 {
     int i;

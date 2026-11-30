@@ -1,0 +1,76 @@
+# undo and redo: EDIT + the first white key undoes, EDIT + the second redoes; a sweep is one step; the scale's keys, a clear are steps too;
+# a CC is not kept; clearing the piece asks first
+wait 300
+tap ENV
+expect par0 60
+spin K1 -3
+expect par0 57
+wait 1000
+spin K1 -2
+expect par0 55
+# undo goes back a step at a time (a sweep is one), redo forward
+press EDIT
+tapkey w0
+release EDIT
+expect par0 57
+press EDIT
+tapkey w0
+release EDIT
+expect par0 60
+press EDIT
+tapkey w0
+release EDIT
+expect par0 60
+press EDIT
+tapkey w1
+release EDIT
+expect par0 57
+press EDIT
+tapkey w1
+release EDIT
+expect par0 55
+press EDIT
+tapkey w1
+release EDIT
+expect par0 55
+# a change after an undo drops what was undone
+press EDIT
+tapkey w0
+release EDIT
+expect par0 57
+wait 1000
+spin K1 1
+expect par0 58
+press EDIT
+tapkey w1
+release EDIT
+expect par0 58
+# the scale's keys: a note out of the scale, back with undo
+expect pool 0x6AD
+wait 1000
+tapkey w0
+expect pool 0x6A5
+press EDIT
+tapkey w0
+release EDIT
+expect pool 0x6AD
+# a CC in is not a step: undo goes to what the knob had before the last sweep, not to what the CC left
+wait 1000
+spin K1 -3
+expect par0 55
+midi BF 63 00
+midi BF 62 00
+midi BF 06 00
+midi BF 26 20
+wait 50
+expect par0 32
+press EDIT
+tapkey w0
+release EDIT
+expect par0 58
+# a piece change starts with no steps: undo says so and changes nothing
+turn PRESET 1
+press EDIT
+tapkey w0
+release EDIT
+turn PRESET -1
