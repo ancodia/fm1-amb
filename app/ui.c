@@ -125,6 +125,8 @@ static struct {
     uint8_t view;
     uint8_t stutter;                   /* SEL + GLO are held: the drums stutter */
     uint8_t vtype;                     /* the kind of drum (machine) the Kit page's voice list is of (0: all) */
+    uint8_t scope_src, scope_live;     /* what the scope shows (en_scope), and that it had something to show in its last picture */
+    float scope_pk;                    /* its height: the peak it is scaled by, falling slowly */
     uint8_t sel_pend;                  /* SEL was clicked once: a second click within SEL_DBL goes up, else the first goes in */
     uint8_t regen_done;                /* FX held: the new patterns came this hold */
     uint32_t sel_t;
@@ -1665,6 +1667,48 @@ static void draw_clock_stats(void)
     cv_text(120 - text_w(&FONT_XS, t) / 2, 118, &FONT_XS, t, K_DIM);
 }
 
+/* the scope: what is selected, drawn dim behind the page. The pad, bells or bass page shows its layer, a drum page its track, the drums' own page all
+ * six; Song, FX and Setup show the mix. It starts at a rising zero crossing, so a steady note stands still. */
+static int scope_for(int v)
+{
+    const int t = menu_top(v);
+    if (kit_view(v))
+        return 6 + ui.track;
+    return t == V_PAD ? 2 : t == V_BELLS ? 3 : t == V_BASS ? 4 : t == V_PULSE ? 5 : 1;
+}
+static void draw_scope(void)
+{
+    static const uint16_t C[4] = {K_PAD, K_BELL, K_BASS, K_PULSE}, T[4] = {K_PAD_T, K_BELL_T, K_BASS_T, K_PULSE_T};
+    uint32_t w, i, s0;
+    const int8_t *b = en_scope_buf(&w);
+    const int src = ui.scope_src;
+    int x, y0 = MAIN_H / 2, pk = 0, py = 0;
+    float k;
+    uint16_t col;
+    if (!src || w < 400u)
+        return;
+    s0 = w - 240u;
+    for (i = w - 368u; i < w - 240u; i++)       /* the first rise through zero in the 128 before the window */
+        if (b[(i - 1u) & (EN_SCOPE_N - 1u)] < 0 && b[i & (EN_SCOPE_N - 1u)] >= 0) {
+            s0 = i;
+            break;
+        }
+    for (x = 0; x < 240; x++) {
+        const int v = b[(s0 + (uint32_t)x) & (EN_SCOPE_N - 1u)];
+        pk = (v < 0 ? -v : v) > pk ? (v < 0 ? -v : v) : pk;
+    }
+    ui.scope_live = pk >= 2;
+    ui.scope_pk = fm_maxf((float)pk, ui.scope_pk * 0.94f);
+    k = 62.0f / fm_maxf(ui.scope_pk, 14.0f);
+    col = src == 1 ? K_LINE : mix(T[(src < 6 ? src : 5) - 2], C[(src < 6 ? src : 5) - 2], 4);
+    for (x = 0; x < 240; x++) {
+        const int y = y0 - (int)((float)b[(s0 + (uint32_t)x) & (EN_SCOPE_N - 1u)] * k);
+        const int a = x ? (py < y ? py : y) : y, h = x ? (py < y ? y - py : py - y) + 1 : 1;
+        cv_rect(x, a, 1, h, col);
+        py = y;
+    }
+}
+
 static void draw_main(void)
 {
     uint32_t h = hash(2166136261u, pool_abs() | (uint32_t)proj.par[P_ROOT] << 12 | (uint32_t)en_frozen << 16 | proj.piece << 24 |
@@ -1698,6 +1742,8 @@ static void draw_main(void)
         h = hash(h, en_drum_pos[i] | (uint32_t)q16(en_drum_glow[i]) << 8 | en_drum_pat[i] << 13 | (uint32_t)en_pulse_rest << 31);
         h = hash(h, en_drum_len[i] | (uint32_t)proj.par[P_TRK(i, DP_MACH)] << 8);
     }
+    if (ui.scope_live || en_playing)             /* a moving trace: a picture each time (20 a second) */
+        h = hash(h, ui.frame);
     h = hash(h, (uint32_t)(en_drift * 40.0f) | (uint32_t)q16(en_pad_level) << 8 | (uint32_t)q16(en_bass_level) << 13);
     for (i = 0; i < 4; i++)
         h = hash(h, (uint32_t)proj.par[i]);
@@ -1713,6 +1759,7 @@ static void draw_main(void)
         return;
     ui.sig[1] = h;
     cv_begin(240, MAIN_H, K_BG);
+    draw_scope();
     {
         const int tk = ui.touched >= 0 && plat_ms() < ui.touch_until ? ui.touched : -1;
         if (tk >= 0 && is_voice_knob(view_knob(ui.view, tk))) {
@@ -2361,6 +2408,8 @@ static void usb_stems(void)
 void ui_frame(void)
 {
     input();
+    if (scope_for(ui.view) != ui.scope_src)
+        en_scope(ui.scope_src = (uint8_t)scope_for(ui.view));
     usb_sound();
     usb_stems();
     remote_tick();                               /* what the panel changed, to the computer */

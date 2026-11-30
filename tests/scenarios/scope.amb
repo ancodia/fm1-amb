@@ -1,0 +1,36 @@
+# the scope: each page picks what it shows (the mix on Song, FX and Setup; the layer on its pages; the track on the drum pages), and the render fills it
+wait 300
+expect scope_src 1
+tap ENV
+wait 100
+expect scope_src 2
+tap ARP
+wait 100
+expect scope_src 3
+tap LFO
+wait 100
+expect scope_src 4
+tap SEQ
+wait 100
+expect scope_src 5
+tap SEL
+wait 600
+expect view 8
+expect scope_src 6
+tap FX
+wait 100
+expect scope_src 1
+tap GLO
+wait 100
+expect scope_src 1
+tap HOME
+wait 3000
+expect playing 1
+expect scope_peak >0
+shot scope_mix.png
+tap ENV
+wait 1500
+shot scope_pad.png
+tap SEQ
+wait 1500
+shot scope_drums.png

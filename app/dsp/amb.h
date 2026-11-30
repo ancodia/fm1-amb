@@ -143,6 +143,9 @@ void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12);
  * shared), after the layers' mutes and the drive but not MASTER, 16-bit. Channels: pad L R, bells L R, bass, drum tracks 1..6 */
 #define EN_NSTEM 11
 #define EN_STEM_FRAMES 256
+#define EN_SCOPE_N 512
+void en_scope(int src);                        /* the scope's source: 0 off, 1 the mix, 2 pad, 3 bells, 4 bass, 5 all the drums, 6..11 one drum track */
+const int8_t *en_scope_buf(uint32_t *w);       /* its ring (EN_SCOPE_N bytes, every fourth sample) and how many were written: the newest is at (w - 1) % EN_SCOPE_N */
 void en_stems(int on);                         /* on: the next renders also make the stems */
 const int16_t *en_stems_out(void);             /* the stems of the last en_render (n frames of EN_NSTEM, interleaved), 0 when off or not made */
 

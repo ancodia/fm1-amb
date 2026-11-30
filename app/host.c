@@ -74,6 +74,15 @@ int app_expect(const char *what, int *got)
         g = en_frozen;
     else if (!strcmp(what, "view"))
         g = ui.view;
+    else if (!strcmp(what, "scope_src"))          /* what the scope is on (en_scope), and the loudest byte of its ring */
+        g = ui.scope_src;
+    else if (!strcmp(what, "scope_peak")) {
+        uint32_t w, i;
+        const int8_t *b = en_scope_buf(&w);
+        g = 0;
+        for (i = 0; i < EN_SCOPE_N; i++)
+            g = (b[i] < 0 ? -b[i] : b[i]) > g ? (b[i] < 0 ? -b[i] : b[i]) : g;
+    }
     else if (!strcmp(what, "menu_dups"))
         g = menu_audit(0);
     else if (!strcmp(what, "menu_missing"))

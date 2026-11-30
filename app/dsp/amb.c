@@ -2348,8 +2348,15 @@ static float mixl[BLK], mixr[BLK], rsend[BLK], esend[BLK];
 /* the stems: each layer's and track's own dry sum (en_stems), filled while stems_on; stem_pos is where the chunk lands in stem_out */
 static float stem[EN_NSTEM][BLK];
 static int16_t stem_out[EN_STEM_FRAMES * EN_NSTEM];
-static uint8_t stems_on, stems_made;
+static uint8_t stems_on, stems_made, stem_acc;     /* stem_acc: the stems are summed (for the USB stems, or the scope) */
 static uint32_t stem_pos;
+/* the scope: a ring of bytes of what is picked (en_scope: 0 off, 1 the mix, 2 pad, 3 bells, 4 bass, 5 all the drums, 6..11 a drum track), every fourth sample */
+static uint8_t scope_src;
+static uint8_t scope_ph;
+static int8_t scope_buf[EN_SCOPE_N];
+static volatile uint32_t scope_w;
+void en_scope(int src) { scope_src = (uint8_t)(src < 0 || src > 11 ? 0 : src); }
+const int8_t *en_scope_buf(uint32_t *w) { *w = scope_w; return scope_buf; }
 void en_stems(int on) { stems_on = (uint8_t)(on != 0); stems_made = 0; }
 const int16_t *en_stems_out(void) { return stems_on && stems_made ? stem_out : 0; }
 
@@ -2375,7 +2382,7 @@ static void pad_bus(uint32_t n)
         r = plp[3];
         mixl[j] += l * 0.8f;
         mixr[j] += r * 0.8f;
-        if (stems_on) {
+        if (stem_acc) {
             stem[0][j] += l * 0.8f;
             stem[1][j] += r * 0.8f;
         }
@@ -2490,7 +2497,7 @@ static void render_bass(uint32_t n)
         x *= amp * g;
         mixl[j] += x;
         mixr[j] += x;
-        if (stems_on)
+        if (stem_acc)
             stem[4][j] += x;
         rsend[j] += x * bass_rv;
     }
@@ -2523,7 +2530,7 @@ static void render_bells(uint32_t n)
             x = sine(p) * amp * att * g;
             mixl[j] += x * v->gl;
             mixr[j] += x * v->gr;
-            if (stems_on) {
+            if (stem_acc) {
                 stem[2][j] += x * v->gl;
                 stem[3][j] += x * v->gr;
             }
@@ -2556,7 +2563,7 @@ static void render_bells(uint32_t n)
     do {                                                                                                               \
         mixl[j] += (x) * dr_pl[d];                                                                                     \
         mixr[j] += (x) * dr_pr[d];                                                                                     \
-        if (stems_on)                                                                                                  \
+        if (stem_acc)                                                                                                  \
             stem[5 + (d)][j] += (x);                                                                                   \
         rsend[j] += (x) * dr_rs[d];                                                                                    \
         esend[j] += (x) * dr_es[d];                                                                                    \
@@ -2764,7 +2771,8 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     const float rg = rev_send * rev_in_gain * (1.0f - 0.25f * arcm), eg = echo_send;
     for (j = 0; j < n; j++)
         mixl[j] = mixr[j] = rsend[j] = esend[j] = 0.0f;
-    if (stems_on) {
+    stem_acc = (uint8_t)(stems_on || scope_src >= 2);
+    if (stem_acc) {
         uint32_t c;
         for (c = 0; c < EN_NSTEM; c++)
             for (j = 0; j < n; j++)
@@ -2786,6 +2794,23 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
         r = (mixr[j] + e_ret * er + x_ret * xr + r_ret * wr) * drive * gain;
         out[2 * j] = (int32_t)(fm_tanhf(l) * 8300000.0f);
         out[2 * j + 1] = (int32_t)(fm_tanhf(r) * 8300000.0f);
+    }
+    if (scope_src) {                             /* the scope: every fourth sample of what it shows, as a byte */
+        for (j = 0; j < n; j++) {
+            float x;
+            if ((scope_ph++ & 3u) != 0u)
+                continue;
+            if (scope_src == 1) {
+                x = (float)((out[2 * j] >> 1) + (out[2 * j + 1] >> 1)) * (127.0f / 8300000.0f);
+            } else {
+                const float sg = drive * 2.0f * 127.0f;
+                x = scope_src == 2 ? stem[0][j] + stem[1][j] : scope_src == 3 ? stem[2][j] + stem[3][j] : scope_src == 4 ? stem[4][j]
+                  : scope_src == 5 ? stem[5][j] + stem[6][j] + stem[7][j] + stem[8][j] + stem[9][j] + stem[10][j] : stem[scope_src - 1][j];
+                x *= sg;
+            }
+            scope_buf[scope_w & (EN_SCOPE_N - 1u)] = (int8_t)(x > 127.0f ? 127 : x < -127.0f ? -127 : (int)x);
+            scope_w++;
+        }
     }
     if (stems_on && stem_pos + n <= EN_STEM_FRAMES) {   /* the stems: the drive at full level (gain 2, as MASTER at its top), clipped, 16-bit */
         const float sg = drive * 2.0f * 32700.0f;
