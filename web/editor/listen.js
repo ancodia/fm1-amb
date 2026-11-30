@@ -130,3 +130,23 @@ export class Listener {
     this.ctx = this.stream = this.gain = this.src = null; this.an = [];
   }
 }
+
+// Inside the Android app: the app takes the FM-1's USB audio itself (a browser's microphone permission and input choice are no use there)
+// and plays it on the phone. Same shape as Listener; recording is not in the app yet.
+export class NativeListener {
+  constructor() { this.vol = 0.8; this.isOn = false; this.rec = null; }
+  get on() { return this.isOn; }
+  get recording() { return false; }
+  async start() {
+    const r = await new Promise((res) => { window.ambAudioStarted = res; window.AmbAudio.start(); });
+    if (!r.ok) throw new Error(r.error);
+    this.isOn = true; this.volume(this.vol); this.channels = 2;
+    return { id: "usb", label: r.label, list: [], channels: 2 };
+  }
+  volume(v) { this.vol = v; if (this.isOn) window.AmbAudio.volume(v); }
+  level() { try { return JSON.parse(window.AmbAudio.level()); } catch (_) { return [0, 0]; } }
+  async record() { throw new Error("Recording is not in the app yet."); }
+  stopRecording() { return null; }
+  stopStems() { return null; }
+  stop() { if (this.isOn) window.AmbAudio.stop(); this.isOn = false; }
+}

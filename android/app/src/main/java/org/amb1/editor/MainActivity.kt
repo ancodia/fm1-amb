@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 package org.amb1.editor
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -25,6 +27,7 @@ class MainActivity : Activity() {
     private lateinit var link: Link
     private var chooser: ValueCallback<Array<Uri>>? = null
     private var pendingSave: String? = null
+    private lateinit var monitor: Monitor
 
     private fun js(code: String) = runOnUiThread { if (::web.isInitialized) web.evaluateJavascript(code, null) }
 
@@ -48,10 +51,36 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun startAudio() {
+        Thread {
+            val o = JSONObject()
+            try { o.put("ok", true).put("label", monitor.start()) } catch (e: Exception) { o.put("ok", false).put("error", e.message ?: "Could not open the audio.") }
+            js("window.ambAudioStarted(${o})")
+        }.start()
+    }
+
+    inner class Audio {          // Listen: the FM-1's USB audio, played on the phone
+        @JavascriptInterface fun start() {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startAudio()
+            else runOnUiThread { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), AUDIO) }
+        }
+        @JavascriptInterface fun stop() { monitor.stop() }
+        @JavascriptInterface fun volume(v: Float) { monitor.volume(v) }
+        @JavascriptInterface fun level(): String = monitor.level()
+    }
+
+    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+        super.onRequestPermissionsResult(code, perms, res)
+        if (code != AUDIO) return
+        if (res.isNotEmpty() && res[0] == PackageManager.PERMISSION_GRANTED) startAudio()
+        else js("window.ambAudioStarted({ok:false,error:'Audio permission refused. Allow the microphone for this app in Android settings (Apps > AMB-1 editor > Permissions): the FM-1 arrives as a USB audio input.'})")
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        monitor = Monitor(this)
         link = Link(
             this,
             onMessage = { m -> js("window.ambRecv&&ambRecv([${m.joinToString(",") { (it.toInt() and 0xFF).toString() }}])") },
@@ -64,6 +93,7 @@ class MainActivity : Activity() {
         web.settings.domStorageEnabled = true
         web.setBackgroundColor(0xFF131616.toInt())
         web.addJavascriptInterface(Bridge(), "AmbNative")
+        web.addJavascriptInterface(Audio(), "AmbAudio")
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(r.url)
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.host != "appassets.androidplatform.net"
@@ -96,7 +126,7 @@ class MainActivity : Activity() {
 
     @Deprecated("kept simple: back leaves the app") override fun onBackPressed() { finish() }
 
-    override fun onDestroy() { link.close(); super.onDestroy() }
+    override fun onDestroy() { monitor.stop(); link.close(); super.onDestroy() }
 
-    private companion object { const val LOAD = 1; const val SAVE = 2 }
+    private companion object { const val LOAD = 1; const val SAVE = 2; const val AUDIO = 3 }
 }

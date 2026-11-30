@@ -3,7 +3,7 @@
 // what the panel changes comes back and moves the controls. Pieces to and from JSON.
 import * as P from "./proto.js";
 import { Sim, Native, App, connect, readTable, readValues } from "./device.js";
-import { Listener, STEM_CHANNELS } from "./listen.js";
+import { Listener, NativeListener, STEM_CHANNELS } from "./listen.js";
 import { LAYERS, LOOPS, MUTES, LEVELS, FMT, CHOICE, others, KIT_NAMES } from "./layout.js";
 import { renderKit, MACHINES } from "./kit.js";
 import { History } from "./history.js";
@@ -361,7 +361,7 @@ $("#load").onchange = async (e) => {
   e.target.value = "";
 };
 // ---- listening: the FM-1's USB audio, played here (and recorded)
-const L = new Listener(); let meterOn = false;
+const L = window.AmbAudio ? new NativeListener() : new Listener(); let meterOn = false;
 function meter() {
   if (!L.on) { meterOn = false; document.querySelectorAll("#meter i").forEach((i) => i.style.setProperty("--v", 0)); return; }
   L.level().forEach((v, k) => document.querySelectorAll("#meter i")[k].style.setProperty("--v", Math.min(1, v)));

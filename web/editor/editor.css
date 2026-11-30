@@ -116,3 +116,6 @@ button.hold { width: 100%; justify-content: center; margin: 4px 0 8px; padding: 
   .usave { gap: 6px; }
 }
 @media (pointer: coarse) { button, select { touch-action: manipulation; } }
+
+/* the Android app: no recording yet, and no input list (the app takes the FM-1's own audio) */
+.in-app #rbtn, .in-app #rmode, .in-app #lin { display: none; }
