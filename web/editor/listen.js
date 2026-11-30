@@ -87,7 +87,10 @@ export class Listener {
     const all = await navigator.mediaDevices.enumerateDevices(), list = inputs(all);
     const dev = want ? list.find((d) => d.deviceId === want) : pickInput(all, localStorage.getItem("amb1.listenInput"));
     if (!dev) { const e = new Error(list.length ? "Pick the FM-1 in the list (on Linux it may be called “pid.codes Test PID”)." : "No audio input found. Plug the FM-1 in over USB."); e.list = list; throw e; }
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: dev.deviceId }, channelCount: { ideal: channels }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const raw = { deviceId: { exact: dev.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    // more than two channels: ask for exactly that many first (a browser may treat "ideal" as a hint and give a stereo pair), then for what it will give
+    try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { ...raw, channelCount: channels > 2 ? { exact: channels } : { ideal: 2 } } }); }
+    catch (e) { if (channels <= 2) throw e; this.stream = await navigator.mediaDevices.getUserMedia({ audio: { ...raw, channelCount: { ideal: channels } } }); }
     const ctx = this.ctx = new AudioContext({ latencyHint: "interactive" });     // the device's own rate (Firefox refuses another)
     const src = ctx.createMediaStreamSource(this.stream), split = ctx.createChannelSplitter(2);
     this.gain = ctx.createGain(); this.gain.gain.value = this.vol;
