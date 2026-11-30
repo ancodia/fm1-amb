@@ -1,0 +1,53 @@
+# MIDI clock in: the tempo is measured from the ticks, start / stop / song position follow, Clock in off ignores them
+wait 300
+expect playing 1
+tap PLAY
+wait 100
+expect playing 0
+expect ext 0
+# Start, then 24 ticks a beat at 125 BPM (20 ms a tick)
+midi FA 00 00
+midi F8 00 00
+clock 96 20
+expect ext 1
+expect playing 1
+expect ext_bpm >118
+expect ext_bpm <132
+expect clk_ticks 97
+# a tempo change: 100 BPM (25 ms a tick), the measure follows
+clock 120 25
+expect ext_bpm >94
+expect ext_bpm <106
+# the sixteenths run at the clock's pace: 6 ticks of 25 ms a step; 120 ticks since the start of this stretch is 20 steps
+expect sixteenths >20
+shot ext.png
+# stop
+midi FC 00 00
+wait 100
+expect playing 0
+# song position 8 sixteenths (a half bar), then continue: the grid is at 8
+midi F2 08 00
+midi FB 00 00
+midi F8 00 00
+wait 50
+expect playing 1
+expect sixteenths >7
+expect sixteenths <10
+midi FC 00 00
+wait 100
+# the clock stops coming: back to the panel's tempo
+wait 1000
+expect ext 0
+expect ext_bpm 0
+# Clock in off: ticks, start and stop do nothing
+midi BF 63 02
+midi BF 62 11
+midi BF 06 00
+midi BF 26 00
+wait 100
+expect par273 0
+midi FA 00 00
+clock 30 20
+wait 100
+expect ext 0
+expect playing 0

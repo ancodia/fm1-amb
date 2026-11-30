@@ -27,6 +27,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t gain_q12)
         const uint32_t m = plat_master();
         gain_q12 = m * m >> 12;
     }
+    en_now(plat_ticks24());              /* (what MIDI clock's times are measured against) */
     en_render(lr, n, gain_q12);
 }
 void app_panic(void)

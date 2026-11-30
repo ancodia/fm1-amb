@@ -33,6 +33,10 @@ int app_expect(const char *what, int *got)
         g = (int)en_bars;
     else if (!strcmp(what, "ext"))
         g = en_ext;
+    else if (!strcmp(what, "ext_bpm"))
+        g = en_ext_bpm;
+    else if (!strcmp(what, "clk_ticks"))
+        g = (int)ui.clk_n[EN_CLK_TICK];
     else if (!strcmp(what, "pad_level"))
         g = (int)(en_pad_level * 100.0f);
     else if (!strcmp(what, "bass_level"))

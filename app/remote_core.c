@@ -36,7 +36,7 @@ enum { RC_GLOBAL, RC_MACRO, RC_PAD, RC_BELLS, RC_BASS, RC_PULSE, RC_SPACE, RC_GE
 static const char *const RC_GROUP_NAME[RC_NGROUPS] = {"Global", "Macro", "Pad", "Bells", "Bass", "Pulse", "Space", "Gen"};
 
 /* a setting that is not part of a piece: the player's (the editor leaves it out of a piece's file) */
-static int rc_global(int p) { return p == P_TUNE || p == P_MIDI || p == P_CTLCH || p == P_CCOUT || p == P_AOUT || p == P_ENTER || p == P_USBAUDIO || (p >= P_MPAD && p <= P_MPULSE) || (p >= P_DMUTE && p <= P_DMUTE_END); }
+static int rc_global(int p) { return p == P_TUNE || p == P_MIDI || p == P_CTLCH || p == P_CCOUT || p == P_AOUT || p == P_ENTER || p == P_USBAUDIO || (p >= P_CLKIN && p <= P_DRUMIN) || (p >= P_MPAD && p <= P_MPULSE) || (p >= P_DMUTE && p <= P_DMUTE_END); }
 
 /* a setting a piece kept before the kit (the thump's and hats' own): its slot stays (the CC map is by position) but the engine
  * ignores it, and the editor hides it; a save that has it hands it to the kit's tracks (project.c) */
@@ -47,7 +47,7 @@ static int rc_group(int p)
 {
     if (p >= P_MPAD && p <= P_MPULSE)
         return RC_PAD + (p - P_MPAD);               /* pad, bells, bass, pulse: the groups are in that order */
-    if (p == P_CTLCH || p == P_CCOUT || p == P_TUNE || p == P_MIDI || p == P_AOUT || p == P_ENTER || p == P_USBAUDIO)
+    if (p == P_CTLCH || p == P_CCOUT || p == P_TUNE || p == P_MIDI || p == P_AOUT || p == P_ENTER || p == P_USBAUDIO || (p >= P_CLKIN && p <= P_DRUMIN))
         return RC_GLOBAL;
     if (p >= P_DMODE)
         return RC_PULSE;                            /* the kit: the drum mode and the six tracks */

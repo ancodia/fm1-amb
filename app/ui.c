@@ -98,6 +98,7 @@ static struct {
     uint8_t vsel[4];                   /* the voice last picked in each kind (shown while the layer's sound is none of the list's) */
     uint32_t btn, keys, btn_used;
     uint32_t enc_t[NE];
+    uint32_t clk_n[4], clk_spp;           /* MIDI in: ticks, starts, continues, stops counted (Setup shows them), the last song position */
     uint8_t enc_run[NE];               /* detents in the current quick run, per knob (accel) */
     uint32_t down_t[NB];               /* when each button went down */
     uint32_t turn_t;                   /* the last knob turn */
@@ -605,9 +606,19 @@ static void midi_in(void)
     uint32_t pkt;
     while (plat_midi_in(&pkt, 0)) {
         uint32_t st = (pkt >> 8) & 0xFFu, n = (pkt >> 16) & 0x7Fu, v = pkt >> 24;
-        if (st == 0xF8u || st == 0xFAu || st == 0xFBu || st == 0xFCu)
-            en_clock(st == 0xF8u ? EN_CLK_TICK : st == 0xFAu ? EN_CLK_START : st == 0xFBu ? EN_CLK_CONTINUE : EN_CLK_STOP);
-        else if (remote_midi(pkt))
+        const uint32_t t24 = plat_midi_in_t24();       /* (where plat_midi_in is) */
+        if (st == 0xF8u || st == 0xFAu || st == 0xFBu || st == 0xFCu) {
+            if (proj.par[P_CLKIN]) {                   /* clock in: the tempo, start, stop */
+                const int m = st == 0xF8u ? EN_CLK_TICK : st == 0xFAu ? EN_CLK_START : st == 0xFBu ? EN_CLK_CONTINUE : EN_CLK_STOP;
+                ui.clk_n[m]++;
+                en_clock_t(m, t24);
+            }
+        } else if (st == 0xF2u) {                      /* song position: 16ths from the top (14 bits) */
+            if (proj.par[P_CLKIN]) {
+                ui.clk_spp = n | (v & 0x7Fu) << 7;
+                en_song_pos((int)ui.clk_spp);
+            }
+        } else if (remote_midi(pkt))
             ;                                    /* CC, NRPN and program change on the control channel */
         else if (st == 0x90u && v)
             toggle_note((int)(n % 12u));
@@ -955,7 +966,7 @@ static void draw_header(void)
     int msg = plat_ms() < ui.msg_until;
     uint32_t h = hash(hash(hash(2166136261u, proj.piece | (uint32_t)proj.par[P_ROOT] << 8 | (uint32_t)proj.pool << 12),
                            en_playing | ui.dirty << 4 | (uint32_t)msg << 5 | (uint32_t)en_ext << 6 | (uint32_t)proj.par[P_MODE] << 8),
-                      (uint32_t)proj.par[P_TEMPO] | (ui.view == V_SETUP ? plat_cpu_pct() << 8 : 0u) |
+                      (uint32_t)proj.par[P_TEMPO] | (ui.view == V_SETUP ? plat_cpu_pct() << 8 : 0u) | (uint32_t)(en_ext_bpm & 0x1FFu) << 14 |
                       (uint32_t)(batt() + 1) << 24 | (uint32_t)app_spk_mute << 23);
     if (msg)
         h = hash(hash(h, (uint32_t)ui.msg[0][0] << 8 | ui.msg[0][1]), ui.msg_until);
@@ -984,11 +995,15 @@ static void draw_header(void)
             cv_round(x - 5, 12, 5, 5, 2, K_DIM);
             x -= 11;
         }
-        if (en_ext) {
+        if (en_ext) {                             /* "EXT 128": the tempo the clock gives */
             t[0] = 'E';
             t[1] = 'X';
             t[2] = 'T';
             t[3] = 0;
+            if (en_ext_bpm) {
+                t[3] = ' ';
+                itoa_u(en_ext_bpm, t + 4);
+            }
         } else {
             itoa_u((uint32_t)proj.par[P_TEMPO], t);
         }
@@ -1294,6 +1309,26 @@ static void draw_usb_stats(void)
     cv_text(120 - text_w(&FONT_XS, t) / 2, 128, &FONT_XS, t, st[0] || st[1] || st[2] ? K_ACC : K_DIM);
 }
 
+/* ... and the MIDI clock's: what has come in (ticks, then Start, Continue, Stop), and the tempo it measured */
+static void draw_clock_stats(void)
+{
+    static const char NAME[4] = {'T', 'S', 'C', 'P'};
+    uint32_t i, n = 0;
+    char t[56];
+    if (!ui.clk_n[0] && !ui.clk_n[1] && !ui.clk_n[2] && !ui.clk_n[3])
+        return;
+    t[n++] = 'C', t[n++] = 'L', t[n++] = 'K', t[n++] = ' ';
+    for (i = 0; i < 4; i++) {
+        t[n++] = NAME[i];
+        itoa_u(ui.clk_n[i], t + n);
+        while (t[n])
+            n++;
+        t[n++] = ' ';
+    }
+    t[n] = 0;
+    cv_text(120 - text_w(&FONT_XS, t) / 2, 118, &FONT_XS, t, K_DIM);
+}
+
 static void draw_main(void)
 {
     uint32_t h = hash(2166136261u, pool_abs() | (uint32_t)proj.par[P_ROOT] << 12 | (uint32_t)en_frozen << 16 | proj.piece << 24 |
@@ -1330,11 +1365,12 @@ static void draw_main(void)
     h = hash(h, (uint32_t)(en_drift * 40.0f) | (uint32_t)q16(en_pad_level) << 8 | (uint32_t)q16(en_bass_level) << 13);
     for (i = 0; i < 4; i++)
         h = hash(h, (uint32_t)proj.par[i]);
-    if (ui.view == V_SETUP) {                    /* Setup's foot: the USB audio counters */
+    if (ui.view == V_SETUP) {                    /* Setup's foot: the USB audio counters, the clock's */
         uint32_t st[8];
         plat_usb_audio_stats(st);
         for (i = 0; i < 4; i++)
-            h = hash(h, st[i]);
+            h = hash(h, st[i] + ui.clk_n[i] * 7u);
+        h = hash(h, en_ext_bpm);
     }
     if (h == ui.sig[1])
         return;
@@ -1374,8 +1410,10 @@ static void draw_main(void)
     draw_ring();
     draw_meters();
     draw_pulse();
-    if (ui.view == V_SETUP)
+    if (ui.view == V_SETUP) {
         draw_usb_stats();
+        draw_clock_stats();
+    }
     cv_blit(0, MAIN_Y);
 }
 
@@ -1755,9 +1793,14 @@ static void speak(void)
         sp.ext = en_ext;
         sp_n = 0;
         sp_cat("Tempo ");
-        if (en_ext)
-            sp_cat("EXT");
-        else
+        if (en_ext) {
+            if (en_ext_bpm) {
+                sp_int(en_ext_bpm);
+                sp_cat(" external");
+            } else {
+                sp_cat("EXT");
+            }
+        } else
             sp_int((uint32_t)proj.par[P_TEMPO]);
         ann_say(sp_buf, 0, 0);
     }

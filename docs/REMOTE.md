@@ -363,3 +363,8 @@ The notes of a DAW playing the pad, bells, bass or drums directly (planned: each
 | 270 | T5 mute | Pulse | 0..1 | 0 | - | 2/14 |
 | 271 | T6 mute | Pulse | 0..1 | 0 | - | 2/15 |
 | 272 | USB audio | Global | 0..1 | 0 | - | 2/16 |
+| 273 | Clock in | Global | 0..1 | 1 | - | 2/17 |
+| 274 | Pad in | Global | 0..2 | 1 | - | 2/18 |
+| 275 | Bells in | Global | 0..2 | 1 | - | 2/19 |
+| 276 | Bass in | Global | 0..2 | 1 | - | 2/20 |
+| 277 | Drums in | Global | 0..1 | 1 | - | 2/21 |

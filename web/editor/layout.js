@@ -45,9 +45,11 @@ export const FMT = {
   ratio4: (v) => "×" + n1(0.5 + v * 0.04, 2),
   bursts: (v) => (v > 66 ? "3 bursts" : v > 33 ? "2 bursts" : "1 burst"),
   chokes: (v) => (v ? "Track " + v : "Nothing"),
+  playin: (v) => ["Off", "Play", "Guide"][v] ?? v,
+  drumin: (v) => (v ? "Play" : "Off"),
 };
 // The settings whose choice is a short list, drawn as a select (not a slider): [fmt, values]
-export const CHOICE = { mode: MODES, root: NOTES, etime: ETIMES, chokes: ["Nothing", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
+export const CHOICE = { playin: ["Off", "Play", "Guide"], drumin: ["Off", "Play"], mode: MODES, root: NOTES, etime: ETIMES, chokes: ["Nothing", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
 // "Auto" (follow Size) is the setting's lowest value
 export const AUTO = new Set(["Echo fb", "Plate dec"]);
 
@@ -187,6 +189,12 @@ export const LAYERS = [
       c("MIDI out", "Send notes", "onoff", "Sends the generated notes out over MIDI.", { toggle: true }),
       c("Ctl chan", "Control channel", "chan", "The MIDI channel the editor and your DAW use to change settings."),
       c("CC out", "Echo changes", "onoff", "Sends panel changes out so the editor and DAW lanes follow.", { toggle: true })] },
+    { t: "MIDI in", h: "What the FM-1 takes from your DAW or keyboard. Each part listens on the channel it sends on: pad 1, bells 2, bass 3, drums 10. A part takes its notes the moment it gets one, and goes back to its own playing a few seconds after the notes stop.", c: [
+      c("Clock in", "Clock and transport", "onoff", "Follows MIDI clock: the tempo, start, stop and song position of your DAW.", { toggle: true }),
+      c("Pad in", "Pad notes", "playin", "Play: the pad plays the notes you send, like a synth. Guide: the notes you hold are the chord, and the pad still plays them its own way. Off: ignored."),
+      c("Bells in", "Bells notes", "playin", "Play: each note strikes a bell. Guide: the notes you hold are the notes the bells choose from. Off: ignored."),
+      c("Bass in", "Bass notes", "playin", "Play: the bass plays your notes. Guide: your note is the bass's root and it plays on in its own way. Off: ignored."),
+      c("Drums in", "Drum notes", "drumin", "Play: a note that is a drum track's Note plays that track, at the velocity you send. Off: ignored.")] },
     { t: "Sound out", h: "The FM-1 always sends its sound over USB-C as a USB audio input, for your computer to record or play.", c: [
       c("Audio out", "Output", "onoff", "USB only turns the speaker and headphones off while a computer is connected: the sound goes over USB, and the MASTER knob sets its level. Unplugged, the speaker plays again.", { toggle: true, names: ["Speaker + USB", "USB only"] }),
       c("USB audio", "USB channels", "onoff", "Stereo is the mix. Stems is 11 channels, each part on its own: pad, bells, bass and the six drum tracks, all dry (no reverb or echo, so add your own). The FM-1 drops off USB for a moment and comes back, so the editor reconnects by itself.", { toggle: true, names: ["Stereo", "Stems (11 ch)"] })] },

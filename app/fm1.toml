@@ -5,6 +5,7 @@ usb_manufacturer = "AMB-1"
 usb_product = "AMB-1 FM-1"
 ble = false                    # AMB-1 never uses the radio
 usb_audio_in = true            # the music recordable over USB
+midi_stamp = true               # MIDI in is stamped where it lands: MIDI clock's tempo and phase are measured from it
 usb_audio_out = false
 usb_audio_stems = 11           # the USB audio input can carry 11 stems (USB audio setting): pad L R, bells L R, bass, drum tracks 1-6
 usb_audio_stem_names = ["Pad L", "Pad R", "Bells L", "Bells R", "Bass", "T1", "T2", "T3", "T4", "T5", "T6"]

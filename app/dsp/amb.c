@@ -85,6 +85,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Fade in", 0, 32, 8},
     {"T1 mute", 0, 1, 0}, {"T2 mute", 0, 1, 0}, {"T3 mute", 0, 1, 0}, {"T4 mute", 0, 1, 0}, {"T5 mute", 0, 1, 0}, {"T6 mute", 0, 1, 0},
     {"USB audio", 0, 1, 0},
+    {"Clock in", 0, 1, 1}, {"Pad in", 0, 2, 1}, {"Bells in", 0, 2, 1}, {"Bass in", 0, 2, 1}, {"Drums in", 0, 1, 1},
 };
 static const char *const MACHINE_NAME[DM_N] = {"Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"};
 const char *en_machine_name(int m) { return MACHINE_NAME[(unsigned)m < DM_N ? m : 0]; }
@@ -183,8 +184,12 @@ void en_param_text(int i, int v, char *b)
     const char *s = 0;
     if (i == P_ETIME)
         s = ETIME_NAME[(unsigned)v < 6u ? v : 0];
-    else if (i == P_MIDI)
+    else if (i == P_MIDI || i == P_CLKIN)
         s = ONOFF[v ? 1 : 0];
+    else if (i == P_PADIN || i == P_BELLIN || i == P_BASSIN)
+        s = v == 2 ? "Guide" : v ? "Play" : "Off";
+    else if (i == P_DRUMIN)
+        s = v ? "Play" : "Off";
     else if (i == P_PADTONE)
         s = v ? "Voices" : "Rhodes";
     else if (i == P_MODE)
@@ -456,7 +461,7 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_TRIG, C_STUTTER };   /* at most 16 */
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_TRIG, C_STUTTER, C_SPP, C_NOTE };   /* at most 16 */
 #define QN 512u                                /* a power of two; project_apply posts every param at once */
 _Static_assert(QN >= P_NPARAMS + 16u, "the command queue must hold a whole project_apply burst");
 static uint32_t q[QN];
@@ -477,13 +482,34 @@ void en_next(void) { post(C_NEXT, 0, 0); }
 void en_freeze(int on) { post(C_FREEZE, on, 0); }
 void en_seed(uint32_t s) { post(C_SEED, 0, (int)(s & 0xFFFFu)); }
 void en_panic(void) { post(C_PANIC, 0, 0); }
+/* MIDI clock in. A tick with the time it came in (en_clock_t, plat_ticks24's clock) is measured: the tempo from the spacing of
+ * the ticks, and the pulses (the sixteenths' 6th parts) run on the engine's own clock, nudged toward the ticks' phase, so a hit
+ * lands on its sample and not on the block the tick was found in. A tick without a time (en_clock) drives the pulse itself */
+#define CK_RING 16u
+static uint32_t ck_ring[CK_RING];
+static volatile uint32_t ck_w, ck_r;
+static uint32_t ck_now;                          /* the time the render in hand began (en_now) */
+void en_now(uint32_t t24) { ck_now = t24; }
 void en_clock(int msg) { post(C_CLOCK, msg, 0); }
+void en_clock_t(int msg, uint32_t t24)
+{
+    if (msg == EN_CLK_TICK && ck_w - ck_r < CK_RING) {
+        ck_ring[ck_w % CK_RING] = t24;
+        BARRIER();
+        ck_w++;
+        post(C_CLOCK, msg, 1);
+    } else {
+        post(C_CLOCK, msg, 0);
+    }
+}
+void en_song_pos(int sixteenths) { post(C_SPP, 0, sixteenths); }
 void en_regrow(void) { post(C_REGROW, 0, 0); }
 void en_trigger(int track, int vel) { post(C_TRIG, track, vel); }
 void en_stutter(int on) { post(C_STUTTER, on, 0); }
 
 /* -------------------------------------------------------------- state --- */
 volatile uint8_t en_playing, en_frozen, en_ext;
+volatile uint16_t en_ext_bpm;                    /* the tempo MIDI clock gives, measured (0: not known) */
 volatile uint8_t en_chord[EN_NPAD], en_chord_root, en_chord_n;
 volatile float en_drift, en_pad_level, en_bass_level;
 volatile uint8_t en_loop_pos[EN_NLOOP];
@@ -798,6 +824,9 @@ static int32_t stut_gap[EN_NDRUM];               /* samples between them */
 static float pulse_vol, swing, hat_f = 0.9f, hat_open = 0.42f, choke_t = 0.02f;
 static float dr_lvl[EN_NDRUM], dr_pl[EN_NDRUM], dr_pr[EN_NDRUM], dr_rs[EN_NDRUM], dr_es[EN_NDRUM], dr_hf[EN_NDRUM];   /* P_TRK's, as the render uses them */
 static float step_len, pulse_left;               /* a sixteenth, in samples; to the next MIDI clock pulse */
+static float ck_spt;                             /* a clock tick's length measured, in samples (0: not known) */
+static uint32_t ck_last_t, ck_n, ck_base, ck_P;  /* the last tick's time; ticks since start; the pulse the start was; pulses emitted */
+static uint8_t ck_have, ck_out, ck_stamped;      /* a tick before; ticks off the tempo in a row; the clock in hand has times */
 static uint32_t noise = 22222u;
 /* the hats' metal: four square waves at the 808's inharmonic ratios (Hz / EN_SR) */
 static const float HAT_INC[4] = {304.4f / EN_SR, 369.6f / EN_SR, 522.7f / EN_SR, 800.0f / EN_SR};
@@ -1559,7 +1588,12 @@ static inline void echoes(float in, float *el, float *er, float *xl, float *xr)
 static int pulse;
 static uint32_t ext_age;
 
-static void tempo_set(void) { step_len = EN_SR * 60.0f / ((float)par[P_TEMPO] * 4.0f); }
+static void tempo_set(void)
+{
+    if (en_ext && ck_stamped && ck_spt > 0.0f)
+        return;                                  /* the clock's tempo, not the panel's */
+    step_len = EN_SR * 60.0f / ((float)par[P_TEMPO] * 4.0f);
+}
 
 /* Size sets the plate's decay and the tape's feedback unless the player has set either of its own (-1 follows Size) */
 static void size_follow(void)
@@ -1838,6 +1872,7 @@ void en_init(void)
 /* ------------------------------------------------------------ transport --- */
 static void clock_pulse(void)
 {
+    ck_P++;
     if (pulse == 0)
         tick();
     if (!en_ext)
@@ -1898,6 +1933,66 @@ static void play_stop(void)
     notes_off();
 }
 
+/* a clock tick that came in at t (a stamped one): the tempo from the spacing, and the pulse clock's phase toward it */
+static void ck_tick(uint32_t t)
+{
+    const float k = (float)EN_SR / 24000000.0f;
+    if (ck_have) {
+        const float inst = (float)(uint32_t)(t - ck_last_t) * k;
+        if (ck_spt <= 0.0f) {
+            ck_spt = inst;
+        } else if (inst > ck_spt * 0.6f && inst < ck_spt * 1.6f) {
+            ck_spt += (inst - ck_spt) * (1.0f / 16.0f);
+            ck_out = 0;
+        } else if (++ck_out > 6u) {               /* the tempo moved by a lot: take it */
+            ck_spt = inst;
+            ck_out = 0;
+        }
+    }
+    ck_have = 1;
+    ck_last_t = t;
+    if (ck_spt <= 0.0f)
+        return;
+    ck_spt = fm_clampf(ck_spt, (float)EN_SR * 60.0f / (24.0f * 400.0f), (float)EN_SR * 60.0f / (24.0f * 20.0f));   /* 20 to 400 BPM */
+    step_len = ck_spt * 6.0f;
+    en_ext_bpm = (uint16_t)((float)EN_SR * 60.0f / (24.0f * ck_spt) + 0.5f);
+    ck_n++;
+    if (en_playing) {                            /* our position, a pulse count at the start of this render, against where the clock is */
+        const float lag = fm_clampf((float)(uint32_t)(ck_now - t) * k, 0.0f, 8192.0f);
+        const float tgt = (float)(ck_n - 1u + ck_base) + lag / ck_spt, pos = (float)ck_P - pulse_left / ck_spt;
+        float d = tgt - pos;
+        d -= (float)(int)(d + (d >= 0.0f ? 0.5f : -0.5f));      /* the part of a pulse: a whole one is a tick we missed, left to the start */
+        pulse_left -= d * ck_spt * 0.15f;
+    }
+}
+
+static void ck_end(void)                         /* the clock has stopped coming: the panel's tempo again */
+{
+    ck_stamped = 0;
+    ck_have = 0;
+    ck_spt = 0.0f;
+    ck_out = 0;
+    en_ext_bpm = 0;
+    tempo_set();
+}
+
+static void song_pos(int n)                      /* Song Position Pointer: n sixteenths from the top */
+{
+    int i;
+    n &= 0x3FFF;
+    ck_base = ck_P = (uint32_t)n * 6u;
+    ck_n = 0;
+    pulse = 0;
+    sixteenth = (uint32_t)n;
+    en_bars = sixteenth;
+    for (i = 0; i < EN_NDRUM; i++)
+        drum_pos[i] = en_drum_len[i] ? (uint8_t)((uint32_t)n % en_drum_len[i]) : 0;
+    for (i = 0; i < EN_NLOOP; i++)
+        loop_pos[i] = (uint8_t)((uint32_t)(n / 4) % EN_LOOP_LEN[i]);
+    if (en_playing)
+        pulse_left = 0.0f;
+}
+
 static void drain(void)
 {
     while (q_r != q_w) {
@@ -1940,17 +2035,31 @@ static void drain(void)
             en_ext = 1;
             ext_age = 0;
             if (a == EN_CLK_TICK) {
-                if (en_playing)
-                    clock_pulse();
+                if (b) {
+                    const uint32_t t = ck_ring[ck_r % CK_RING];
+                    BARRIER();
+                    ck_r++;
+                    ck_stamped = 1;
+                    ck_tick(t);
+                } else {
+                    ck_stamped = 0;
+                    if (en_playing)
+                        clock_pulse();
+                }
             } else if (a == EN_CLK_START) {
+                ck_base = ck_P = ck_n = 0;
                 play_start(1);
             } else if (a == EN_CLK_CONTINUE) {
-                if (!en_playing)
+                if (!en_playing) {
+                    ck_base = ck_P;
+                    ck_n = 0;
                     play_start(0);
+                }
             } else if (en_playing) {
                 play_stop();
             }
             break;
+        case C_SPP: song_pos(b); break;
         case C_PANIC: quiet(); break;
         case C_REGROW: regrow(); break;
         case C_STUTTER: stutter_set(a); break;
@@ -2460,11 +2569,13 @@ void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)
     const float gain = (float)gain_q12 * (1.0f / 4096.0f) * 2.0f;
     drain();
     stem_pos = 0;
-    if (en_ext && ++ext_age > 100u)
+    if (en_ext && ++ext_age > 100u) {
         en_ext = 0;
+        ck_end();
+    }
     while (n) {
         uint32_t k = n > BLK ? BLK : n;
-        int timed = en_playing && !en_ext;
+        int timed = en_playing && (!en_ext || ck_stamped);
         if (timed) {
             if (pulse_left <= 0.0f) {
                 clock_pulse();

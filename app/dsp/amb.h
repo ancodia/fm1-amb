@@ -92,6 +92,9 @@ enum {
     P_DMUTE,                                          /* then six: a drum track muted (0/1): the player's, never saved and never changed by a piece */
     P_DMUTE_END = P_DMUTE + 5,
     P_USBAUDIO,                                       /* the USB audio input: 0 the stereo master, 1 the stems, one channel each (en_stems); global */
+    P_CLKIN,                                          /* MIDI clock, start, stop and song position in: 0 ignored, 1 followed; global */
+    P_PADIN, P_BELLIN, P_BASSIN,                      /* a layer's notes in, on its MIDI out channel (1, 2, 3): 0 off, 1 played (the layer is a sound module), 2 guide (the notes steer the garden); global */
+    P_DRUMIN,                                         /* the drum tracks' notes in (channel 10, a track's Note): 0 off, 1 played; global */
     P_NPARAMS
 };
 /* a drum track's settings (offsets from its first), and what each means by machine (editor: web/editor/kit.js) */
@@ -123,7 +126,11 @@ void en_stutter(int on);                       /* held: every drum track that is
 void en_regrow(void);                          /* a new piece: fresh loops, the home chord */
 /* MIDI clock in (as FoMni): ticks drive the 1/16 grid (6 a step) while they keep coming */
 enum { EN_CLK_TICK, EN_CLK_START, EN_CLK_CONTINUE, EN_CLK_STOP };
-void en_clock(int msg);
+void en_clock(int msg);                               /* MIDI clock in, a tick drives the pulse itself (no times: the tests) */
+void en_clock_t(int msg, uint32_t t24);               /* the same with when it came in (plat_ticks24): the tempo is measured, the pulse clock follows it */
+void en_now(uint32_t t24);                            /* the time the render about to run begins (before en_render) */
+void en_song_pos(int sixteenths);                     /* Song Position Pointer */
+extern volatile uint16_t en_ext_bpm;                  /* the clock's tempo, measured (0: not known) */
 
 /* the render (audio ISR): n stereo frames, 24-bit in int32; gain Q12 (the MASTER pot) */
 void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12);
