@@ -55,14 +55,18 @@ piece starts afresh.
 
 | Page | Pages below it (click SEL) |
 |---|---|
-| Song | |
-| Pad | Pad voice |
-| Bells | Bell voice |
-| Bass | Bass voice |
-| Drums | Kit, then Drum |
-| FX | |
+| Song | Key & Tempo, Generative, Piece change, Chord weights (2), Rest chance |
+| Pad | Pad voice, Envelope, Choir (2), E-piano, Filter & Width |
+| Bells | Bell voice, Strike (2), Decay + Humanize, Loop pan, pitch, index, decay, ratio, FM ratios (2) |
+| Bass | Bass voice, Oscillators, Envelope + Send |
+| Drums | Groove, then Kit, then Drum, then Sound, Sound 2 and Mix (the track's, in the words of its machine) |
+| FX | Delay (2), Reverb (2), Tape, Echoplex, Output |
 | Glitch (turn SELECT from FX) | |
-| Setup | |
+| Setup | Tuning & MIDI, MIDI in (2), Audio out |
+
+Every setting of the editor is on a page here, in the editor's own groups. On the **Kit** page, **Type**
+picks a kind of drum (Kick, Snare, Metal, FM, Tone, Noise, or All) and **Voice** then scrolls only the voices
+of that kind.
 
 ### The editor, the plug-in and MIDI
 
