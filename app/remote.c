@@ -10,7 +10,7 @@
  *        a few a frame. A setting set from the computer is not sent back to it. */
 
 static int16_t rc_shadow[P_NPARAMS];             /* what the computer was last told or told us */
-static uint8_t rc_shadow_ok;
+static uint8_t rc_shadow_ok, rc_piece;           /* rc_piece: the piece the computer was last told or told us */
 static int rc_cursor;
 static rc_nrpn_t rc_nr;
 
@@ -43,6 +43,7 @@ static int remote_midi(uint32_t pkt)
     if ((st & 0xF0u) == 0xC0u) {                 /* program change: the piece */
         if ((int)(d1 % NPIECES) != proj.piece)
             set_piece((int)(d1 % NPIECES));
+        rc_piece = proj.piece;                   /* it came from the computer: not sent back */
         return 1;
     }
     return 0;
@@ -60,11 +61,17 @@ static void remote_tick(void)
     int budget = RC_PER_FRAME, n;
     if (!rc_shadow_ok) {                         /* the project as loaded: nothing to announce */
         memcpy(rc_shadow, proj.par, sizeof rc_shadow);
+        rc_piece = proj.piece;
         rc_shadow_ok = 1;
         return;
     }
     if (!proj.par[P_CCOUT] || plat_midi_out_room(TO_USB) < 16u)
         return;
+    if (rc_piece != proj.piece) {                /* the panel chose a piece: a program change, as the computer's own would be */
+        const uint32_t st = 0xC0u | (uint32_t)(proj.par[P_CTLCH] - 1);
+        plat_midi_out(st >> 4 | st << 8 | (uint32_t)proj.piece << 16);
+        rc_piece = proj.piece;
+    }
     for (n = 0; n < P_NPARAMS && budget > 0; n++) {
         int p = (rc_cursor + n) % P_NPARAMS, cc;
         if (rc_shadow[p] == proj.par[p])
@@ -144,6 +151,10 @@ int app_sysex(const uint8_t *p, uint32_t n)
         regenerate();
     if (rc_sets.vcmd)
         out_n = remote_voices(rc_reply);
+    if (out_n > 4 && rc_reply[3] == 1 && rc_reply[out_n - 1] == 0xF7u) {   /* HELLO: the piece playing, as one byte more */
+        rc_reply[out_n - 1] = (uint8_t)proj.piece;
+        rc_reply[out_n++] = 0xF7u;
+    }
     if (out_n)
         plat_sysex_send(rc_reply, out_n);
     return 1;

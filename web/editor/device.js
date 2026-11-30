@@ -14,7 +14,7 @@ export class Sim {            // answers like the firmware (app/remote_core.c) f
     const put2 = (v) => [(v >> 7) & 0x7F, v & 0x7F], put3 = (v) => { const u = v + (1 << 20); return [(u >> 14) & 0x7F, (u >> 7) & 0x7F, u & 0x7F]; };
     if (h0 !== 0xF0 || h1 !== 0x7D || h2 !== 0x41) return null;
     const out = (cmd, body) => [...P.HDR, cmd, ...body, 0xF7];
-    if (c === 1) return out(1, [t.version, ...put2(n), ...put2(t.nrecipe), t.npieces]);
+    if (c === 1) return out(1, [t.version, ...put2(n), ...put2(t.nrecipe), t.npieces, this.piece ?? 0]);
     if (c === 2) { if (b.length < 2) return out(0x7F, [2]); const i = (b[0] << 7) | b[1]; if (i >= n) return out(0x7F, [3]);
       const p = t.params[i]; return out(2, [...put2(i), (p.global ? 1 : 0) | (p.retired ? 2 : 0), p.group, p.cc, ...put3(p.lo), ...put3(p.hi), ...put3(p.def), ...[...p.name.slice(0, 15)].map((ch) => ch.charCodeAt(0) & 0x7F)]); }
     if (c === 3) { let first = 0, cnt = P.GET_MAX;
@@ -60,6 +60,7 @@ export class Midi {           // the FM-1 over Web MIDI (Chrome/Edge: SysEx need
   ask(f, ms = 1000) { return new Promise((res, rej) => { const w = { res, t: setTimeout(() => { this.wait = this.wait.filter((x) => x !== w); rej(new Error("no answer")); }, ms) };
     this.wait.push(w); this.send(f); }); }
   on(m) {
+    if ((m[0] & 0xF0) === 0xC0 && (m[0] & 0xF) + 1 === this.ctlch) { if (this.onPiece) this.onPiece(m[1]); return; }   // the panel chose a piece
     if (m[0] === 0xF0) { const w = this.wait.shift(); if (w) { clearTimeout(w.t); w.res(m); } return; }
     if ((m[0] & 0xF0) === 0xB0 && this.table) {       // what the panel changed (CC; NRPN where a setting has no CC)
       const [, n, v] = m, ch = (m[0] & 0xF) + 1; if (ch !== this.ctlch) return;
@@ -95,7 +96,7 @@ export async function readTable(dev, progress = () => {}) {
   if (!h || h.cmd !== "hello") throw new Error("That is not an AMB-1.");
   const params = [];
   for (let i = 0; i < h.nparams; i++) { const r = P.parse(await dev.ask(P.info(i))); if (!r || r.cmd !== "info") throw new Error("Setting " + i + ": no answer"); params.push({ ...r }); progress(i + 1, h.nparams); }
-  return { version: h.version, nrecipe: h.nrecipe, npieces: h.npieces, params };
+  return { version: h.version, nrecipe: h.nrecipe, npieces: h.npieces, piece: h.piece, params };
 }
 export async function readValues(dev, count, version = 2) {         // the settings in chunks (one GET answers at most GET_MAX)
   if (version < 2) { const f = await dev.ask(P.getAll()); if (!f || f[3] !== 3) throw new Error("No values"); return P.parseGetV1(f); }   // older firmware

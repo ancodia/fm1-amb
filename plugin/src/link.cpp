@@ -54,6 +54,9 @@ struct Link::Impl {
         case SND_SEQ_EVENT_CONTROLLER:
             push({(uint8_t)(0xB0 | (ev->data.control.channel & 15)), (uint8_t)ev->data.control.param, (uint8_t)ev->data.control.value});
             break;
+        case SND_SEQ_EVENT_PGMCHANGE:
+            push({(uint8_t)(0xC0 | (ev->data.control.channel & 15)), (uint8_t)ev->data.control.value});
+            break;
         case SND_SEQ_EVENT_PORT_EXIT: case SND_SEQ_EVENT_CLIENT_EXIT:
             if (conn && ev->data.addr.client == dc) drop();
             break;

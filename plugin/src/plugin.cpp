@@ -107,6 +107,7 @@ struct Amb {
             if (!owners.empty()) { for_us = owners.front().first; owners.pop_front(); }
             if (for_us) { own_answer(m); return; }
         } else if ((m[0] & 0xF0) == 0xB0 && m.size() >= 3) echo(m);
+        else if ((m[0] & 0xF0) == 0xC0) resync_at = now_ms() + 300;       // the panel chose a piece: every setting is new
         if (gui_open && web) {
             std::string js = "window.ambRecv&&ambRecv([";
             for (size_t k = 0; k < m.size(); k++) js += (k ? "," : "") + std::to_string(m[k]);
@@ -148,6 +149,7 @@ struct Amb {
                 for (int k = 0; k < n && 6 + 5 * k + 5 < (int)f.size(); k++) set_from_device(get2(f.data() + 6 + 5 * k), get3(f.data() + 8 + 5 * k), 2);
             } else if (f[3] == 6 || f[3] == 8) resync_at = now_ms() + 400;
         }
+        else if ((f[0] & 0xF0) == 0xC0) resync_at = now_ms() + 400;       // the editor chose a piece
         link.send(f.data(), f.size());
     }
     void tick() {

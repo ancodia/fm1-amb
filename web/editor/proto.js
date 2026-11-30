@@ -28,7 +28,7 @@ export function parse(f) {
   if (f.length < 5 || f[0] !== 0xF0 || f[1] !== 0x7D || f[2] !== 0x41 || f[f.length - 1] !== 0xF7) return null;
   const c = f[3], b = f.slice(4, -1);
   switch (c) {
-    case 0x01: return { cmd: "hello", version: b[0], nparams: get2(b, 1), nrecipe: get2(b, 3), npieces: b[5] };
+    case 0x01: return { cmd: "hello", version: b[0], nparams: get2(b, 1), nrecipe: get2(b, 3), npieces: b[5], piece: b[6] ?? 0 };
     case 0x02: return { cmd: "info", i: get2(b, 0), global: !!(b[2] & 1), retired: !!(b[2] & 2), group: b[3], cc: b[4] === 127 ? -1 : b[4],
       lo: get3(b, 5), hi: get3(b, 8), def: get3(b, 11), name: String.fromCharCode(...b.slice(14)) };
     case 0x03: { const first = get2(b, 0), n = get2(b, 2), v = []; for (let k = 0; k < n; k++) v.push(get3(b, 4 + 3 * k)); return { cmd: "get", first, values: v }; }

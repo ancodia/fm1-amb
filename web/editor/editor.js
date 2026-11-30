@@ -241,6 +241,8 @@ async function open(d) {
     d.onEcho((i, v) => setValue(i, v, false));
     muteUser = MUTES.map(([n]) => (val(n) ? 1 : 0)); solo = -1; untrackedSet = untracked(); libs.clear(); clearHistory();
     const sel = $("#piece"); sel.textContent = ""; for (let k = 0; k < table.npieces; k++) sel.append(new Option("Piece " + (k + 1), k));
+    sel.value = table.piece ?? 0;                                       // the piece playing on the device
+    d.onPiece = (n) => { sel.value = n; clearHistory(); reloadValues(); };   // chosen on the panel: the settings are the new piece's
     L.stop(); $("#listen").hidden = d instanceof Sim || d instanceof Native; listenUi(); $("#conn").hidden = true; $("#tools").hidden = false; $("#body").hidden = false; $("#hint").hidden = false;
     rail(); mixer(); show(current);
     status(`${d.name}: ${table.params.length} settings.` + (table.version < 2 ? " This firmware is older than the editor: install the latest for the drum kit." : ""));
@@ -372,10 +374,14 @@ $("#rbtn").onclick = async () => {
   } catch (e) { status(e.message, true); }
   listenUi();
 };
+async function reloadValues() {                                         // after the piece changes: every setting read back
+  await new Promise((r) => setTimeout(r, 150));
+  try { const v = await readValues(dev, table.params.length, table.version); table.params.forEach((p) => { if (!p.global) setValue(p.i, v[p.i], false); }); } catch (_) {}
+}
 $("#piece").onchange = (e) => {
   clearHistory();
   if (dev.send) dev.send([0xC0 | ((dev.ctlch || 16) - 1), +e.target.value]);
-  setTimeout(async () => { try { const v = await readValues(dev, table.params.length, table.version); table.params.forEach((p) => { if (!p.global) setValue(p.i, v[p.i], false); }); } catch (_) {} }, 150);
+  reloadValues();
 };
 if (typeof window.ambSend === "function") {                   // inside the plug-in: connected already, or as soon as the FM-1 is there
   document.body.classList.add("in-plugin");
