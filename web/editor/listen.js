@@ -14,17 +14,43 @@ export function pickInput(devices, remembered) {
   return (remembered && l.find((d) => d.label === remembered)) || l.find((d) => NAME.test(d.label)) || null;
 }
 
-// A 16-bit stereo WAV from chunks [[left, right], ...] of Float32Array
-export function wavBlob(chunks, rate) {
+// Tags for a WAV, so a player shows what it is (and its own cover) instead of guessing, say a picture from the same folder:
+// a RIFF LIST/INFO chunk (title, artist, date, software) and an "id3 " chunk (ID3v2.3: title, artist, year and the cover, a PNG).
+const latin1 = (t) => Uint8Array.from([...String(t)].map((ch) => (ch.charCodeAt(0) < 256 ? ch.charCodeAt(0) : 63)));
+const u32be = (n) => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let k = 0; for (const x of a) { o.set(x, k); k += x.length; } return o; };
+function riffChunk(id, body) {                                     // id: 4 characters; padded to an even length
+  const pad = body.length & 1;
+  return cat(latin1(id), Uint8Array.of(body.length & 255, (body.length >>> 8) & 255, (body.length >>> 16) & 255, body.length >>> 24), body, new Uint8Array(pad));
+}
+export function wavTags(meta) {                                    // -> the bytes to follow the data chunk
+  const z = (t) => cat(latin1(t), Uint8Array.of(0));
+  const info = [["INAM", meta.title], ["IART", meta.artist], ["ICRD", meta.date], ["ISFT", meta.software]].filter(([, v]) => v).map(([id, v]) => riffChunk(id, z(v)));
+  const out = [];
+  if (info.length) out.push(riffChunk("LIST", cat(latin1("INFO"), ...info)));
+  const frame = (id, body) => cat(latin1(id), Uint8Array.from(u32be(body.length)), Uint8Array.of(0, 0), body);
+  const text = (id, v) => frame(id, cat(Uint8Array.of(0), latin1(v)));
+  const frames = [meta.title && text("TIT2", meta.title), meta.artist && text("TPE1", meta.artist), meta.date && text("TYER", String(meta.date).slice(0, 4)),
+    meta.cover && frame("APIC", cat(Uint8Array.of(0), z("image/png"), Uint8Array.of(3), Uint8Array.of(0), meta.cover))].filter(Boolean);
+  if (frames.length) {
+    const body = cat(...frames), n = body.length;
+    out.push(riffChunk("id3 ", cat(latin1("ID3"), Uint8Array.of(3, 0, 0, (n >>> 21) & 127, (n >>> 14) & 127, (n >>> 7) & 127, n & 127), body)));   // the size is 4 x 7 bits
+  }
+  return cat(...out);
+}
+
+// A 16-bit stereo WAV from chunks [[left, right], ...] of Float32Array; meta ({title, artist, date, software, cover}): tags after the audio
+export function wavBlob(chunks, rate, meta) {
   const n = chunks.reduce((a, c) => a + c[0].length, 0), b = new DataView(new ArrayBuffer(44 + n * 4));
+  const tags = meta ? wavTags(meta) : new Uint8Array(0);
   const s = (o, t) => [...t].forEach((ch, k) => b.setUint8(o + k, ch.charCodeAt(0)));
-  s(0, "RIFF"); b.setUint32(4, 36 + n * 4, true); s(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 2, true);
+  s(0, "RIFF"); b.setUint32(4, 36 + n * 4 + tags.length, true); s(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 2, true);
   b.setUint32(24, rate, true); b.setUint32(28, rate * 4, true); b.setUint16(32, 4, true); b.setUint16(34, 16, true); s(36, "data"); b.setUint32(40, n * 4, true);
   let o = 44;
   for (const [l, r] of chunks) for (let i = 0; i < l.length; i++) for (const x of [l[i], r[i]]) {
     b.setInt16(o, Math.round(Math.max(-1, Math.min(1, x)) * 32767), true); o += 2;
   }
-  return new Blob([b], { type: "audio/wav" });
+  return new Blob([b, tags], { type: "audio/wav" });
 }
 
 const WORKLET = `class Grab extends AudioWorkletProcessor {
@@ -66,10 +92,10 @@ export class Listener {
     node.port.onmessage = (e) => chunks.push(e.data);
     this.src.connect(node); this.rec = { node, chunks };
   }
-  stopRecording() {                  // -> the WAV, or null
+  stopRecording(meta) {              // -> the WAV (tagged with meta, see wavBlob), or null
     if (!this.rec) return null;
     const { node, chunks } = this.rec; this.rec = null; this.src.disconnect(node); node.port.onmessage = null;
-    return chunks.length ? wavBlob(chunks, this.ctx.sampleRate) : null;
+    return chunks.length ? wavBlob(chunks, this.ctx.sampleRate, meta) : null;
   }
   stop() {
     this.stopRecording();

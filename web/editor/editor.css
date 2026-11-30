@@ -68,3 +68,6 @@ svg.env { width: 100%; height: 70px; margin: 2px 0 6px; background: #151919; bor
 .kit-sound .sep { height: 8px; }
 @media (max-width: 720px) { .kit-row { grid-template-columns: 1fr; } }
 .kit-top .tg { display: inline-flex; gap: 6px; }
+.row.voice { grid-template-columns: 1fr 2.4fr; } .row.voice select { width: 100%; }
+.kit-vary { margin: 0 0 10px; max-width: 520px; }
+#undo:disabled, #redo:disabled { opacity: .4; }

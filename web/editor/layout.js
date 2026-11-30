@@ -53,7 +53,7 @@ export const AUTO = new Set(["Echo fb", "Plate dec"]);
 // The drum kit's settings: "T1 machine" .. "T6 gen turn" (kit.js draws them, as a step grid and a sound card)
 export const KIT_FIELDS = ["machine", "pitch", "follow", "decay", "sweep", "sweep t", "colour", "shape", "tone", "level", "pan", "reverb", "echo",
   "chokes", "note", "hits lo", "hits hi", "acc lo", "acc hi", "steps", "gen hits", "gen turn"];
-export const KIT_NAMES = ["Drum mode", ...[1, 2, 3, 4, 5, 6].flatMap((t) => KIT_FIELDS.map((f) => `T${t} ${f}`))];
+export const KIT_NAMES = ["Drum mode", "Drum seed", ...[1, 2, 3, 4, 5, 6].flatMap((t) => KIT_FIELDS.map((f) => `T${t} ${f}`))];
 
 // c(name, label, fmt, help)
 const c = (n, l, f, h, o) => ({ n, l, f, h, o });
@@ -76,7 +76,7 @@ export const LAYERS = [
       c("Arc time", "Arc length", "sec", "How long the long swell of the piece takes to turn, in seconds.")] },
   ] },
   { id: "pad", name: "Pad", icon: "pad", blurb: "The slow chords.", cards: [
-    { t: "Level & sound", h: "How loud the pad is and what kind of sound it makes.", c: [
+    { t: "Level & sound", h: "How loud the pad is and what kind of sound it makes.", voice: 0, c: [
       c("Pad", "Level", "raw", "Pad volume."),
       c("Pad tone", "Sound", "tone", "Voices is a choir-like sound. Rhodes is an electric piano.", { toggle: true }),
       c("Bright", "Brightness", "raw", "Opens the pad's filter. More is brighter."),
@@ -107,7 +107,7 @@ export const LAYERS = [
       c("Pad high", "Highest note", "note", "")] },
   ] },
   { id: "bells", name: "Bells", icon: "bells", blurb: "The sparkling notes that ring and fade.", cards: [
-    { t: "Level & pitch", h: "How loud the bells are and how high they sit.", c: [
+    { t: "Level & pitch", h: "How loud the bells are and how high they sit.", voice: 1, c: [
       c("Bells", "Level", "raw", "Bell volume."),
       c("Bell tone", "Softness", "raw", "Low is glassy and bright. High is soft and round."),
       c("Bell oct", "Octave", "oct", "Moves all the bells up or down.")] },
@@ -129,7 +129,7 @@ export const LAYERS = [
       [1, 2, 3, 4, 5].map((i) => c("Ratio " + i, "Colour " + i, "ratio", "")) },
   ] },
   { id: "bass", name: "Bass", icon: "bass", blurb: "The low note under each chord.", cards: [
-    { t: "Level & movement", h: "How loud the bass is and how it moves.", c: [
+    { t: "Level & movement", h: "How loud the bass is and how it moves.", voice: 2, c: [
       c("Bass", "Level", "raw", "Bass volume."),
       c("Bass oct", "Octave", "oct", "Moves the bass up or down."),
       c("Glide", "Glide", "raw", "How slowly it slides between notes."),
@@ -146,7 +146,8 @@ export const LAYERS = [
   { id: "pulse", name: "Pulse", icon: "pulse", blurb: "The drums: a kit of six tracks.", cards: [
     { t: "Pattern", h: "How the kick and hats are placed.", c: [
       c("Pulse", "Level", "raw", "Drum volume."),
-      c("Hits", "Hits", "raw", "How full the generated patterns are (not used when the patterns are drawn)."),
+      c("Hits", "Hits", "raw", "How full the generated patterns are. 0 plays the patterns you draw (custom)."),
+      c("Drum vary", "Vary", "pct", "How much the generated patterns change bar by bar: a turn, a hit more or less, a moved accent, a soft ghost note. 0 holds still."),
       c("Swing", "Swing", "swing", "How late the off-beats land."),
       c("Hats", "Hat brightness", "raw", "Opens the hats' tone and length (on tracks set to follow it)."),
       c("Hat choke", "Choke time", "ms", "How fast a hit cuts the track it is set to cut short.")] },

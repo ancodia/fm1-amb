@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // A device the editor talks to: the FM-1 over Web MIDI, or a simulated one (no hardware: try the editor, test it).
 import * as P from "./proto.js";
+import { library, voiceValues, generate, trackOnHits } from "./library.js";
 
 // What the editor needs of a device: ask(frame) -> answer frame (a promise), send(bytes), onEcho(fn(i, value)), close().
 export class Sim {            // answers like the firmware (app/remote_core.c) from the table (params.json)
@@ -22,10 +23,30 @@ export class Sim {            // answers like the firmware (app/remote_core.c) f
       return out(3, [...put2(first), ...put2(cnt), ...this.v.slice(first, first + cnt).flatMap(put3)]); }
     if (c === 4) { const cnt = (b[0] << 7) | b[1]; if (cnt > P.SET_MAX || b.length < 2 + 5 * cnt) return out(0x7F, [2]); let k = 0;
       for (let j = 0; j < cnt; j++) { const o = 2 + 5 * j, i = (b[o] << 7) | b[o + 1], v = ((b[o + 2] << 14) | (b[o + 3] << 7) | b[o + 4]) - (1 << 20);
-        if (i < n) { this.v[i] = Math.min(Math.max(v, t.params[i].lo), t.params[i].hi); k++; } }
+        if (i < n) { this.setOne(i, v); k++; } }
       return out(4, put2(k)); }
+    if (c === 6) {                                      // new patterns, as the panel's SEL (app/ui.c regenerate)
+      const at = (nm) => t.params.findIndex((q) => q.name === nm), seed = (this.v[at("Drum seed")] * 7919 + 13 + (this.seedStir ?? 0)) % 10000;
+      const g = generate([1, 2, 3, 4, 5, 6].map((k) => this.v[at(`T${k} machine`)]), seed);
+      this.v[at("Drum seed")] = seed; this.v[at("Drum mode")] = 0; if (!this.v[at("Hits")]) this.v[at("Hits")] = t.params[at("Hits")].def;
+      g.forEach((r, k) => { if (r) { this.v[at(`T${k + 1} steps`)] = r.steps; this.v[at(`T${k + 1} gen hits`)] = r.hits; this.v[at(`T${k + 1} gen turn`)] = r.turn; } });
+      return out(6, []); }
+    if (c === 7 || c === 8) {
+      if (b.length < (c === 7 ? 3 : 4) || b[0] > 3) return out(0x7F, [b[0] > 3 && b.length ? 3 : 2]);
+      const lib = library(t, b[0]), entry = (b[1] << 7) | b[2];
+      if (c === 7) { const names = lib.slice(entry, entry + 24).map((e) => e.name);
+        return out(7, [b[0], ...put2(lib.length), ...put2(entry), names.length, ...names.flatMap((nm) => [nm.length, ...[...nm].map((ch) => ch.charCodeAt(0) & 0x7F)])]); }
+      const vv = entry < lib.length && b[3] < 6 ? voiceValues(t, b[0], entry, b[3]) : null;
+      if (!vv) return out(0x7F, [3]);
+      for (const [i, v] of vv) this.setOne(i, v);
+      return out(8, [b[0], ...put2(entry), b[3]]); }
     if (c === 5) { if (b.length < 2) return out(0x7F, [2]); if (b[0] >= 6) return out(0x7F, [3]); this.trigs = (this.trigs || []).concat([[b[0], b[1]]]); return out(5, [b[0]]); }
     return out(0x7F, [1]);
+  }
+  setOne(i, v) {                                         // a setting as the knob sets it; a track turned on with no hits gets its machine's
+    const t = this.t, p = t.params[i]; this.v[i] = Math.min(Math.max(v, p.lo), p.hi);
+    const m = /^T(\d) machine$/.exec(p.name);
+    if (m) { const at = (nm) => t.params.findIndex((q) => q.name === nm), h = trackOnHits(this.v[i], this.v[at(`T${m[1]} steps`)], this.v[at(`T${m[1]} gen hits`)]); if (h) this.v[at(`T${m[1]} gen hits`)] = h; }
   }
   panel(i, v) { this.v[i] = v; this.echo(i, v); }      // a change made on the device's own screen
 }

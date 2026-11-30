@@ -6,16 +6,59 @@ import { Sim, connect, readTable, readValues } from "./device.js";
 import { Listener } from "./listen.js";
 import { LAYERS, LOOPS, MUTES, LEVELS, FMT, CHOICE, others, KIT_NAMES } from "./layout.js";
 import { renderKit } from "./kit.js";
+import { History } from "./history.js";
 import { icon } from "./icons.js";
 
 const $ = (s) => document.querySelector(s);
 const COLOR = { song: "--song", pad: "--pad", bells: "--bells", bass: "--bass", pulse: "--pulse", space: "--space", device: "--device", other: "--other" };
 let dev = null, table = null, by = new Map(), vals = [], refresh = new Map(), pending = new Map(), timer = 0, current = "song";
-let muteUser = [0, 0, 0, 0], solo = -1;
+let muteUser = [0, 0, 0, 0], solo = -1, untrackedSet = new Set();
 
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const status = (t, bad) => { const e = $("#status"); e.textContent = t; e.className = bad ? "bad" : ""; };
 const text = (name, v) => { const p = by.get(name); return (FMT[p.fmt] || FMT.raw)(v); };
+
+// ---- undo: each change by the user is a step; changes made close together (one drag) are one; a command the device runs (a voice,
+// new patterns) is one, found by reading the settings back (history.js). The mixer's mutes are the session's, not the piece's.
+const hist = new History();
+let replaying = false;
+const untracked = () => new Set(MUTES.map(([n]) => by.get(n)?.i));
+const note = (i, old) => { if (!replaying) { hist.note(i, old, performance.now()); undoUi(); } };
+function undoUi() { $("#undo").disabled = !hist.canUndo; $("#redo").disabled = !hist.canRedo; }
+function step(redoing) {
+  const was = (redoing ? hist.redo : hist.undo).call(hist, (i) => vals[i]);
+  if (!was) return;
+  replaying = true; for (const [i, v] of was) setValue(i, v, true); replaying = false; undoUi();
+  status((redoing ? "Redone" : "Undone") + `: ${was.size} setting${was.size === 1 ? "" : "s"}.`);
+}
+const undo = () => step(false), redo = () => step(true);
+function clearHistory() { hist.clear(); undoUi(); }
+// run a command on the device that changes settings it does not tell us of: read them all back, and make the difference one step
+async function command(frame) {
+  const before = vals.slice(), skip = untracked();
+  const r = P.parse(await dev.ask(frame));
+  if (!r || r.cmd === "error") throw new Error("The device did not take that" + (r ? " (error " + r.code + ")" : "") + ".");
+  const now = await readValues(dev, table.params.length, table.version), was = new Map();
+  now.forEach((v, i) => { if (v !== before[i] && !skip.has(i)) was.set(i, before[i]); });
+  replaying = true; now.forEach((v, i) => { if (v !== vals[i]) setValue(i, v, false); }); replaying = false;
+  hist.push(was); undoUi();
+  return r;
+}
+const regen = () => command(P.regen()).then(() => status("New patterns.")).catch((e) => status(e.message, true));
+const libs = new Map();                                      // the voice library's names, a kind at a time
+async function voiceList(kind) {
+  if (!libs.has(kind)) {
+    const names = []; let total = 1;
+    while (names.length < total) {
+      const r = P.parse(await dev.ask(P.voices(kind, names.length)));
+      if (!r || r.cmd !== "voices" || !r.names.length) throw new Error("The device sent no voices.");
+      total = r.total; names.push(...r.names);
+    }
+    libs.set(kind, names);
+  }
+  return libs.get(kind);
+}
+const takeVoice = (kind, entry, track = 0) => command(P.voice(kind, entry, track)).catch((e) => status(e.message, true));
 
 function flush() {
   timer = 0;
@@ -25,6 +68,7 @@ function flush() {
 function setValue(i, v, fromUser) {
   const p = table.params[i];
   v = Math.min(Math.max(Math.round(v), p.lo), p.hi);
+  if (fromUser && v !== vals[i] && !untrackedSet.has(i)) note(i, vals[i]);
   vals[i] = v;
   for (const f of refresh.get(i) || []) f(v);
   if (fromUser) { pending.set(i, v); if (!timer) timer = setTimeout(flush, 30); }
@@ -104,6 +148,19 @@ function loopTable(color) {
   return t;
 }
 
+const version3 = () => table.version >= 3;
+// a "Voice from the library" menu for a layer (kind 0 pad, 1 bells, 2 bass): choosing one copies that sound into the layer
+function voiceSelect(kind, track, color) {
+  const row = el("label", "row voice"), sel = el("select"); row.style.setProperty("--c", `var(${color})`);
+  row.title = "The voices of all eight pieces. Choosing one copies its sound settings here (the level stays). You can undo it.";
+  row.append(el("span", "lab", "Voice from the library"), sel);
+  voiceList(kind).then((names) => {
+    sel.append(new Option("Choose…", ""), ...names.map((n, k) => new Option(n, k)));
+    sel.onchange = async () => { if (sel.value === "") return; await takeVoice(kind, +sel.value, track); sel.value = ""; };
+  }).catch(() => row.remove());
+  return row;
+}
+
 function card(L, k) {
   const color = COLOR[L.id], c = el("section", "card"); c.style.setProperty("--c", `var(${color})`);
   const h = el("h3", "", `<span>${k.t}</span>`), rb = el("button", "", icon("reset", 14)); rb.title = "Reset this card to the defaults"; rb.type = "button";
@@ -112,7 +169,8 @@ function card(L, k) {
   h.append(rb); c.append(h);
   if (k.h) c.append(el("p", "help", k.h));
   if (k.kit && !by.has("Drum mode")) { c.append(el("p", "help", "This firmware has no drum kit. Install the latest AMB-1 firmware to use it.")); return c; }
-  if (k.kit) { c.classList.add("wide"); renderKit(c, { el, icon, put, val, reg, control, scoped, audition }); return c; }
+  if (k.kit) { c.classList.add("wide"); renderKit(c, { el, icon, put, val, reg, control, scoped, audition, regen, voices: version3() ? voiceList : null, takeVoice }); return c; }
+  if (k.voice != null && version3()) c.append(voiceSelect(k.voice, 0, color));
   if (k.env) envelope(c);
   if (k.bars) {
     const g = el("div", "bars");
@@ -180,7 +238,7 @@ async function open(d) {
     for (const p of table.params) p.fmt = "raw";
     d.table = table; d.ctlch = vals[by.get("Ctl chan")?.i] ?? 16;
     d.onEcho((i, v) => setValue(i, v, false));
-    muteUser = MUTES.map(([n]) => (val(n) ? 1 : 0)); solo = -1;
+    muteUser = MUTES.map(([n]) => (val(n) ? 1 : 0)); solo = -1; untrackedSet = untracked(); libs.clear(); clearHistory();
     const sel = $("#piece"); sel.textContent = ""; for (let k = 0; k < table.npieces; k++) sel.append(new Option("Piece " + (k + 1), k));
     L.stop(); $("#listen").hidden = d instanceof Sim; listenUi(); $("#conn").hidden = true; $("#tools").hidden = false; $("#body").hidden = false; $("#hint").hidden = false;
     rail(); mixer(); show(current);
@@ -198,6 +256,13 @@ $("#connect").innerHTML = icon("plug", 18) + "Connect FM-1";
 $("#save").innerHTML = icon("save", 16) + "Save piece"; $("#loadb").innerHTML = icon("load", 16) + "Load piece"; $("#reset").innerHTML = icon("reset", 16) + "Reset all";
 $("#connect").onclick = async () => { try { await open(await connect()); } catch (e) { status(e.message, true); } };
 $("#sim").onclick = async () => { const t = await (await fetch("params.json")).json(); const d = new Sim(t); window.sim = d; await open(d); };
+$("#undo").innerHTML = icon("undo", 16) + "Undo"; $("#redo").innerHTML = icon("redo", 16) + "Redo";
+$("#undo").onclick = undo; $("#redo").onclick = redo;
+document.addEventListener("keydown", (e) => {                 // Ctrl or Cmd + Z undoes; with Shift (or Y) redoes. Text fields keep their own.
+  if (!table || !(e.ctrlKey || e.metaKey) || e.altKey || e.target.matches("input[type=text],input[type=number],textarea")) return;
+  const k = e.key.toLowerCase();
+  if (k === "z") { e.preventDefault(); (e.shiftKey ? redo : undo)(); } else if (k === "y") { e.preventDefault(); redo(); }
+});
 $("#reset").onclick = () => { if (confirm("Put every setting of this piece back to its default?")) table.params.filter((p) => !p.global && !p.retired).forEach((p) => setValue(p.i, p.def, true)); };
 $("#save").onclick = () => {   // a piece as JSON: the settings by name (so a later firmware can still read it)
   const o = { amb1: 1, settings: Object.fromEntries(table.params.filter((p) => !p.global && !p.retired).map((p) => [p.name, vals[p.i]])) };
@@ -228,6 +293,26 @@ function listenUi() {
 function inputList(list, id) {                    // the audio inputs, the chosen one selected
   const s = $("#lin"); s.textContent = ""; list.forEach((d) => { const o = new Option(d.label || "Audio input", d.deviceId); s.append(o); }); if (id) s.value = id; s.hidden = !list.length;
 }
+// What a recording says about itself, and its cover (a small picture drawn here: the name on the pulse's ring), so a player shows
+// this and not some picture that happens to be in the same folder
+async function recordingTags(name) {
+  const c = document.createElement("canvas"); c.width = c.height = 300;
+  const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 300, 300); g.addColorStop(0, "#16201f"); g.addColorStop(1, "#0b0f0f");
+  x.fillStyle = g; x.fillRect(0, 0, 300, 300); x.strokeStyle = "#7fd0c4"; x.lineWidth = 2;
+  [40, 80, 120].forEach((r, k) => { x.globalAlpha = 1 - k * 0.28; x.beginPath(); x.arc(150, 130, r, 0, 7); x.stroke(); }); x.globalAlpha = 1;
+  x.fillStyle = "#e8eeee"; x.textAlign = "center"; x.font = "600 26px sans-serif"; x.fillText(name.slice(0, 24), 150, 270);
+  x.fillStyle = "#7fd0c4"; x.font = "14px sans-serif"; x.fillText("AMB-1", 150, 288);
+  const blob = await new Promise((res) => c.toBlob(res, "image/png"));
+  return { title: name, artist: "AMB-1", date: new Date().toISOString().slice(0, 10), software: "AMB-1 editor", cover: blob ? new Uint8Array(await blob.arrayBuffer()) : null };
+}
+// save a file: where you choose, where the browser can ask (Chrome, Edge), else as a download
+async function saveFile(blob, name) {
+  if (window.showSaveFilePicker) {
+    try { const h = await showSaveFilePicker({ suggestedName: name, types: [{ description: "WAV audio", accept: { "audio/wav": [".wav"] } }] }); const w = await h.createWritable(); await w.write(blob); await w.close(); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+}
 async function listen(want) {
   try {
     status("Opening the FM-1's audio…"); const r = await L.start(want); L.volume(+$("#lvol").value); listenUi(); if (!meterOn) { meterOn = true; meter(); }
@@ -242,11 +327,16 @@ $("#lvol").oninput = (e) => L.volume(+e.target.value);
 $("#rbtn").onclick = async () => {
   try {
     if (!L.recording) { await L.record(); status("Recording…"); }
-    else { const b = L.stopRecording(), a = document.createElement("a"); status(b ? "Saved the recording." : "Nothing was recorded."); if (b) { a.href = URL.createObjectURL(b); a.download = ($("#pname").value || "amb1") + ".wav"; a.click(); } }
+    else {
+      const name = $("#pname").value || "AMB-1", b = L.stopRecording(await recordingTags(name));
+      status(b ? "Saved the recording." : "Nothing was recorded.");
+      if (b) await saveFile(b, name + ".wav");
+    }
   } catch (e) { status(e.message, true); }
   listenUi();
 };
 $("#piece").onchange = (e) => {
+  clearHistory();
   if (dev.send) dev.send([0xC0 | ((dev.ctlch || 16) - 1), +e.target.value]);
   setTimeout(async () => { try { const v = await readValues(dev, table.params.length, table.version); table.params.forEach((p) => { if (!p.global) setValue(p.i, v[p.i], false); }); } catch (_) {} }, 150);
 };

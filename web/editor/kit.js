@@ -72,12 +72,15 @@ export function euclid(k, n, rot) {
   return m;
 }
 export const allMask = (n) => (1 << n) - 1;
-// a track's pattern as the device plays it now: {len, hits, acc, custom}. `custom` (true/false) overrides the Drum mode.
-export function pattern(val, t, custom = val("Drum mode") === 1) {
+// a track's pattern as the device plays it now (before it varies): {len, hits, acc, custom}. `custom` (true/false) overrides: the
+// patterns drawn play when Drum mode is Custom or Hits is 0.
+export const isCustom = (val) => val("Drum mode") === 1 || val("Hits") === 0;
+export function pattern(val, t, custom = isCustom(val)) {
   const n = val(`T${t} steps`), all = allMask(n);
   if (custom) return { len: n, custom, hits: (val(`T${t} hits lo`) | (val(`T${t} hits hi`) << 8)) & all, acc: (val(`T${t} acc lo`) | (val(`T${t} acc hi`) << 8)) & all };
   const k = Math.floor((val("Hits") * val(`T${t} gen hits`) + 50) / 100);
-  return { len: n, custom, hits: euclid(k, n, val(`T${t} gen turn`)), acc: 1 };
+  const hits = euclid(k, n, val(`T${t} gen turn`));
+  return { len: n, custom, hits, acc: hits & -hits };       // the first hit of the bar is the accent
 }
 // "x" a hit, "X" an accent, anything else a rest -> the two masks
 export function fromString(s) { let hits = 0, acc = 0; [...s].slice(0, 16).forEach((c, i) => { if (c === "x" || c === "X") hits |= 1 << i; if (c === "X") acc |= 1 << i; }); return { hits, acc, len: Math.min(s.length, 16) }; }
@@ -156,7 +159,11 @@ export function renderKit(host, a) {
 
   // the mode
   const top = el("div", "kit-top"), tg = el("span", "tg");
-  const modeBtns = ["Generated", "Custom"].map((n, k) => { const b = el("button", "", n); b.type = "button"; b.onclick = () => put("Drum mode", k); tg.append(b); return b; });
+  const modeBtns = ["Generated", "Custom"].map((n, k) => { const b = el("button", "", n); b.type = "button";
+    b.onclick = () => { put("Drum mode", k); if (!k && val("Hits") === 0) put("Hits", 35); }; tg.append(b); return b; });
+  const newB = el("button", "quiet", icon("dice", 14) + "New pattern");
+  newB.type = "button"; newB.title = "Makes new patterns for every track that is on: steps, hits and turn drawn from its machine. Undo brings the old ones back. (The panel's SEL does this too.)";
+  newB.onclick = () => a.regen && a.regen(); newB.hidden = !a.regen;
   const note = el("span", "kit-note");
   const copyB = el("button", "quiet", icon("load", 14) + "Copy generated into custom"), clearB = el("button", "quiet", icon("reset", 14) + "Clear custom");
   copyB.type = clearB.type = "button";
@@ -164,8 +171,11 @@ export function renderKit(host, a) {
   clearB.title = "Empties every drawn pattern.";
   copyB.onclick = copyGenerated;
   clearB.onclick = () => { put("Drum mode", 1); for (let t = 1; t <= NTRACKS; t++) writeMasks(t, 0, 0); };
-  top.append(tg, copyB, clearB, note); host.append(top);
-  reg("Drum mode", (v) => { modeBtns.forEach((b, k) => b.setAttribute("aria-pressed", String(v === k))); note.textContent = v ? "Playing the patterns you draw. Hits does nothing here." : "The device makes the rings from Hits and varies them as it plays. Click a step to draw your own."; });
+  top.append(tg, newB, copyB, clearB, note); host.append(top);
+  if (a.regen) { const v = a.control({ n: "Drum vary", l: "Vary", f: "pct", h: "How much the generated patterns change bar by bar. 0 holds still." }, "--pulse"); v.classList.add("kit-vary"); host.append(v); }
+  const modeDraw = () => { const c = isCustom(val); modeBtns.forEach((b, k) => b.setAttribute("aria-pressed", String(c === !!k)));
+    note.textContent = c ? (val("Drum mode") === 1 ? "Playing the patterns you draw. Hits does nothing here." : "Hits is 0: playing the patterns you draw. Raise Hits for generated ones.") : "The device makes the rings from Hits and varies them as it plays. Click a step to draw your own."; };
+  reg("Drum mode", modeDraw); reg("Hits", modeDraw);
 
   // the grid: a row a track
   const grid = el("div", "kit-grid");
@@ -233,6 +243,12 @@ export function renderKit(host, a) {
         pick.append(b);
       });
       snd.append(pick);
+      if (a.voices) {                                  // a voice of the library: its sound copied into this track
+        const row = el("label", "row voice"), sel = el("select"); row.style.setProperty("--c", "var(--pulse)");
+        row.append(el("span", "lab", "Voice from the library"), sel); snd.append(row);
+        a.voices(3).then((names) => { sel.append(new Option("Choose…", ""), ...names.map((n, k) => new Option(n, k)));
+          sel.onchange = async () => { if (sel.value !== "") { await a.takeVoice(3, +sel.value, t - 1); sel.value = ""; } }; }).catch(() => row.remove());
+      }
       for (const [f, l, fmt, help, o] of info.c) snd.append(a.control({ n: `T${t} ${f}`, l, f: fmt, h: help, o }, "--pulse"));
       if (m) { snd.append(el("div", "sep")); for (const [f, l, fmt, help, o] of COMMON) snd.append(a.control({ n: `T${t} ${f}`, l, f: fmt, h: help, o }, "--pulse")); }
     });
