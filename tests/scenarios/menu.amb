@@ -2,7 +2,7 @@
 wait 300
 tap SEQ
 expect view 7
-# the Drums' level: SELECT skips the pages below (Kit, Drum) and goes on to FX, Glitch, Setup, and stops at the end
+# the Drums' level: SELECT skips the pages below (Kit, Drum, ...) and goes on to FX, Glitch, Setup, and stops at the end
 turn SELECT 1 100
 expect view 10
 turn SELECT 1 100
@@ -13,7 +13,7 @@ turn SELECT 1 100
 expect view 12
 turn SELECT -3 100
 expect view 7
-# SEL once: into the menu (Drums > Kit > Drum); where there is nothing below it stays
+# SEL once: into the menu (Drums > Kit > Drum > Sound); where there is nothing below it stays
 tap SEL
 wait 600
 expect view 8
@@ -22,8 +22,21 @@ wait 600
 expect view 9
 tap SEL
 wait 600
-expect view 9
+expect view 13
+tap SEL
+wait 600
+expect view 13
+# Drum's pages: Sound, Sound 2, Mix; SELECT stops at the ends
+turn SELECT 5 100
+expect view 15
+turn SELECT -1 100
+expect view 14
 # SEL twice: back up, a level a time
+tap SEL
+wait 100
+tap SEL
+wait 600
+expect view 9
 tap SEL
 wait 100
 tap SEL
@@ -48,12 +61,24 @@ wait 600
 expect view 9
 tap ENV
 expect view 1
-# the pages below the Pad: its Voice page, and SELECT has no sibling there
+# the Pad's menu: its voice page first, then the sound's own groups (Envelope, Choir, ...), each a page of four knobs
 tap SEL
 wait 600
 expect view 2
 turn SELECT 1 100
-expect view 2
+expect view 22
+spin K2 1
+expect par89 >0
+turn SELECT 1 100
+expect view 23
+turn SELECT 1 100
+expect view 24
+turn SELECT 1 100
+expect view 25
+turn SELECT 1 100
+expect view 26
+turn SELECT 1 100
+expect view 26
 tap SEL
 wait 100
 tap SEL

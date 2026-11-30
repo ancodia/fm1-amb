@@ -54,7 +54,7 @@ release SEL
 expect view 8
 spin K1 3
 expect par196 0
-spin K2 1
+spin K3 1
 expect par196 >0
 expect par216 >0
 wait 100
@@ -66,8 +66,16 @@ wait 100
 shot kit_track.png
 spin K1 1
 # and Off again
-spin K2 -1
+spin K3 -1
 expect par196 0
+# the Type knob: the voice list is of one kind of drum (Snare: its voices only)
+spin K2 -6
+spin K2 2
+spin K3 1
+expect par196 2
+spin K3 -1
+expect par196 0
+spin K2 -2
 # EDIT + a layer's button mutes it, again unmutes; the page stays; no note goes in or out of the scale
 tap ENV
 expect view 1
@@ -173,12 +181,13 @@ expect par133 10
 spin K3 40
 wait 100
 shot decay.png
-# the Kit page's fourth knob is the track's Pan
-press SEL
-tap OCT-
-release SEL
-expect view 8
-spin K4 -3
+# the Drum page's Mix page (under Sound and Sound 2): the track's Pan
+tap SEL
+wait 600
+expect view 13
+turn SELECT 2 100
+expect view 15
+spin K2 -3
 expect par140 -3
 wait 100
 shot kit_pan.png
@@ -189,8 +198,12 @@ expect par263 38
 wait 1500
 shot pulse.png
 # SEL + OCT wraps from the last page to the first
-tap GLO
-expect view 12
+tap HOME
+expect view 0
+press SEL
+tap OCT-
+release SEL
+expect view 50
 press SEL
 tap OCT+
 release SEL

@@ -251,7 +251,11 @@ async function open(d) {
     by = new Map(table.params.map((p) => [p.name, p]));
     for (const p of table.params) p.fmt = "raw";
     d.table = table; d.ctlch = vals[by.get("Ctl chan")?.i] ?? 16;
-    d.onEcho((i, v) => setValue(i, v, false));
+    d.onEcho((i, v) => {
+      setValue(i, v, false);
+      const k = MUTES.findIndex(([n]) => by.get(n).i === i);              // a layer muted on the panel (or by a lane): the mixer follows
+      if (k >= 0) { muteUser[k] = v ? 1 : 0; mixerState(); }
+    });
     muteUser = MUTES.map(([n]) => (val(n) ? 1 : 0)); solo = -1; untrackedSet = untracked(); libs.clear(); clearHistory();
     const sel = $("#piece"); pieceNames = [];
     for (let k = 0; k < table.npieces; k++) { try { const r = P.parse(await d.ask(P.pieceName(k))); pieceNames.push(r && r.cmd === "name" ? r.name : ""); } catch (_) { pieceNames.push(""); } }
