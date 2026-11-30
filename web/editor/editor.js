@@ -3,9 +3,9 @@
 // what the panel changes comes back and moves the controls. Pieces to and from JSON.
 import * as P from "./proto.js";
 import { Sim, connect, readTable, readValues } from "./device.js";
-import { Listener } from "./listen.js";
+import { Listener, STEM_CHANNELS } from "./listen.js";
 import { LAYERS, LOOPS, MUTES, LEVELS, FMT, CHOICE, others, KIT_NAMES } from "./layout.js";
-import { renderKit } from "./kit.js";
+import { renderKit, MACHINES } from "./kit.js";
 import { History } from "./history.js";
 import { icon } from "./icons.js";
 
@@ -72,6 +72,7 @@ function setValue(i, v, fromUser) {
   vals[i] = v;
   for (const f of refresh.get(i) || []) f(v);
   if (fromUser) { pending.set(i, v); if (!timer) timer = setTimeout(flush, 30); }
+  if (p.name === "USB audio") { listenUi(); if (fromUser) usbReenumerates(); }
 }
 const val = (name) => vals[by.get(name).i];
 const put = (name, v) => setValue(by.get(name).i, v, true);
@@ -288,6 +289,7 @@ function meter() {
 }
 function listenUi() {
   $("#lbtn").innerHTML = icon("listen", 16) + (L.on ? "Listening" : "Listen"); $("#lbtn").setAttribute("aria-pressed", String(L.on));
+  $("#rmode").value = String(table && by.has("USB audio") ? val("USB audio") : 0); $("#rmode").disabled = L.recording;
   $("#lctl").hidden = !L.on; $("#rbtn").innerHTML = icon("record", 16) + (L.recording ? "Stop and save" : "Record"); $("#rbtn").classList.toggle("rec", L.recording);
 }
 function inputList(list, id) {                    // the audio inputs, the chosen one selected
@@ -313,25 +315,60 @@ async function saveFile(blob, name) {
   }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
 }
+// Changing "USB audio" (the stereo mix or the stems) makes the FM-1 drop off the USB bus and come back as another device: the
+// audio and MIDI ports go, and are found again here (the same settings are read afresh).
+let reconnecting = false;
+async function usbReenumerates() {
+  if (reconnecting || dev instanceof Sim) return;
+  reconnecting = true; const was = L.on; L.stop(); listenUi();
+  status("The FM-1 is reconnecting over USB…");
+  await new Promise((r) => setTimeout(r, 800));
+  for (let k = 0; k < 25; k++) {
+    try { const d = await connect(); await open(d); reconnecting = false; if (was) await listen(); return; } catch (_) { await new Promise((r) => setTimeout(r, 1000)); }
+  }
+  reconnecting = false; status("The FM-1 did not come back. Press Connect FM-1.", true); $("#conn").hidden = false;
+}
 async function listen(want) {
   try {
-    status("Opening the FM-1's audio…"); const r = await L.start(want); L.volume(+$("#lvol").value); listenUi(); if (!meterOn) { meterOn = true; meter(); }
+    const stems = by.has("USB audio") && val("USB audio") === 1;
+    status("Opening the FM-1's audio…"); const r = await L.start(want, stems ? STEM_CHANNELS : 2); L.volume(+$("#lvol").value); listenUi(); if (!meterOn) { meterOn = true; meter(); }
     inputList(r.list, r.id); localStorage.setItem("amb1.listenInput", r.label);
-    status(`Listening to ${r.label}.`);
+    status(stems && r.channels < STEM_CHANNELS ? `Listening to ${r.label}, but the browser gave ${r.channels} channels: the stems need ${STEM_CHANNELS}.` : `Listening to ${r.label}.`, stems && r.channels < STEM_CHANNELS);
     if (!want && val("Audio out") === 0 && confirm("The FM-1's speaker is on too, so you would hear it twice. Switch it to USB only (speaker off) while you listen?")) put("Audio out", 1);
   } catch (e) { L.stop(); listenUi(); if (e.list) inputList(e.list); status(e.message, true); }
 }
-$("#lbtn").onclick = () => { if (L.on) { L.stop(); listenUi(); } else listen(); };
-$("#lin").onchange = (e) => { if (L.on) L.stop(); listen(e.target.value); };
+$("#lbtn").onclick = async () => { if (L.on) { await endRecording(); L.stop(); listenUi(); } else listen(); };
+$("#lin").onchange = async (e) => { if (L.on) { await endRecording(); L.stop(); } listen(e.target.value); };
+$("#rmode").onchange = (e) => put("USB audio", +e.target.value);
 $("#lvol").oninput = (e) => L.volume(+e.target.value);
+// The drum tracks' names for the stems' files ("Kick"), "" for a track with no machine (it has no file)
+const trackNames = () => [1, 2, 3, 4, 5, 6].map((t) => { const m = val(`T${t} machine`); return m ? `${t} ${MACHINES[m]}` : ""; });
+// Stop recording and save it: the master as one WAV, the stems as a file each (into a folder you choose where the browser can ask)
+async function endRecording() {
+  if (!L.recording) return;
+  const name = ($("#pname").value || "AMB-1").replace(/[\\/:*?"<>|]/g, "_");
+  const meta = await recordingTags(name);
+  if (by.has("USB audio") && val("USB audio") === 1) {
+    const files = L.stopStems(meta, name, trackNames());
+    status(files ? `Saved ${files.length} stems.` : "Nothing was recorded.");
+    if (files) await saveFiles(files);
+  } else {
+    const b = L.stopRecording(meta);
+    status(b ? "Saved the recording." : "Nothing was recorded.");
+    if (b) await saveFile(b, name + ".wav");
+  }
+}
+async function saveFiles(files) {
+  if (window.showDirectoryPicker) {
+    try { const dir = await showDirectoryPicker({ mode: "readwrite" }); for (const f of files) { const w = await (await dir.getFileHandle(f.name, { create: true })).createWritable(); await w.write(f.blob); await w.close(); } return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  for (const f of files) { const a = document.createElement("a"); a.href = URL.createObjectURL(f.blob); a.download = f.name; a.click(); await new Promise((r) => setTimeout(r, 200)); }
+}
 $("#rbtn").onclick = async () => {
   try {
     if (!L.recording) { await L.record(); status("Recording…"); }
-    else {
-      const name = $("#pname").value || "AMB-1", b = L.stopRecording(await recordingTags(name));
-      status(b ? "Saved the recording." : "Nothing was recorded.");
-      if (b) await saveFile(b, name + ".wav");
-    }
+    else await endRecording();
   } catch (e) { status(e.message, true); }
   listenUi();
 };

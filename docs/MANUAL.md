@@ -339,7 +339,33 @@ Hold **SEL** and press the keys of the top row (the black keys, from F♯3):
 Hold **EDIT** and press one of those same keys to **mute** that layer or drum track ("mute" shows on a track's
 row); press it again to bring it back. EDIT alone (a press and release) is still "next chord on the bar".
 
-The keys play no note while SEL or EDIT is held, and mutes are not saved with the piece.
+The keys play no note while SEL or EDIT is held, and mutes are not saved with the piece. While EDIT is held the ten
+keys' lights show the mutes: **lit** is muted, **half lit** is on and sounding, dark is a drum track with no
+machine. (The lights have one colour, so it is brightness that tells them apart.)
+
+#### USB stems
+
+The FM-1 sends its sound over USB-C as a USB audio input. By default that is the stereo mix. Set **USB audio** to
+**Stems** (in the editor, under Device) and it becomes **11 channels**, each part on its own, so your DAW can give
+each one a track:
+
+| Channels | Part |
+|---|---|
+| 1-2 | Pad, left and right |
+| 3-4 | Bells, left and right |
+| 5 | Bass |
+| 6-11 | Drum tracks 1-6, mono, before their pan |
+
+- The stems are **dry**: no reverb or echo, which are shared by every part, so add your own in the DAW. The sum
+  of the stems is the mix without them.
+- Their level is fixed (the drive, not MASTER), so the MASTER knob only sets the speaker. Mutes and the fade-in
+  apply: a muted part is silent on its channels.
+- Switching makes the FM-1 drop off USB and come back as a changed device (the MIDI is gone for a second or so).
+  The editor reconnects by itself.
+- In the editor, **Record** has a **Master / Stems** choice: Stems saves a WAV for each part (pad and bells
+  stereo, the rest mono; a track with no machine has none), into a folder you pick. A browser may give fewer than
+  11 channels: the editor says so and saves nothing, rather than files that are wrong. Your DAW, using the
+  FM-1's own audio device, does not have that limit.
 
 ### FX: Space
 

@@ -118,6 +118,22 @@ check(TRACK_NOTE.every((v, i) => v === byName.get(`T${i + 1} note`).def), "the t
     check(txt.includes("INAM") && txt.includes("Night Bus") && txt.includes("TIT2") && txt.includes("APIC") && txt.includes("image/png") && txt.includes("ID3"), "a tagged WAV: title, ID3 and the cover");
     check(dv.getUint32(40, true) === 12 && tv.getUint32(40, true) === 12, "tags leave the audio as it was");
   }
+  {   // stems: 11 channels, a file each; a channel picked into a mono or stereo WAV; fewer channels than 11: refused
+    const { stemFiles, STEMS, STEM_CHANNELS } = await import("../../web/editor/listen.js");
+    const chunk = Array.from({ length: 11 }, (_, c) => Float32Array.of(c / 20, -c / 20, 0.5));
+    const mono = new Uint8Array(await wavBlob([chunk], 44100, null, [4]).arrayBuffer()), mv = new DataView(mono.buffer);
+    check(mv.getUint16(22, true) === 1 && mv.getUint32(40, true) === 6 && mv.getInt16(44, true) === Math.round(0.2 * 32767), "a mono WAV of one channel");
+    const st = new Uint8Array(await wavBlob([chunk], 44100, null, [2, 3]).arrayBuffer()), sv = new DataView(st.buffer);
+    check(sv.getUint16(22, true) === 2 && sv.getInt16(44, true) === Math.round(0.1 * 32767) && sv.getInt16(46, true) === Math.round(0.15 * 32767), "a stereo WAV of channels 3 and 4 (the bells)");
+    const files = stemFiles([chunk], 44100, { title: "Night Bus", artist: "AMB-1" }, "Night Bus", ["1 Kick", "", "3 Metal", "", "", ""]);
+    check(STEM_CHANNELS === 11 && STEMS.length === 9 && files.map((f) => f.name).join("|") === "Night Bus - Pad.wav|Night Bus - Bells.wav|Night Bus - Bass.wav|Night Bus - T1 1 Kick.wav|Night Bus - T3 3 Metal.wav",
+      "the stems' files: pad, bells, bass and the tracks that have a machine (" + files.map((f) => f.name).join("|") + ")");
+    const drum = new Uint8Array(await files[3].blob.arrayBuffer());
+    check(new DataView(drum.buffer).getUint16(22, true) === 1 && new TextDecoder("latin1").decode(drum).includes("Night Bus - T1 1 Kick"), "a drum stem is mono and tagged with its own title");
+    let refused = ""; try { stemFiles([[Float32Array.of(0), Float32Array.of(0)]], 44100, null, "x"); } catch (e) { refused = e.message; }
+    check(/gave 2 audio channels; the stems need 11/.test(refused), "a browser that gives only two channels: refused, not saved wrong (" + refused + ")");
+  }
+  check(byName.get("USB audio")?.global && byName.get("USB audio").hi === 1 && placed().includes("USB audio"), "USB audio (stereo or stems) is a global on/off setting, placed in the layout");
   check(byName.get("Audio out")?.global && byName.get("Audio out").hi === 1, "Audio out is a global on/off setting");
   check(placed().includes("Audio out"), "Audio out is placed in the layout");
 }

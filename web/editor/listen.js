@@ -39,22 +39,40 @@ export function wavTags(meta) {                                    // -> the byt
   return cat(...out);
 }
 
-// A 16-bit stereo WAV from chunks [[left, right], ...] of Float32Array; meta ({title, artist, date, software, cover}): tags after the audio
-export function wavBlob(chunks, rate, meta) {
-  const n = chunks.reduce((a, c) => a + c[0].length, 0), b = new DataView(new ArrayBuffer(44 + n * 4));
+// A 16-bit WAV from chunks [[ch0, ch1, ...], ...] of Float32Array: the channels `ch` of them (default 0 and 1, a stereo file; [4], a
+// mono one); meta ({title, artist, date, software, cover}): tags after the audio
+export function wavBlob(chunks, rate, meta, ch = [0, 1]) {
+  const nch = ch.length, bytes = nch * 2, n = chunks.reduce((a, c) => a + c[ch[0]].length, 0), b = new DataView(new ArrayBuffer(44 + n * bytes));
   const tags = meta ? wavTags(meta) : new Uint8Array(0);
-  const s = (o, t) => [...t].forEach((ch, k) => b.setUint8(o + k, ch.charCodeAt(0)));
-  s(0, "RIFF"); b.setUint32(4, 36 + n * 4 + tags.length, true); s(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 2, true);
-  b.setUint32(24, rate, true); b.setUint32(28, rate * 4, true); b.setUint16(32, 4, true); b.setUint16(34, 16, true); s(36, "data"); b.setUint32(40, n * 4, true);
+  const s = (o, t) => [...t].forEach((c, k) => b.setUint8(o + k, c.charCodeAt(0)));
+  s(0, "RIFF"); b.setUint32(4, 36 + n * bytes + tags.length, true); s(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, nch, true);
+  b.setUint32(24, rate, true); b.setUint32(28, rate * bytes, true); b.setUint16(32, bytes, true); b.setUint16(34, 16, true); s(36, "data"); b.setUint32(40, n * bytes, true);
   let o = 44;
-  for (const [l, r] of chunks) for (let i = 0; i < l.length; i++) for (const x of [l[i], r[i]]) {
-    b.setInt16(o, Math.round(Math.max(-1, Math.min(1, x)) * 32767), true); o += 2;
+  for (const c of chunks) for (let i = 0; i < c[ch[0]].length; i++) for (const k of ch) {
+    b.setInt16(o, Math.round(Math.max(-1, Math.min(1, c[k][i])) * 32767), true); o += 2;
   }
   return new Blob([b, tags], { type: "audio/wav" });
 }
 
+// The stems (the FM-1's USB audio setting "USB audio" = Stems): 11 channels, each part dry on its own. A file each: the pad and the
+// bells in stereo, the bass and the six drum tracks in mono.
+export const STEM_CHANNELS = 11;
+export const STEMS = [["Pad", [0, 1]], ["Bells", [2, 3]], ["Bass", [4]], ...[1, 2, 3, 4, 5, 6].map((t) => [`T${t}`, [4 + t]])];
+// -> [{ name: "<base> - Pad.wav", blob }, ...]; tracks: six names ("Kick", or "" for a track with no machine: no file)
+export function stemFiles(chunks, rate, meta, base, tracks = []) {
+  const got = chunks.length ? chunks[0].length : 0;
+  if (got < STEM_CHANNELS) throw new Error(`The browser gave ${got} audio channel${got === 1 ? "" : "s"}; the stems need ${STEM_CHANNELS}. Try Chrome or Edge, or take the stems in your DAW.`);
+  const out = [];
+  STEMS.forEach(([label, ch], k) => {
+    const t = k - 3, what = t >= 0 ? (tracks[t] ? `${label} ${tracks[t]}` : null) : label;
+    if (!what) return;
+    out.push({ name: `${base} - ${what}.wav`, blob: wavBlob(chunks, rate, meta && { ...meta, title: `${meta.title} - ${what}` }, ch) });
+  });
+  return out;
+}
+
 const WORKLET = `class Grab extends AudioWorkletProcessor {
-  process(inp) { const c = inp[0]; if (c && c[0]) this.port.postMessage([c[0].slice(), (c[1] || c[0]).slice()]); return true; }
+  process(inp) { const c = inp[0]; if (c && c[0]) this.port.postMessage(c.length > 1 ? c.map((x) => x.slice()) : [c[0].slice(), c[0].slice()]); return true; }
 }
 registerProcessor("grab", Grab);`;
 
@@ -62,14 +80,14 @@ export class Listener {
   constructor() { this.ctx = null; this.stream = null; this.rec = null; this.gain = null; this.an = []; this.vol = 0.8; }
   get on() { return !!this.ctx; }
   get recording() { return !!this.rec; }
-  async start(want) {           // want: a device's id, else the FM-1 is picked; -> { id, label, list }
+  async start(want, channels = 2) {   // want: a device's id, else the FM-1 is picked; channels: 2, or 11 for the stems; -> { id, label, list, channels }
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser cannot take audio in (use Chrome or Edge on localhost or https).");
     const probe = await navigator.mediaDevices.getUserMedia({ audio: true });      // the permission, so the devices have names
     probe.getTracks().forEach((t) => t.stop());
     const all = await navigator.mediaDevices.enumerateDevices(), list = inputs(all);
     const dev = want ? list.find((d) => d.deviceId === want) : pickInput(all, localStorage.getItem("amb1.listenInput"));
     if (!dev) { const e = new Error(list.length ? "Pick the FM-1 in the list (on Linux it may be called “pid.codes Test PID”)." : "No audio input found. Plug the FM-1 in over USB."); e.list = list; throw e; }
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: dev.deviceId }, channelCount: 2, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: dev.deviceId }, channelCount: { ideal: channels }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     const ctx = this.ctx = new AudioContext({ latencyHint: "interactive" });     // the device's own rate (Firefox refuses another)
     const src = ctx.createMediaStreamSource(this.stream), split = ctx.createChannelSplitter(2);
     this.gain = ctx.createGain(); this.gain.gain.value = this.vol;
@@ -77,7 +95,8 @@ export class Listener {
     src.connect(split);
     this.an = [0, 1].map((k) => { const a = ctx.createAnalyser(); a.fftSize = 1024; split.connect(a, k); return a; });
     this.src = src; this.label = dev.label;
-    return { id: dev.deviceId, label: dev.label, list };
+    this.channels = this.stream.getAudioTracks()[0]?.getSettings?.().channelCount || src.channelCount || 2;   // what the browser gave
+    return { id: dev.deviceId, label: dev.label, list, channels: this.channels };
   }
   volume(v) { this.vol = v; if (this.gain) this.gain.gain.value = v; }
   level() {                          // peak of each channel, 0..1
@@ -88,7 +107,7 @@ export class Listener {
     if (!this.ctx.audioWorklet) throw new Error("This browser cannot record the stream.");
     const url = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }));
     await this.ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
-    const node = new AudioWorkletNode(this.ctx, "grab", { numberOfOutputs: 0 }), chunks = [];
+    const node = new AudioWorkletNode(this.ctx, "grab", { numberOfOutputs: 0, channelCountMode: "max" }), chunks = [];
     node.port.onmessage = (e) => chunks.push(e.data);
     this.src.connect(node); this.rec = { node, chunks };
   }
@@ -96,6 +115,11 @@ export class Listener {
     if (!this.rec) return null;
     const { node, chunks } = this.rec; this.rec = null; this.src.disconnect(node); node.port.onmessage = null;
     return chunks.length ? wavBlob(chunks, this.ctx.sampleRate, meta) : null;
+  }
+  stopStems(meta, base, tracks) {    // -> the stems' files [{ name, blob }] (stemFiles), or null; throws when fewer channels came
+    if (!this.rec) return null;
+    const { node, chunks } = this.rec; this.rec = null; this.src.disconnect(node); node.port.onmessage = null;
+    return chunks.length ? stemFiles(chunks, this.ctx.sampleRate, meta, base, tracks) : null;
   }
   stop() {
     this.stopRecording();
