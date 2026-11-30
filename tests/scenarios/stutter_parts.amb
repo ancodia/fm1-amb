@@ -1,0 +1,57 @@
+# Glitch 2 (the parts the stutter takes: Pad, Bells, Bass, Drum tracks) and Song > Entry (Fade in, Drum wait, Stagger), set from the panel
+wait 300
+expect view 0
+tap SEL
+wait 600
+expect view 15
+turn SELECT 1 100
+expect view 16
+# Drum wait: Auto is one click below 0; Stagger likewise
+expect par283 -1
+expect par284 -1
+spin K2 1
+expect par283 0
+spin K2 3
+expect par283 >2
+spin K2 -10
+expect par283 -1
+spin K3 3
+expect par284 2
+spin K3 -3
+expect par284 -1
+spin K1 -3
+expect par265 5
+tap SEL
+wait 100
+tap SEL
+wait 600
+expect view 0
+tap FX
+expect view 10
+turn SELECT 6 100
+tap SEL
+wait 600
+expect view 41
+turn SELECT 1 100
+expect view 42
+# the parts default as the stutter always was: the drums only
+expect par285 0
+expect par286 0
+expect par287 0
+expect par288 63
+spin K1 1
+expect par285 1
+spin K2 1
+expect par286 1
+spin K3 1
+expect par287 1
+spin K1 -1
+expect par285 0
+# the drum tracks: a turn down takes none, up all
+spin K4 -1
+expect par288 0
+spin K4 1
+expect par288 63
+# they are the player's, not a piece's: another piece keeps them
+spin K3 -1
+expect par287 0

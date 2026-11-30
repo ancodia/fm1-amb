@@ -21,7 +21,7 @@ const COVERED = new Set(["Tempo", "Density", "Evolve", "Drift",
   "Tune", "Ctl chan"]);
 // a setting that sits with the settings of another card, and the names of pages (a card, or several that were merged)
 const MOVE = { "Clock in": "Tuning & MIDI" };
-const NAME = { "Key & Tempo": "Key & Scale", "Decay + Humanize": "Humanize", "Oscillators": "Shape + Send", "Tuning & MIDI": "MIDI", "Stutter": "Glitch", "Filter & Width": "Width & Range" };
+const NAME = { "Key & Tempo": "Key & Scale", "Decay + Humanize": "Humanize", "Oscillators": "Shape + Send", "Tuning & MIDI": "MIDI", "Stutter": "Glitch", "Piece change": "Entry", "Stutter on": "Glitch 2", "Filter & Width": "Width & Range" };
 const SHORT = { "Swell cycle": "Arc time", "Brightness": "Bright", "Formant 1 Q": "Form1 Q", "Formant 2 Q": "Form2 Q", "Formant 2 mix": "Form2 mix", "Index ← Bright": "Idx<Brt",
   "Index ← Swell": "Idx<Swl", "2nd harmonic": "2nd harm", "High note": "High", "Low note": "Low", "Strike index": "Strike", "Index decay": "Idx decay", "Index decay +": "Idx dec+",
   "Decay tilt": "Tilt", "Octave chance": "Oct %", "To reverb": "To verb", "Bandwidth": "Bandw", "Modulation": "Modul", "Control ch": "Ctl ch", "Velocity step": "Step", "Build-up": "Build" };
@@ -41,7 +41,7 @@ for (const L of LAYERS) {
     if (k.loops) { for (const [pat, l] of LOOPS) cards.push({ t: "Loop " + l.toLowerCase().replace("fm index", "index").replace("ratio shift", "ratio"), rows: [1, 2, 3, 4].map((n) => [idx.get(pat.replace("{n}", n)), "Loop " + n]) }); continue; }
     if (k.kit) continue;                              // the kit has its own pages (Kit, Drum, and the drum's sound)
     const rows = (k.c || []).filter((x) => !COVERED.has(x.n) && !MOVE[x.n]).map((x) => [idx.get(x.n), lab(x.l)]).concat(moved.get(k.t) || []);
-    if (rows.length) cards.push({ t: k.t, rows });
+    if (rows.length) cards.push({ t: k.t, rows, cont: !!k.cont });
   }
   for (let c = 0; c < cards.length; c++) {          // two small cards that follow each other share a page
     let { t: name, rows } = cards[c];
@@ -54,7 +54,7 @@ for (const L of LAYERS) {
     const np = Math.ceil(rows.length / 4);          // a card of more than four is split evenly (5: 3 and 2), never a page of one
     for (let a = 0, p = 0; p < np; p++) {
       const n = Math.floor(rows.length / np) + (p < rows.length % np ? 1 : 0);
-      pages.push({ top: TOP[L.id], name: name + (p ? " " + (p + 1) : ""), cont: p ? 1 : 0, rows: rows.slice(a, a + n) });
+      pages.push({ top: TOP[L.id], name: name + (p ? " " + (p + 1) : ""), cont: p || cards[c].cont ? 1 : 0, rows: rows.slice(a, a + n) });
       a += n;
     }
   }

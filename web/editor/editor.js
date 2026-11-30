@@ -99,6 +99,10 @@ function control(d, color) {
     const bs = names.map((nm, k) => { const b = el("button", "", nm); b.type = "button"; b.onclick = (e) => { e.preventDefault(); put(d.n, k); }; tg.append(b); return b; });
     row.append(l, tg);
     reg(d.n, (v) => { bs.forEach((b, k) => b.setAttribute("aria-pressed", String(v === k))); row.classList.toggle("changed", v !== p.def); });
+  } else if (opt.mask) {                          // a set of bits, one button each (the drum tracks that take the stutter)
+    const tg = el("span", "tg"), bs = [0, 1, 2, 3, 4, 5].map((k) => { const b = el("button", "", String(k + 1)); b.type = "button"; b.onclick = (ev) => { ev.preventDefault(); put(d.n, val(d.n) ^ (1 << k)); }; tg.append(b); return b; });
+    row.append(l, tg);
+    reg(d.n, (v) => { bs.forEach((b, k) => b.setAttribute("aria-pressed", String(!!(v >> k & 1)))); row.classList.toggle("changed", v !== p.def); });
   } else if (CHOICE[d.f]) {
     const sel = el("select"); CHOICE[d.f].forEach((nm, k) => { const o = el("option", "", nm); o.value = k; sel.append(o); });
     sel.onchange = () => put(d.n, +sel.value);

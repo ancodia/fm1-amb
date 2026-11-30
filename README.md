@@ -55,12 +55,12 @@ piece starts afresh.
 
 | Page | Pages below it (click SEL) |
 |---|---|
-| Song | Key & Scale (key, scale, motion, fade in), Chord weights (2), Rest chance |
+| Song | Key & Scale (key, scale, motion), Entry (fade in, drum wait, stagger), Chord weights (2), Rest chance |
 | Pad | Pad voice, Envelope, Choir (2), E-piano, Width & Range |
 | Bells | Bell voice, Strike, Humanize, Loop pan, pitch, index, decay, ratio, FM ratios (2) |
 | Bass | Bass voice, Shape + Send |
 | Drums | Kit (Track, Type, Voice, Hits), then Pattern, then Sound, Sound 2 and Mix (the track's, in the words of its machine); Groove |
-| FX | A list of effects: Delay, Reverb (2 pages), Tape, Echoplex, Glitch |
+| FX | A list of effects: Delay, Reverb (2 pages), Tape, Echoplex, Glitch (2 pages) |
 | Setup | MIDI, MIDI in, Audio out |
 
 Every setting of the editor is on one page here, in the editor's own groups (a test checks that none is missing or twice). **FX** shows its effects as a list: turn SELECT to move the cursor, click SEL to go into the effect (Glitch is one of them), click twice to come back to the same row. The other pages leave FX with their buttons. On the **Kit** page, **Type**
@@ -72,7 +72,7 @@ of that kind.
 - **Web editor** (`web/editor`): every setting, the mixer, the voice library and kit, undo and redo, saving a piece
   to a file. Rename the piece in the box beside the piece selector (up to 11 letters; saved with the project and
   shown on the FM-1). **Clear piece** is there too. It follows the piece you choose on the panel.
-- **Glitch:** a hold-to-stutter button (SEL + GLO) and Depth, Rate, Build-up and Velocity step, under FX on the panel.
+- **Glitch:** a hold-to-stutter button (SEL + GLO) and Depth, Rate, Build-up and Velocity step, under FX on the panel; Glitch 2 picks the parts that stutter (pad, bells, bass, which drum tracks). A new piece's drums can be placed with Drum wait and Stagger (Song > Entry).
 - **Scope:** a faint trace of what is selected runs behind the screen: the layer on the Pad, Bells and Bass pages, the track on the drum pages, the whole mix on Song, FX and Setup.
 - **CLAP plug-in** (`plugin/`): every setting is a DAW parameter, and the editor is its fixed 960×640 window, over the
   FM-1's second USB MIDI port ("MIDI 2"), so the browser editor and a DAW can both be connected. See [plugin/README.md](plugin/README.md).

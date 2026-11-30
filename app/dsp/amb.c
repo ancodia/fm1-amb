@@ -87,6 +87,8 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"USB audio", 0, 1, 0},
     {"Clock in", 0, 1, 1}, {"Pad in", 0, 2, 1}, {"Bells in", 0, 2, 1}, {"Bass in", 0, 2, 1}, {"Drums in", 0, 1, 1},
     {"Stutter", 0, 1, 0}, {"Stutter depth", 0, 100, 100}, {"Stutter rate", 0, 3, 0}, {"Stutter build", 0, 16, 6}, {"Stutter step", 0, 40, 12},
+    {"Drum wait", -1, 32, -1}, {"Drum stagger", -1, 8, -1},
+    {"Stutter pad", 0, 1, 0}, {"Stutter bells", 0, 1, 0}, {"Stutter bass", 0, 1, 0}, {"Stutter drums", 0, 63, 63},
 };
 static const char *const MACHINE_NAME[DM_N] = {"Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"};
 const char *en_machine_name(int m) { return MACHINE_NAME[(unsigned)m < DM_N ? m : 0]; }
@@ -193,6 +195,14 @@ void en_param_text(int i, int v, char *b)
         s = v == 2 ? "Guide" : v ? "Play" : "Off";
     else if (i == P_DRUMIN)
         s = v ? "Play" : "Off";
+    else if ((i == P_DWAIT || i == P_DSTAG) && v < 0)
+        s = "Auto";
+    else if (i == P_STPAD || i == P_STBELLS || i == P_STBASS)
+        s = ONOFF[v ? 1 : 0];
+    else if (i == P_STDRUMS && (v & 63) == 63)
+        s = "All";
+    else if (i == P_STDRUMS && !(v & 63))
+        s = "None";
     else if (i == P_PADTONE)
         s = v ? "Voices" : "Rhodes";
     else if (i == P_MODE)
@@ -220,7 +230,14 @@ void en_param_text(int i, int v, char *b)
         fmt_unit(b, v, 1);
         return;
     }
-    if (i == P_ENTER) {                          /* "8 bars" */
+    if (i == P_STDRUMS) {                        /* "3 of 6" */
+        int k, n = 0;
+        for (k = 0; k < 6; k++)
+            n += v >> k & 1;
+        b[0] = (char)('0' + n), b[1] = ' ', b[2] = 'o', b[3] = 'f', b[4] = ' ', b[5] = '6', b[6] = 0;
+        return;
+    }
+    if (i == P_ENTER || i == P_DWAIT || i == P_DSTAG) {   /* "8 bars" */
         b = itoa_s(v, b);
         b[0] = ' ', b[1] = 'b', b[2] = 'a', b[3] = 'r', b[4] = v == 1 ? 0 : 's', b[5] = 0;
         return;
@@ -892,6 +909,20 @@ static float enter_g(float start, float ramp)
     x = fm_clampf(((float)enter_t - start * len) / (ramp * len), 0.0f, 1.0f);
     return x * x;
 }
+/* a drum track's gain on entry. Drum wait and Drum stagger (bars) set when the first track and each next one begin; Auto (-1) takes
+ * them from Fade in as before (the first at 0.15 of it, the tracks 1/12 of it apart). A track eases in over 0.35 of Fade in (at least a beat) */
+static float enter_drum(int d)
+{
+    const float len = (float)par[P_ENTER] * 16.0f;
+    float w, s, ramp, x;
+    if (par[P_DWAIT] < 0 && par[P_DSTAG] < 0)
+        return enter_g(0.15f + 0.5f * (float)d / (float)EN_NDRUM, 0.35f);
+    w = par[P_DWAIT] >= 0 ? (float)par[P_DWAIT] * 16.0f : 0.15f * len;
+    s = par[P_DSTAG] >= 0 ? (float)par[P_DSTAG] * 16.0f : 0.5f * len / (float)EN_NDRUM;
+    ramp = fm_maxf(0.35f * len, 4.0f);
+    x = fm_clampf(((float)enter_t - w - s * (float)d) / ramp, 0.0f, 1.0f);
+    return x * x;
+}
 /* the stutter (en_stutter): while held, every track that is on repeats its hit within a step, each to its own degree */
 static uint8_t stut_on;
 static void stutter_set(int on);
@@ -1147,10 +1178,29 @@ static void bell_voice(int l, int n, float vel, int32_t wait)
     midi(0x91, (uint32_t)n, (uint32_t)(vel * 110.0f));
 }
 
+/* the stutter on the other layers (Stutter pad, bells, bass): the bells re-strike their last note in repeats, the bass and the pad
+ * are gated (open and shut at the same divisions: a re-struck drone). 0 bells, 1 bass, 2 pad */
+typedef struct {
+    int32_t wait, gap;                           /* samples to the next repeat, and between them */
+    int8_t left;                                 /* repeats still to come */
+    uint8_t shut;                                /* (a gate) the next change closes it */
+    float vel, dv;                               /* (bells) the next repeat's velocity and its step */
+} lrep_t;
+static lrep_t lrep[3];
+static float stut_lp[3];                         /* each layer its own degree, as each drum track */
+static float gate_g[3] = {1.0f, 1.0f, 1.0f}, gate_t[3] = {1.0f, 1.0f, 1.0f};   /* the gate's gain and where it goes */
+static int lb_l = -1, lb_n;                      /* the bells' last strike: its loop and note */
+static float lb_vel;
+static uint16_t lb_age = 0xFFFFu;                /* sixteenths since */
+
 static void bell_ring(int l, int slot)
 {
     int n = bell_note(l, loop_note[l][slot]);
     float vel = (float)loop_vel[l][slot] * 0.01f;
+    lb_l = l;
+    lb_n = n;
+    lb_vel = vel;
+    lb_age = 0;
     int32_t wait = irand(bell_hum);              /* a human hand: up to 60 ms late */
     bell_voice(l, n, vel, wait);
     if (n + 12 <= 103 && frand() < bell_octch + 0.12f * fm_maxf(arcm, 0.0f))
@@ -1360,15 +1410,40 @@ static int32_t drums_wait(void)                 /* samples to the next hit that 
 {
     int32_t m = 0;
     int d;
+    for (d = 0; d < 3; d++)
+        if (lrep[d].wait > 0 && (!m || lrep[d].wait < m))
+            m = lrep[d].wait;
     for (d = 0; d < EN_NDRUM; d++)
         if (drum[d].wait > 0 && (!m || drum[d].wait < m))
             m = drum[d].wait;
     return m;
 }
 
+static void lrep_fire(int k)                    /* a repeat of a layer */
+{
+    lrep_t *r = &lrep[k];
+    if (k == 0) {
+        if (lb_l >= 0)
+            bell_voice(lb_l, lb_n, r->vel, 0);
+        r->vel = fm_clampf(r->vel + r->dv, 0.1f, 1.0f);
+    } else {
+        gate_t[k] = r->shut ? 0.04f : 1.0f;
+        r->shut ^= 1u;
+    }
+}
+
 static void drums_wait_step(int32_t k)          /* k samples went by: hits whose wait is over */
 {
     int d;
+    for (d = 0; d < 3; d++)
+        if (lrep[d].wait > 0 && (lrep[d].wait -= k) <= 0) {
+            lrep[d].wait = 0;
+            lrep_fire(d);
+            if (lrep[d].left > 0) {
+                lrep[d].left--;
+                lrep[d].wait = lrep[d].gap;
+            }
+        }
     for (d = 0; d < EN_NDRUM; d++)
         if (drum[d].wait > 0 && (drum[d].wait -= k) <= 0) {
             drum[d].wait = 0;
@@ -1380,6 +1455,49 @@ static void drums_wait_step(int32_t k)          /* k samples went by: hits whose
                 drum[d].pend = stut_vel[d];
             }
         }
+}
+
+static float stut_build(void)                   /* the stutter's build-up: 0.4 to 1 over Stutter build steps */
+{
+    return par[P_STBUILD] ? fm_minf(1.0f, 0.4f + 0.6f * (float)stut_t / (float)par[P_STBUILD]) : 1.0f;
+}
+
+static void stut_layers(void)                   /* a step: the bells, bass and pad that are on take the stutter, or leave it */
+{
+    int k;
+    if (lb_age < 0xFFFFu)
+        lb_age++;
+    for (k = 0; k < 3; k++) {
+        lrep_t *r = &lrep[k];
+        const int on = k == 0 ? par[P_STBELLS] : k == 1 ? par[P_STBASS] : par[P_STPAD];
+        int div;
+        r->wait = 0;
+        r->left = 0;
+        if (k > 0)
+            gate_t[k] = 1.0f;
+        if (!stut_on || !on || (k == 0 && (lb_l < 0 || lb_age > 40u)))
+            continue;
+        if (dfrand() >= stut_lp[k] * 0.01f * (float)par[P_STDEPTH] * stut_build())
+            continue;
+        div = par[P_STRATE] ? 1 + par[P_STRATE] : 2 + dirand(1 + (int)(stut_t / 4u > 2u ? 2u : stut_t / 4u));
+        r->gap = (int32_t)(step_len / (float)div);
+        if (r->gap <= 0)
+            continue;
+        if (k == 0) {                            /* a hit now, then the repeats */
+            const float sdv = 0.01f * (float)par[P_STSTEP];
+            r->dv = dfrand() < 0.5f ? sdv : -sdv;
+            r->vel = fm_clampf(lb_vel * (0.5f + 0.4f * dfrand()), 0.1f, 1.0f);
+            lrep_fire(0);
+            r->left = (int8_t)(div - 2);         /* (one is fired now) */
+            r->wait = r->gap;
+            if (div < 2)
+                r->wait = 0;
+        } else {                                 /* open now, then shut, open, ... */
+            r->shut = 1;
+            r->left = (int8_t)(div - 2);
+            r->wait = r->gap;
+        }
+    }
 }
 
 /* the grid: one call a sixteenth (MIDI clock: 6 ticks) */
@@ -1402,14 +1520,14 @@ static void tick(void)
         drums_vary();
     if (stut_on)
         stut_t++;
+    stut_layers();
     if (enter_t < 0x40000000u)
         enter_t++;
     for (d = 0; d < EN_NDRUM; d++) {
-        const float ge = enter_g(0.15f + 0.5f * (float)d / (float)EN_NDRUM, 0.35f), pd = pa * ge;   /* a track comes in in its turn */
+        const float ge = enter_drum(d), pd = pa * ge;   /* a track comes in in its turn */
         const float jit = 0.1f + 0.003f * (float)par[P_DVARY];       /* the hand's looseness grows with Vary */
-        if (stut_on && ge >= 0.02f && !par[P_DMUTE + d] && par[P_TRK(d, DP_MACH)] && drum[d].wait <= 0 && drum_own_left[d] <= 0 &&
-            dfrand() < stut_p[d] * 0.01f * (float)par[P_STDEPTH] *
-                           (par[P_STBUILD] ? fm_minf(1.0f, 0.4f + 0.6f * (float)stut_t / (float)par[P_STBUILD]) : 1.0f)) {
+        if (stut_on && (par[P_STDRUMS] >> d & 1) && ge >= 0.02f && !par[P_DMUTE + d] && par[P_TRK(d, DP_MACH)] && drum[d].wait <= 0 &&
+            drum_own_left[d] <= 0 && dfrand() < stut_p[d] * 0.01f * (float)par[P_STDEPTH] * stut_build()) {
             /* the stutter takes this step: a hit now and 1 to 3 repeats (halves, thirds or quarters of the step), louder or softer */
             const int div = par[P_STRATE] ? 1 + par[P_STRATE] : 2 + dirand(1 + (int)(stut_t / 4u > 2u ? 2u : stut_t / 4u));
             const float sdv = 0.01f * (float)par[P_STSTEP];
@@ -2018,6 +2136,12 @@ static void stutter_set(int on)
         stut_left[d] = 0;                        /* (a repeat already on its way is the last) */
         stut_p[d] = 0.35f + 0.65f * dfrand();    /* each track its own degree */
     }
+    for (d = 0; d < 3; d++) {
+        stut_lp[d] = 0.35f + 0.65f * stut_p[5 - d];   /* (the draws already made: the sequence of the random numbers is as it was) */
+        lrep[d].wait = 0;
+        lrep[d].left = 0;
+        gate_t[d] = 1.0f;
+    }
 }
 
 static void play_stop(void)
@@ -2026,6 +2150,11 @@ static void play_stop(void)
     for (d = 0; d < EN_NDRUM; d++) {
         drum[d].wait = 0;                        /* a swung hit still waiting stays unplayed */
         stut_left[d] = 0;
+    }
+    for (d = 0; d < 3; d++) {
+        lrep[d].wait = 0;
+        lrep[d].left = 0;
+        gate_t[d] = 1.0f;
     }
     en_playing = 0;
     pad_gate = 0.0f;
@@ -2343,7 +2472,7 @@ static void drain(void)
 }
 
 /* --------------------------------------------------------------- render --- */
-#define BLK 256
+#define BLK 128
 static float mixl[BLK], mixr[BLK], rsend[BLK], esend[BLK];
 /* the stems: each layer's and track's own dry sum (en_stems), filled while stems_on; stem_pos is where the chunk lands in stem_out */
 static float stem[EN_NSTEM][BLK];
@@ -2374,12 +2503,13 @@ static void pad_bus(uint32_t n)
     uint32_t j;
     for (j = 0; j < n; j++) {
         float l, r;
+        gate_g[2] += (gate_t[2] - gate_g[2]) * 0.006f;       /* (a few ms: no clicks) */
         plp[0] += c * (padl[j] - plp[0]);
         plp[1] += c * (plp[0] - plp[1]);
         plp[2] += c * (padr[j] - plp[2]);
         plp[3] += c * (plp[2] - plp[3]);
-        l = plp[1];
-        r = plp[3];
+        l = plp[1] * gate_g[2];
+        r = plp[3] * gate_g[2];
         mixl[j] += l * 0.8f;
         mixr[j] += r * 0.8f;
         if (stem_acc) {
@@ -2494,7 +2624,8 @@ static void render_bass(uint32_t n)
         if (ph >= 2.0f)                          /* two turns: the sub-octave's period */
             ph -= 2.0f;
         amp += (tgt - amp) * rate;
-        x *= amp * g;
+        gate_g[1] += (gate_t[1] - gate_g[1]) * 0.01f;
+        x *= amp * g * gate_g[1];
         mixl[j] += x;
         mixr[j] += x;
         if (stem_acc)

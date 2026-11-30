@@ -97,6 +97,9 @@ enum {
     P_DRUMIN,                                         /* the drum tracks' notes in (channel 10, a track's Note): 0 off, 1 played; global */
     P_STUTTER,                                        /* the stutter held (0/1): the player's, never saved; the panel's SEL + GLO sets it too */
     P_STDEPTH, P_STRATE, P_STBUILD, P_STSTEP,         /* the stutter's: how many tracks (%), the division (0 auto, 1 halves, 2 thirds, 3 quarters), steps to full, a repeat's velocity step (%); global */
+    P_DWAIT, P_DSTAG,                                 /* a new piece's drums: bars before the first track, bars between tracks (-1 auto: from Fade in); global */
+    P_STPAD, P_STBELLS, P_STBASS, P_STDRUMS,          /* the stutter on the pad (a gate), the bells and the bass (repeats), and the drum tracks (a mask of 6 bits); global */
+    P_GLOBAL_END = P_STDRUMS,
     P_NPARAMS
 };
 /* a drum track's settings (offsets from its first), and what each means by machine (editor: web/editor/kit.js) */

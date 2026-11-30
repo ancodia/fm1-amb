@@ -374,3 +374,9 @@ The notes of a DAW playing the pad, bells, bass or drums directly (planned: each
 | 280 | Stutter rate | Glitch | 0..3 | 0 | - | 2/24 |
 | 281 | Stutter build | Glitch | 0..16 | 6 | - | 2/25 |
 | 282 | Stutter step | Glitch | 0..40 | 12 | - | 2/26 |
+| 283 | Drum wait | Global | -1..32 | -1 (Auto) | - | 2/27 |
+| 284 | Drum stagger | Global | -1..8 | -1 (Auto) | - | 2/28 |
+| 285 | Stutter pad | Glitch | 0..1 | 0 | - | 2/29 |
+| 286 | Stutter bells | Glitch | 0..1 | 0 | - | 2/30 |
+| 287 | Stutter bass | Glitch | 0..1 | 0 | - | 2/31 |
+| 288 | Stutter drums | Glitch | 0..63 | 63 | - | 2/32 |

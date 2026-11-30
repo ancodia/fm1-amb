@@ -227,12 +227,12 @@ the layer's level. The pages are a menu in two or three levels:
 
 | Page | Pages below it (click SEL) |
 |---|---|
-| Song | Key & Scale (key, scale, motion, fade in), Chord weights (2), Rest chance |
+| Song | Key & Scale (key, scale, motion), Entry (fade in, drum wait, stagger), Chord weights (2), Rest chance |
 | Pad | Pad voice, Envelope, Choir (2), E-piano, Width & Range |
 | Bells | Bell voice, Strike, Humanize, Loop pan, pitch, index, decay, ratio, FM ratios (2) |
 | Bass | Bass voice, Shape + Send |
 | Drums | Kit (Track, Type, Voice, Hits), then Pattern, then Sound, Sound 2 and Mix (the track's, in the words of its machine); Groove |
-| FX | A list of effects: Delay, Reverb (2 pages), Tape, Echoplex, Glitch |
+| FX | A list of effects: Delay, Reverb (2 pages), Tape, Echoplex, Glitch (2 pages) |
 | Setup | MIDI, MIDI in, Audio out |
 
 Every setting of the editor is on one page here, in the editor's own groups (a test checks that none is missing or twice). On the **Kit** page, **Type**
@@ -354,7 +354,10 @@ it holds still while you play.
 When you switch pieces, the new one does not start at full strength. Over the next several bars (the
 **Fade in** setting, 8 bars unless you change it; 0 is straight away) the drums enter one track at a
 time, with the kick first, and the bells and bass ease in. The pad already swells in by itself. Fade
-in is set in the editor (Song, Switching pieces); it is yours, not saved with a piece.
+in is set in the editor (Song, Piece change) or on the device (Song > Entry); it is yours, not saved with a piece.
+Two more settings on the same page place the drums: **Drum wait** is how many bars go by before the
+first track enters, and **Stagger** how many bars between one track and the next (0 brings them in
+together). Both start on Auto, which follows Fade in as above, and either can be set on its own.
 
 #### SEL and GLO: stutter
 
@@ -369,6 +372,13 @@ The stutter has settings of its own, in the editor's Glitch layer (and as parame
 switch, and it is never saved), **Depth** how many of the tracks stutter, **Rate** how finely a hit is
 split (Auto goes finer the longer you hold, or always halves, thirds or quarters), **Build-up** how many
 steps it takes to reach full depth, and **Velocity step** how much louder or softer each repeat is.
+
+The stutter can be kept to some of the parts. **Glitch 2** (under FX, after Glitch; in the editor, "Stutter on")
+has a switch for the **Pad**, the **Bells** and the **Bass**, and the set of **Drum tracks** that
+stutter (on the panel a turn takes all or none; in the editor each track has its own button). Out of
+the box only the drums stutter, as ever. The bells re-strike their last note in repeats like a drum hit;
+the bass and the pad, which hold their notes, are chopped open and shut at the same divisions, so
+a drone is re-struck in rolls. Depth, Rate, Build-up and Velocity step apply to them all.
 
 #### The drum keys: SEL opens, EDIT mutes
 

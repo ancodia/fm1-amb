@@ -22,7 +22,7 @@ enum { OBJ_PROJ, OBJ_PANEL, OBJ_KIT, OBJ_NOBJ };
 #define PROJ_MAGIC 0x314F4E45u           /* "ENO1" */
 #define PROJ_FORMAT 5u                   /* 5: room for PROJ_NPAR_MAX settings and the count saved, so a new setting
                                           * needs no new format (3 and 4 are carried over; older give the recipes) */
-#define PROJ_NPAR_MAX 288                /* settings a piece can hold (P_NPARAMS must not pass it) */
+#define PROJ_NPAR_MAX 320                /* settings a piece can hold (P_NPARAMS must not pass it; the rest of the room is for new ones) */
 #define PROJ_NPAR_DISK 160               /* the first of them are stored in OBJ_PROJ (format 5, as ever); the rest in OBJ_KIT */
 #define KIT_NPAR (PROJ_NPAR_MAX - PROJ_NPAR_DISK)
 #define NPIECES EN_NPIECES

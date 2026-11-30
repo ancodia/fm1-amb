@@ -23,13 +23,18 @@ static int fails;
 
 static uint32_t midi_count;
 #define NCAP 4096
+static int cap_bells;                              /* 9997=1: the bells' notes are caught too (as 1000 + note) */
 static int cap_n, cap_clk, cap_step[NCAP], cap_note[NCAP], cap_vel[NCAP];   /* the drum notes out: at which sixteenth, which, how hard */
 void en_midi_out(uint32_t st, uint32_t d1, uint32_t d2)
 {
     midi_count++;
     if (st == 0xF8u)
         cap_clk++;
-    else if (st == 0x99u && cap_n < NCAP) {
+    else if (st == 0x91u && cap_bells && cap_n < NCAP) {
+        cap_step[cap_n] = cap_clk / 6;
+        cap_note[cap_n] = 1000 + (int)d1;
+        cap_vel[cap_n++] = (int)d2;
+    } else if (st == 0x99u && cap_n < NCAP) {
         cap_step[cap_n] = cap_clk / 6;
         cap_note[cap_n] = (int)d1;
         cap_vel[cap_n++] = (int)d2;
@@ -127,6 +132,8 @@ static int kit_main(int secs, int n, char **kv)
     for (k = 0; k < n; k++)
         if (atoi(kv[k]) == 9998)                      /* "9998=1": a new piece begins (en_regrow) */
             en_regrow();
+        else if (atoi(kv[k]) == 9997)                      /* "9997=1": the bells' notes caught too */
+            cap_bells = atoi(strchr(kv[k], '=') + 1);
         else if (atoi(kv[k]) == 9999)                      /* "9999=1": the stutter held from the start */
             en_stutter(atoi(strchr(kv[k], '=') + 1));
         else
@@ -747,6 +754,80 @@ int main(int argc, char **argv)
                 l1 += r->step[k] >= 100 && r->step[k] < 116;
             }
             CHECK(l0 >= 4 && e0 * 2 < l0 && e1 * 2 > l1, "fade in: %d notes in the first bar and %d later (fade off: %d and %d)", e0, l0, e1, l1);
+        }
+
+
+        /* Drum wait and Drum stagger: the first track comes in after the wait, each next one a stagger later (Auto follows Fade in) */
+        {
+            int first[128], seen[3] = {0, 0, 0}, nf = 0, f0 = 0;
+            (void)f0;
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0 %d=120 %d=0 %d=1 %d=2 9998=1", P_DMODE, P_HITS, P_DVARY, P_TEMPO, P_ENTER, P_DWAIT, P_DSTAG);
+            r = kit_run(self, 30, a, &KA);
+            memset(first, 0, sizeof first);
+            for (k = 0; k < r->n; k++) {
+                const int idx = r->note[k] == 36 ? 0 : r->note[k] == 42 ? 1 : r->note[k] == 46 ? 2 : -1;
+                if (idx >= 0 && !seen[idx]) {
+                    seen[idx] = 1;
+                    first[nf++] = r->step[k];
+                }
+            }
+            for (k = 0; k < nf; k++)
+                for (m = k + 1; m < nf; m++)
+                    if (first[m] < first[k]) {
+                        int t = first[k];
+                        first[k] = first[m];
+                        first[m] = t;
+                    }
+            CHECK(nf == 3 && first[0] >= 15 && first[1] >= 47 && first[2] >= 79,
+                  "drum wait 1 bar, stagger 2: the tracks begin at step %d, %d, %d (not before 16, 48, 80)", first[0], first[1], first[2]);
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0 %d=120 %d=0 9998=1", P_DMODE, P_HITS, P_DVARY, P_TEMPO, P_ENTER);
+            r = kit_run(self, 30, a, &KB);
+            CHECK(r->n > 0 && r->step[0] < 4, "drum wait Auto with Fade in off: the drums begin at once (step %d)", r->n ? r->step[0] : -1);
+        }
+
+        /* the stutter per part: the drum tracks it is off for play as written; the bells re-strike only when Stutter bells is on; the pad and
+         * the bass are chopped (quieter) only when theirs is on */
+        {
+            int c0[3] = {0, 0, 0}, c1[3] = {0, 0, 0}, cb[3] = {0, 0, 0}, b0, b1, b2;
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0 9999=1", P_DMODE, P_HITS, P_DVARY);
+            r = kit_run(self, 20, a, &KA);
+            for (k = 0; k < r->n; k++)
+                c0[r->note[k] == 36 ? 0 : r->note[k] == 42 ? 1 : 2]++;
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0 %d=1 9999=1", P_DMODE, P_HITS, P_DVARY, P_STDRUMS);
+            r = kit_run(self, 20, a, &KB);
+            for (k = 0; k < r->n; k++)
+                c1[r->note[k] == 36 ? 0 : r->note[k] == 42 ? 1 : 2]++;
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0", P_DMODE, P_HITS, P_DVARY);
+            r = kit_run(self, 20, a, &KC);
+            for (k = 0; k < r->n; k++)
+                cb[r->note[k] == 36 ? 0 : r->note[k] == 42 ? 1 : 2]++;
+            CHECK(c1[0] > cb[0] + 3 && c1[1] == cb[1] && c1[2] == cb[2] && c0[1] > cb[1] + 3,
+                  "stutter on track 1 only: its notes %d (%d played, %d with all), the others %d and %d as played (%d and %d)", c1[0], cb[0], c0[0], c1[1], c1[2], cb[1], cb[2]);
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0 %d=0 9999=1", P_DMODE, P_HITS, P_DVARY, P_STDRUMS);
+            CHECK(kit_run(self, 20, a, &KA)->n == r->n, "stutter on no track: the drums play as written (%d notes against %d)", KA.n, r->n);
+            snprintf(a, sizeof a, "%d=70 %d=0 %d=0 9997=1 %d=0", P_BELLS, P_PULSE, P_DENSITY, P_STBELLS);
+            r = kit_run(self, 40, a, &KA);
+            for (k = 0, b0 = 0; k < r->n; k++)
+                b0 += r->note[k] >= 1000;
+            snprintf(a, sizeof a, "%d=70 %d=0 %d=0 9997=1 %d=0 9999=1", P_BELLS, P_PULSE, P_DENSITY, P_STBELLS);
+            r = kit_run(self, 40, a, &KB);
+            for (k = 0, b1 = 0; k < r->n; k++)
+                b1 += r->note[k] >= 1000;
+            snprintf(a, sizeof a, "%d=70 %d=0 %d=0 9997=1 %d=1 9999=1", P_BELLS, P_PULSE, P_DENSITY, P_STBELLS);
+            r = kit_run(self, 40, a, &KC);
+            for (k = 0, b2 = 0; k < r->n; k++)
+                b2 += r->note[k] >= 1000;
+            CHECK(b1 <= b0 + 3 && b2 > 3 * b1 + 8, "stutter on the bells: %d notes without it on (%d with the stutter held and Stutter bells off), %d with it on", b0, b1, b2);
+            snprintf(a, sizeof a, "%d=70 %d=0 %d=0 %d=0 %d=3 9999=1", P_PAD, P_PULSE, P_BELLS, P_BASS, P_STRATE);
+            r0 = kit_run(self, 20, a, &KA);
+            snprintf(a, sizeof a, "%d=70 %d=0 %d=0 %d=0 %d=3 %d=1 %d=100 %d=0 9999=1", P_PAD, P_PULSE, P_BELLS, P_BASS, P_STRATE, P_STPAD, P_STDEPTH, P_STBUILD);
+            r = kit_run(self, 20, a, &KB);
+            CHECK(r0->rms > 1e-4 && r->rms < r0->rms * 0.93 && !r->nan && r->peak < 1.0, "stutter on the pad: rms %g against %g without", r->rms, r0->rms);
+            snprintf(a, sizeof a, "%d=0 %d=0 %d=0 %d=70 %d=3 9999=1", P_PAD, P_PULSE, P_BELLS, P_BASS, P_STRATE);
+            r0 = kit_run(self, 20, a, &KA);
+            snprintf(a, sizeof a, "%d=0 %d=0 %d=0 %d=70 %d=3 %d=1 %d=100 %d=0 9999=1", P_PAD, P_PULSE, P_BELLS, P_BASS, P_STRATE, P_STBASS, P_STDEPTH, P_STBUILD);
+            r = kit_run(self, 20, a, &KB);
+            CHECK(r0->rms > 1e-4 && r->rms < r0->rms * 0.93 && !r->nan && r->peak < 1.0, "stutter on the bass: rms %g against %g without", r->rms, r0->rms);
         }
 
         /* each machine on track 4: heard, bounded, and every setting that means something to it changes the sound */

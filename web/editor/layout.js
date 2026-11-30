@@ -39,6 +39,8 @@ export const FMT = {
   semi: (v) => (v > 0 ? "+" : "") + v + " cents",
   onoff: (v) => (v ? "On" : "Off"),
   bars: (v) => (v ? v + (v === 1 ? " bar" : " bars") : "Off"),
+  barsz: (v) => v + (v === 1 ? " bar" : " bars"),
+  mask6: (v) => { const n = [0, 1, 2, 3, 4, 5].filter((k) => v >> k & 1).length; return n === 6 ? "All" : n === 0 ? "None" : n + " of 6"; },
   tone: (v) => (v ? "Voices" : "Rhodes"),
   chan: (v) => "Ch " + v,
   semi60: (v) => (v - 60 > 0 ? "+" : "") + (v - 60) + " semitones",
@@ -73,8 +75,10 @@ export const LAYERS = [
       c("Evolve", "Evolve", "pct", "How often chords and patterns change."),
       c("Drift", "Drift", "drift", "How slowly the piece wanders. Longer is calmer."),
       c("Motion", "Motion", "pct", "How much the sounds move in the stereo field.")] },
-    { t: "Piece change", h: "", c: [
-      c("Fade in", "Fade in", "bars", "A new piece comes in over this many bars, the drums one track at a time. 0 is at once. Not saved with a piece.")] },
+    { t: "Piece change", h: "How a new piece comes in. None of these are saved with a piece.", c: [
+      c("Fade in", "Fade in", "bars", "A new piece comes in over this many bars, the drums one track at a time. 0 is at once."),
+      c("Drum wait", "Drum wait", "barsz", "Bars of the new piece before the first drum track comes in. Auto follows Fade in.", { auto: "Auto" }),
+      c("Drum stagger", "Stagger", "barsz", "Bars between one drum track coming in and the next. 0 brings them in together. Auto follows Fade in.", { auto: "Auto" })] },
     { t: "Chord weights", h: "How likely the chord is to move to each degree of the scale.", c:
       ["I", "II", "III", "IV", "V", "VI", "VII"].map((r) => c("Move " + r, r, "x10", "")) , bars: true },
     { t: "Rest chance", h: "How often a part sits a chord out.", c: [
@@ -191,6 +195,11 @@ export const LAYERS = [
       c("Stutter rate", "Rate", "strate", "How finely a hit is split. Auto goes finer the longer it is held."),
       c("Stutter build", "Build-up", "steps", "Steps to reach full depth."),
       c("Stutter step", "Velocity step", "pct", "How much louder or softer each repeat is.")] },
+    { t: "Stutter on", h: "Which parts the stutter takes. The bells re-strike their last note, the bass and the pad are chopped open and shut, the drum tracks repeat their hits.", cont: true, c: [
+      c("Stutter pad", "Pad", "onoff", "", { toggle: true }),
+      c("Stutter bells", "Bells", "onoff", "", { toggle: true }),
+      c("Stutter bass", "Bass", "onoff", "", { toggle: true }),
+      c("Stutter drums", "Drum tracks", "mask6", "Which of the six drum tracks stutter.", { mask: true })] },
   ] },
   { id: "device", name: "Setup", icon: "device", blurb: "Tuning, MIDI and audio over USB.", cards: [
     { t: "Tuning & MIDI", h: "", c: [

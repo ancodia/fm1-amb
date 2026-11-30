@@ -665,6 +665,10 @@ static void turn(int role, int k, int32_t e)
     if (!e || k == K_NONE || k == K_CPU)
         return;
     k = kres(k);
+    if (k == P_STDRUMS) {                        /* the tracks that stutter: a turn up takes all, down none (the editor picks tracks) */
+        knob_set(k, e > 0 ? 63 : 0);
+        return;
+    }
     knob_range(k, &lo, &hi);
     v = knob_get(k);
     d = accel(role, e, hi - lo);
