@@ -472,7 +472,7 @@ static void regenerate(void)
     say("NEW PATTERN", 0);
 }
 
-static void mute_layer(int l)                    /* SEL + a key of the top row: a layer's mute */
+static void mute_layer(int l)                    /* SEL + a key of the top row, on that layer's pages: its mute */
 {
     static const char *const LAYER[4] = {"PAD", "BELLS", "BASS", "PULSE"};
     knob_set(P_MPAD + l, !proj.par[P_MPAD + l]);
@@ -616,8 +616,13 @@ static void input(void)
         if ((ch & keys) >> i & 1u) {
             static const int8_t TOP[NKEYS] = {-1, 0, -1, 1, -1, 2, -1, -1, 3};   /* the top row's first four keys (F#3, G#3, A#3, C#4) */
             if (btn >> B_SEL & 1u) {             /* with SEL held, those four mute the layers; nothing else is played */
-                if (i < 9u && TOP[i] >= 0)
-                    mute_layer(TOP[i]);
+                if (i < 9u && TOP[i] >= 0) {     /* the first press opens the layer's pages, the next (SEL still held) mutes it */
+                    static const uint8_t FIRST[4] = {V_PAD, V_BELLS, V_BASS, V_PULSE};
+                    if (view_first(ui.view) == FIRST[TOP[i]])
+                        mute_layer(TOP[i]);
+                    else
+                        set_view(FIRST[TOP[i]]);
+                }
                 ui.btn_used |= 1u << B_SEL;
             } else {
                 toggle_note((int)((5u + i) % 12u));  /* key 0 is F3 */

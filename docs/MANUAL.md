@@ -314,11 +314,12 @@ own degree: some barely, some wildly. The longer you hold, the more tracks join 
 gets. Let go of either button and the patterns carry on as they were. The stutter plays while the
 garden is growing, and GLO's usual job (the Setup page) is not done.
 
-#### SEL and the top keys: mutes
+#### SEL and the top keys: pages and mutes
 
-Hold **SEL** and press one of the first four keys of the top row (F♯3, G♯3, A♯3, C♯4) to mute or
-unmute the pad, bells, bass or pulse. The keys play no note while SEL is held, and the mutes are not
-saved with the piece.
+Hold **SEL** and press one of the first four keys of the top row (F♯3, G♯3, A♯3, C♯4): the first
+press opens the pad's, bells', bass's or pulse's pages. Press the same key again, with SEL still held,
+and that layer is muted; again, and it is back. The keys play no note while SEL is held, and the mutes
+are not saved with the piece.
 
 ### FX: Space
 
