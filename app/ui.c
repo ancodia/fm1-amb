@@ -1317,6 +1317,10 @@ static void draw_usb_stats(void)
             n++;
         t[n++] = ' ';
     }
+    t[n++] = 'R';                                 /* the longest render of the last second, in tenths of a ms (58 = the whole half) */
+    itoa_u((plat_render_peak_us() + 50u) / 100u, t + n);
+    while (t[n])
+        n++;
     t[n] = 0;
     cv_text(120 - text_w(&FONT_XS, t) / 2, 128, &FONT_XS, t, st[0] || st[1] || st[2] ? K_ACC : K_DIM);
 }
@@ -1382,6 +1386,7 @@ static void draw_main(void)
         plat_usb_audio_stats(st);
         for (i = 0; i < 4; i++)
             h = hash(h, st[i] + ui.clk_n[i] * 7u);
+        h = hash(h, (plat_render_peak_us() + 50u) / 100u);
         h = hash(h, en_ext_bpm);
     }
     if (h == ui.sig[1])

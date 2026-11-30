@@ -2829,7 +2829,8 @@ void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)
     const float gain = (float)gain_q12 * (1.0f / 4096.0f) * 2.0f;
     drain();
     stem_pos = 0;
-    if (en_ext && ++ext_age > 100u) {
+    ext_age += n;                       /* (frames, not calls: the device renders in halves of 128 or 256) */
+    if (en_ext && ext_age > 25600u) {
         en_ext = 0;
         ck_end();
     }
