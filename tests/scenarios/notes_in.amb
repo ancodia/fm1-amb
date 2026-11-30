@@ -1,0 +1,89 @@
+# notes in: a layer listens on its MIDI out channel (pad 1, bells 2, bass 3, drums 10). Play: the layer is a sound module. Guide: the notes steer the garden.
+wait 300
+tap PLAY
+wait 200
+expect playing 0
+expect own 0
+# the pad, Play (the default): a note on channel 1 sounds it even though the garden rests; the layer is taken over
+wait 20000
+expect pad_amp <3
+midi 90 3C 64
+wait 1500
+expect own 1
+expect pad_amp >8
+# the note ends: it falls; four seconds after, the pad is the garden's again
+midi 80 3C 00
+wait 2500
+expect pad_amp <3
+wait 3000
+expect own 0
+# the scale toggle moved to the control channel (16): channel 1 no longer toggles it
+expect pool 0x6AD
+midi 90 39 64
+wait 50
+expect pool 0x6AD
+midi 80 39 00
+wait 4500
+expect own 0
+# the bass, Play: a held note sounds, off it dies away
+midi 92 24 64
+wait 1500
+expect own 4
+expect bass_level >20
+midi 82 24 00
+wait 9000
+expect bass_level <5
+expect own 0
+# the drums, Play: a note that is a track's Note (T1: 36) plays it, and takes the track from its pattern for a while
+midi 99 24 64
+wait 100
+expect own 8
+wait 4500
+expect own 0
+# Off (Pad in = 0, setting 274 = NRPN 2 / 18): nothing happens
+midi BF 63 02
+midi BF 62 12
+midi BF 06 00
+midi BF 26 00
+wait 100
+expect par274 0
+midi 90 3C 64
+wait 300
+expect own 0
+midi 80 3C 00
+# Guide (2): the notes held are the pad's chord, and the garden plays on
+midi BF 63 02
+midi BF 62 12
+midi BF 06 00
+midi BF 26 02
+wait 100
+expect par274 2
+midi 90 3E 64
+midi 90 41 64
+midi 90 45 64
+wait 300
+expect own 1
+expect chord_n 3
+expect chordroot 2
+midi 80 3E 00
+midi 80 41 00
+midi 80 45 00
+midi 90 40 64
+midi 90 43 64
+midi 90 47 64
+wait 300
+expect chordroot 4
+midi 80 40 00
+midi 80 43 00
+midi 80 47 00
+# the bells, Play: a note on channel 2 strikes a bell; the bells' loops stop meanwhile
+midi BF 63 02
+midi BF 62 12
+midi BF 06 00
+midi BF 26 01
+wait 100
+midi 91 48 64
+wait 300
+expect own 3
+shot midi_in.png
+midi 81 48 00

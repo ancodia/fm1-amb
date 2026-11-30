@@ -620,8 +620,15 @@ static void midi_in(void)
             }
         } else if (remote_midi(pkt))
             ;                                    /* CC, NRPN and program change on the control channel */
-        else if (st == 0x90u && v)
-            toggle_note((int)(n % 12u));
+        else if ((st & 0xF0u) == 0x90u || (st & 0xF0u) == 0x80u) {   /* notes */
+            const int ch = (int)(st & 0xFu), vel = (st & 0xF0u) == 0x90u ? (int)v : 0;
+            if (ch == proj.par[P_CTLCH] - 1) {         /* on the control channel: the scale */
+                if (vel)
+                    toggle_note((int)(n % 12u));
+            } else {                                   /* on a layer's channel: it plays the layer (Pad / Bells / Bass / Drums in) */
+                en_note_in(ch, (int)n, vel);
+            }
+        }
     }
 }
 
@@ -967,7 +974,7 @@ static void draw_header(void)
     uint32_t h = hash(hash(hash(2166136261u, proj.piece | (uint32_t)proj.par[P_ROOT] << 8 | (uint32_t)proj.pool << 12),
                            en_playing | ui.dirty << 4 | (uint32_t)msg << 5 | (uint32_t)en_ext << 6 | (uint32_t)proj.par[P_MODE] << 8),
                       (uint32_t)proj.par[P_TEMPO] | (ui.view == V_SETUP ? plat_cpu_pct() << 8 : 0u) | (uint32_t)(en_ext_bpm & 0x1FFu) << 14 |
-                      (uint32_t)(batt() + 1) << 24 | (uint32_t)app_spk_mute << 23);
+                      (uint32_t)(batt() + 1) << 24 | (uint32_t)app_spk_mute << 23 | (uint32_t)(en_own != 0) << 22);
     if (msg)
         h = hash(hash(h, (uint32_t)ui.msg[0][0] << 8 | ui.msg[0][1]), ui.msg_until);
     if (en_playing)
@@ -985,6 +992,11 @@ static void draw_header(void)
             x -= BATT_W;
             draw_batt(x, batt());
             x -= 6;
+        }
+        if (en_own) {                              /* a layer is played or guided from MIDI in */
+            x -= text_w(&FONT_XS, "MIDI IN");
+            cv_text(x, 8, &FONT_XS, "MIDI IN", K_ACC);
+            x -= 8;
         }
         if (app_spk_mute) {                        /* the speaker is off: the sound goes over USB */
             x -= text_w(&FONT_XS, "USB");

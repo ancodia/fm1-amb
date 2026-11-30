@@ -129,6 +129,8 @@ enum { EN_CLK_TICK, EN_CLK_START, EN_CLK_CONTINUE, EN_CLK_STOP };
 void en_clock(int msg);                               /* MIDI clock in, a tick drives the pulse itself (no times: the tests) */
 void en_clock_t(int msg, uint32_t t24);               /* the same with when it came in (plat_ticks24): the tempo is measured, the pulse clock follows it */
 void en_now(uint32_t t24);                            /* the time the render about to run begins (before en_render) */
+void en_note_in(int ch, int note, int vel);           /* a note in on MIDI channel ch (0..15), vel 0 ends it (Pad / Bells / Bass / Drums in) */
+extern volatile uint8_t en_own;                       /* bit 0 pad, 1 bells, 2 bass: played or guided from MIDI in; bit 3: a drum track is */
 void en_song_pos(int sixteenths);                     /* Song Position Pointer */
 extern volatile uint16_t en_ext_bpm;                  /* the clock's tempo, measured (0: not known) */
 

@@ -33,6 +33,12 @@ int app_expect(const char *what, int *got)
         g = (int)en_bars;
     else if (!strcmp(what, "ext"))
         g = en_ext;
+    else if (!strcmp(what, "own"))                /* the layers played or guided from MIDI in (en_own) */
+        g = en_own;
+    else if (!strcmp(what, "pad_amp"))            /* the loudest pad voice, percent */
+        g = (int)(fmaxf(fmaxf(en_pad_amp[0], en_pad_amp[1]), fmaxf(en_pad_amp[2], en_pad_amp[3])) * 100.0f);
+    else if (!strcmp(what, "chord_n"))
+        g = en_chord_n;
     else if (!strcmp(what, "ext_bpm"))
         g = en_ext_bpm;
     else if (!strcmp(what, "clk_ticks"))

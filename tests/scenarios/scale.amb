@@ -35,8 +35,8 @@ tapkey 6
 expect pool 0x481
 wait 300
 shot three.png
-# MIDI in, channel 1: A (note 57) back in
-midi 90 39 64
+# MIDI in on the control channel (16): A (note 57) back in
+midi 9F 39 64
 wait 20
 expect pool 0x4A1
 expect dirty 1

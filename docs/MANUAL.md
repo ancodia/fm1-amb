@@ -401,9 +401,29 @@ The top right of this page shows how much of the FM-1's time the sound takes (CP
 
 MIDI comes in over USB and the TRS jack, and goes out over USB.
 
-- A note on channel 1 adds its note to the scale or takes it out, like a key.
-- When MIDI clock comes in, AMB-1 follows its beat, and start and stop start and stop the garden.
-  The screen shows EXT for the tempo.
+- A note on the control channel (16 unless you change it in the editor) adds its note to the scale or
+  takes it out, like a key.
+- **Notes in.** Each layer listens on the channel it sends on: the pad on 1, the bells on 2, the bass
+  on 3 and the drums on 10. The first note a layer hears takes it over: its own playing stops (and
+  what it would have sent out stays quiet), and about four seconds after the notes end it goes back to
+  the garden. A small MIDI IN shows at the top while a layer is taken over. What the notes do is set
+  per layer in the editor (Device, MIDI in):
+  - **Play** (the default): the layer is a sound module. The pad plays your notes (four voices, each
+    one rising and falling like a breath, harder keys louder), the bells strike a bell for each note,
+    the bass plays one note at a time with its Glide, and a drum track plays when you send its Note
+    (set on the Drum page), at your velocity.
+  - **Guide:** the notes steer the garden, which plays on. The notes held on the pad's channel are its
+    chord, the notes held on the bells' channel are the notes they pick from, and a note on the bass's
+    channel is its root.
+  - **Off:** the channel is ignored.
+- **Syncing to a DAW.** With Clock in on (the default), AMB-1 follows MIDI clock: it measures the
+  tempo from the ticks, and the screen shows it as EXT and the beats a minute (EXT 128). Start,
+  Continue and Stop start and stop the garden, and Song Position moves it to the DAW's place (the
+  pad's chords and the bells' loops go on from where they were). On Setup, a line at the bottom
+  counts what came in (CLK: ticks, starts, continues, stops). In Bitwig, send MIDI clock to the AMB-1
+  port (a Generic MIDI Clock Transmitter in Controllers, or Synchronization in the settings) and play
+  notes from tracks that send to the same port, on channels 1, 2, 3 and 10. Only one program can use
+  the FM-1's MIDI port at a time on Linux, so close the editor while the DAW plays it.
 - MIDI out is on by default. The pad plays on channel 1, the bells on 2, the bass on 3 and the
   pulse on 10. When AMB-1 runs on its own tempo, it also sends clock, start and stop. Turning MIDI
   out off sends all notes off.

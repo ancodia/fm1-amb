@@ -503,6 +503,7 @@ void en_clock_t(int msg, uint32_t t24)
     }
 }
 void en_song_pos(int sixteenths) { post(C_SPP, 0, sixteenths); }
+void en_note_in(int ch, int note, int vel) { post(C_NOTE, (ch & 15) << 7 | (note & 127), vel & 127); }   /* vel 0: the note ends */
 void en_regrow(void) { post(C_REGROW, 0, 0); }
 void en_trigger(int track, int vel) { post(C_TRIG, track, vel); }
 void en_stutter(int on) { post(C_STUTTER, on, 0); }
@@ -556,11 +557,53 @@ static uint32_t drnd(void)
 static float dfrand(void) { return (float)(drnd() >> 8) * (1.0f / 16777216.0f); }
 static int dirand(int n) { return n > 0 ? (int)((drnd() >> 8) % (uint32_t)n) : 0; }
 
+/* ---- notes in: a layer's MIDI channel (pad 1, bells 2, bass 3, drums 10) takes the layer over while notes come ----
+ * own[l]: notes came in on the layer's channel lately (the layer's setting is Play or Guide); it goes back to the garden 4 s after the
+ * last note ends. Play: the layer is a sound module (the garden's own notes stop, nothing it plays goes out). Guide: the notes steer
+ * the garden (the pad's chord, the bells' notes, the bass's root), which plays on. The drums are by track (drum_own_left). */
+static uint8_t own[4];
+static int32_t own_left[4], drum_own_left[6];
+static uint32_t held[3][4];                      /* the notes held on the pad's, bells' and bass's channels */
+static uint8_t from_midi;                        /* a note being played from MIDI in: it does not go out again */
+volatile uint8_t en_own;                         /* bit l: layer l is played or guided from MIDI in (the screen shows it) */
+#define OWN_MODE(l) (own[l] ? par[P_PADIN + (l)] : 0)    /* 0 the garden's, 1 played, 2 guided */
+#define OWN_PLAY(l) (OWN_MODE(l) == 1)
+#define OWN_GUIDE(l) (OWN_MODE(l) == 2)
+static int held_any(int l) { return (held[l][0] | held[l][1] | held[l][2] | held[l][3]) != 0u; }
+static void held_set(int l, int note, int on)
+{
+    if (note < 0 || note > 127)
+        return;
+    if (on)
+        held[l][note >> 5] |= 1u << (note & 31);
+    else
+        held[l][note >> 5] &= ~(1u << (note & 31));
+}
+/* the pitch classes held, the lowest note's first: n of them, at most max */
+static int held_pcs(int l, int *pcs, int max)
+{
+    int note, n = 0, k;
+    for (note = 0; note < 128 && n < max; note++) {
+        if (!(held[l][note >> 5] >> (note & 31) & 1u))
+            continue;
+        for (k = 0; k < n && pcs[k] != note % 12; k++)
+            ;
+        if (k == n)
+            pcs[n++] = note % 12;
+    }
+    return n;
+}
+
 static void midi(uint32_t st, uint32_t d1, uint32_t d2)
 {
     static const int8_t LAYER[16] = {0, 1, 2, -1, -1, -1, -1, -1, -1, 3, -1, -1, -1, -1, -1, -1};
     int l = LAYER[st & 0xFu];
-    if (par[P_MIDI] && !((st & 0xF0u) == 0x90u && d2 && l >= 0 && par[P_MPAD + l]))   /* a muted layer plays no new notes */
+    const int on = (st & 0xF0u) == 0x90u && d2;
+    if (from_midi && on)
+        return;                                  /* what came in is not sent back */
+    if (on && l >= 0 && l < 3 && OWN_PLAY(l))
+        return;                                  /* a layer played from MIDI in: the garden's notes are not */
+    if (par[P_MIDI] && !(on && l >= 0 && par[P_MPAD + l]))   /* a muted layer plays no new notes */
         en_midi_out(st, d1, d2);
 }
 
@@ -618,6 +661,8 @@ typedef struct {
     float hf;                                   /* a handoff's fade: 1 normal */
     uint8_t midi_note, hand;                    /* hand: 1 fading out of the old key, 2 into the new */
     uint8_t voices;                             /* this breath's colour: 0 Rhodes, 1 Voices */
+    uint8_t pl, pl_note;                        /* played from MIDI in: 1 held, 2 let go (falling); the note */
+    uint32_t pl_seq;                            /* when (the oldest is the one stolen) */
 } pad_t;
 static pad_t pad[EN_NPAD];
 static float pad_gate, pad_gain, pad_vol, bright, swell;
@@ -717,25 +762,44 @@ static void pad_coefs(pad_t *v, int i)          /* every 32 samples: the breath,
 {
     float f, vw, f1, f2;
     int a;
-    if (v->hand == 1) {                         /* out of the old key */
-        v->hf -= HAND_STEP;
-        if (v->hf <= 0.0f) {
-            v->hf = 0.0f;
-            v->hand = 2;
-            v->t = 0.15f;                       /* a breath already rising, on the new chord */
-            pad_breathe(v, i);
+    if (v->pl) {                                /* played from MIDI in: up to the top of the breath, held there, then let fall */
+        const float hold = 0.5f * (br_rise + br_hang);
+        if (v->pl == 1) {
+            v->t = v->t < hold ? fm_minf(v->t + v->rate, hold) : hold;
+        } else {
+            v->t += v->rate;
+            if (v->t >= 1.0f) {
+                v->t = 1.0f;
+                v->pl = 0;
+            }
         }
-    } else if (v->hand == 2) {                  /* into the new */
-        v->hf += HAND_STEP * 0.6f;
-        if (v->hf >= 1.0f) {
-            v->hf = 1.0f;
-            v->hand = 0;
+        v->note = (float)v->pl_note;
+    } else {
+        if (v->hand == 1) {                     /* out of the old key */
+            v->hf -= HAND_STEP;
+            if (v->hf <= 0.0f) {
+                v->hf = 0.0f;
+                v->hand = 2;
+                v->t = 0.15f;                   /* a breath already rising, on the new chord */
+                if (!OWN_PLAY(0))
+                    pad_breathe(v, i);
+            }
+        } else if (v->hand == 2) {              /* into the new */
+            v->hf += HAND_STEP * 0.6f;
+            if (v->hf >= 1.0f) {
+                v->hf = 1.0f;
+                v->hand = 0;
+            }
         }
-    }
-    v->t += v->rate;
-    if (v->t >= 1.0f) {
-        v->t -= 1.0f;
-        pad_breathe(v, i);
+        v->t += v->rate;
+        if (v->t >= 1.0f) {
+            if (OWN_PLAY(0)) {                  /* the pad is played from MIDI: no new breath of its own */
+                v->t = 1.0f;
+            } else {
+                v->t -= 1.0f;
+                pad_breathe(v, i);
+            }
+        }
     }
     v->vib += (4.6f + 0.4f * (float)i) * 32.0f / EN_SR;
     if (v->vib >= 1.0f)
@@ -847,6 +911,18 @@ static void scale_set(void)
 static int bell_note(int l, int off)            /* a loop slot's note, from the chord's degree */
 {
     int d = deg + off, oct = d / nsteps, s = steps[d % nsteps], base, root = par[P_ROOT], n;
+    if (OWN_GUIDE(1)) {                          /* the bells guided from MIDI in: the notes held are the ones they take */
+        int pcs[12], k = held_pcs(1, pcs, 12);
+        if (k) {
+            base = loop_base[l] - ((loop_base[l] - pcs[d % k]) % 12 + 12) % 12;
+            n = base + 12 * (d / k) + 12 * par[P_BOCT];
+            while (n > 103)
+                n -= 12;
+            while (n < 36)
+                n += 12;
+            return n;
+        }
+    }
     base = loop_base[l] - ((loop_base[l] - root) % 12 + 12) % 12;   /* the root at or below the register */
     n = base + s + 12 * oct + 12 * par[P_BOCT];
     while (n > 103)
@@ -856,10 +932,9 @@ static int bell_note(int l, int off)            /* a loop slot's note, from the 
     return n;
 }
 
-static void pad_retarget(void)                  /* the chord's tones to the four voices */
+static void pad_lead(void)                      /* chord_pcs to the four voices (voice leading) */
 {
     int from[4], to[4], i;
-    chord_nt = en_chord_tones(pool, par[P_ROOT], deg, chord_pcs);
     for (i = 0; i < EN_NPAD; i++)
         from[i] = (int)(pad[i].target + 0.5f);
     en_voice_lead(from, chord_pcs, chord_nt, to, par[P_PLO], par[P_PHI] > par[P_PLO] + 11 ? par[P_PHI] : par[P_PLO] + 11);
@@ -869,6 +944,12 @@ static void pad_retarget(void)                  /* the chord's tones to the four
     }
     en_chord_root = (uint8_t)chord_pcs[0];
     en_chord_n = (uint8_t)chord_nt;
+}
+
+static void pad_retarget(void)                  /* the chord's tones to the four voices */
+{
+    chord_nt = en_chord_tones(pool, par[P_ROOT], deg, chord_pcs);
+    pad_lead();
 }
 
 static void bass_to(int pc)
@@ -912,9 +993,12 @@ static void chord_change(void)                  /* to another degree: the near, 
     if (i >= nsteps)
         i = deg == 0 ? (nsteps > 1 ? 1 : 0) : 0;
     deg = i;
-    pad_retarget();
-    pad_leave();
-    bass_to(chord_pcs[0]);
+    if (!OWN_GUIDE(0)) {                         /* (a pad guided from MIDI in keeps the chord that is held) */
+        pad_retarget();
+        pad_leave();
+    }
+    if (!OWN_MODE(2))                            /* (a bass played or guided from MIDI in keeps its note) */
+        bass_to(chord_pcs[0]);
     /* Evolve: the bass sometimes sits a chord out, more often when the arc is sparse */
     bass.rest = frand() < evolve * rest_bass + 0.25f * fm_maxf(-arcm, 0.0f);
     drift_reset();
@@ -1309,7 +1393,7 @@ static void tick(void)
     for (d = 0; d < EN_NDRUM; d++) {
         const float ge = enter_g(0.15f + 0.5f * (float)d / (float)EN_NDRUM, 0.35f), pd = pa * ge;   /* a track comes in in its turn */
         const float jit = 0.1f + 0.003f * (float)par[P_DVARY];       /* the hand's looseness grows with Vary */
-        if (stut_on && ge >= 0.02f && !par[P_DMUTE + d] && par[P_TRK(d, DP_MACH)] && drum[d].wait <= 0 &&
+        if (stut_on && ge >= 0.02f && !par[P_DMUTE + d] && par[P_TRK(d, DP_MACH)] && drum[d].wait <= 0 && drum_own_left[d] <= 0 &&
             dfrand() < stut_p[d] * fm_minf(1.0f, 0.4f + 0.1f * (float)stut_t)) {
             /* the stutter takes this step: a hit now and 1 to 3 repeats (halves, thirds or quarters of the step), louder or softer */
             const int div = 2 + dirand(1 + (int)(stut_t / 4u > 2u ? 2u : stut_t / 4u));
@@ -1326,7 +1410,7 @@ static void tick(void)
             } else {
                 stut_left[d] = 0;
             }
-        } else if (!pulse_rest && ge >= 0.02f && !par[P_DMUTE + d] && par[P_TRK(d, DP_MACH)]) {
+        } else if (!pulse_rest && ge >= 0.02f && !par[P_DMUTE + d] && par[P_TRK(d, DP_MACH)] && drum_own_left[d] <= 0) {
             if (drum_pat[d] >> drum_pos[d] & 1u)
                 drum_hit(d, ((drum_acc[d] >> drum_pos[d] & 1u ? 0.95f : 0.6f) + jit * frand()) * pd, (int)(sixteenth & 1u));
             else if (drum_ghost[d] >> drum_pos[d] & 1u)
@@ -1339,7 +1423,7 @@ static void tick(void)
     if ((sixteenth & 3u) == 0u) {               /* the loops step in quarter notes */
         for (l = 0; l < EN_NLOOP; l++) {
             int s = loop_pos[l];
-            if (loop_note[l][s] >= 0 && !loop_rest[l])
+            if (loop_note[l][s] >= 0 && !loop_rest[l] && !OWN_PLAY(1))
                 bell_ring(l, s);
             en_loop_pos[l] = (uint8_t)s;
             if (++loop_pos[l] >= EN_LOOP_LEN[l]) {
@@ -1993,6 +2077,174 @@ static void song_pos(int n)                      /* Song Position Pointer: n six
         pulse_left = 0.0f;
 }
 
+/* ---- notes in (C_NOTE): see own[] */
+static void own_refresh(void)
+{
+    int l, d;
+    uint8_t m = 0;
+    for (l = 0; l < 3; l++)
+        m |= (uint8_t)(OWN_MODE(l) ? 1u << l : 0u);
+    for (d = 0; d < EN_NDRUM; d++)
+        m |= (uint8_t)(drum_own_left[d] > 0 ? 8u : 0u);
+    en_own = m;
+}
+
+static void own_release(int l)                   /* the layer goes back to the garden */
+{
+    int i;
+    own[l] = 0;
+    held[l][0] = held[l][1] = held[l][2] = held[l][3] = 0u;
+    if (l == 0)
+        for (i = 0; i < EN_NPAD; i++)
+            if (pad[i].pl == 1)
+                pad[i].pl = 2;                   /* (its voices fall) */
+    own_refresh();
+}
+
+static void pad_note(int note, int vel)
+{
+    static uint32_t seq;
+    int i, k = -1;
+    pad_t *v;
+    if (!vel) {
+        for (i = 0; i < EN_NPAD; i++)
+            if (pad[i].pl == 1 && pad[i].pl_note == note) {
+                pad[i].pl = 2;
+                if (pad[i].t < br_hang)
+                    pad[i].t = br_hang;         /* from the top of the breath: it falls */
+            }
+        return;
+    }
+    for (i = 0; i < EN_NPAD; i++)
+        if (pad[i].pl && pad[i].pl_note == note)
+            k = i;
+    if (k < 0) {                                 /* a voice that is free (the quietest), else the oldest played one */
+        float lo = 9.0f;
+        for (i = 0; i < EN_NPAD; i++)
+            if (!pad[i].pl && pad[i].amp < lo) {
+                lo = pad[i].amp;
+                k = i;
+            }
+    }
+    if (k < 0) {
+        uint32_t old = 0xFFFFFFFFu;
+        for (i = 0; i < EN_NPAD; i++)
+            if (pad[i].pl_seq < old) {
+                old = pad[i].pl_seq;
+                k = i;
+            }
+    }
+    v = &pad[k];
+    if (v->midi_note && en_playing)
+        midi(0x80, v->midi_note, 0);
+    v->midi_note = 0;
+    v->pl = 1;
+    v->pl_note = (uint8_t)note;
+    v->pl_seq = ++seq;
+    v->note = v->target = (float)note;
+    v->voices = (uint8_t)(par[P_PADTONE] != 0);
+    v->peak = 0.35f + 0.65f * (float)vel * (1.0f / 127.0f);
+    v->rate = 32.0f / (1.5f * EN_SR);
+    v->t = 0.0f;
+    v->hand = 0;
+    v->hf = 1.0f;
+}
+
+static void note_in(int ch, int note, int vel)
+{
+    int l = ch == 0 ? 0 : ch == 1 ? 1 : ch == 2 ? 2 : ch == 9 ? 3 : -1;
+    if (l < 0)
+        return;
+    if (l == 3) {                                /* the drums: a track whose Note it is, played at the velocity */
+        int d;
+        if (!par[P_DRUMIN] || !vel)
+            return;
+        for (d = 0; d < EN_NDRUM; d++)
+            if (par[P_TRK(d, DP_MACH)] && par[P_TRK(d, DP_NOTE)] == note) {
+                drum_own_left[d] = (int32_t)(4.0f * EN_SR);
+                from_midi = 1;
+                drum_fire(d, (float)vel * (1.0f / 127.0f));
+                from_midi = 0;
+            }
+        own_refresh();
+        return;
+    }
+    if (!par[P_PADIN + l])
+        return;
+    if (!vel) {                                  /* a note ends */
+        held_set(l, note, 0);
+        if (l == 0 && OWN_PLAY(0))
+            pad_note(note, 0);
+        if (l == 2 && OWN_GUIDE(2))
+            return;
+        if (l == 0 && OWN_GUIDE(0) && held_any(0)) {
+            int n = held_pcs(0, chord_pcs, 4);   /* the notes still held are the chord */
+            chord_nt = n;
+            pad_lead();
+        }
+        return;
+    }
+    if (!own[l]) {                               /* taken over */
+        own[l] = 1;
+        if (l == 0 && par[P_PADIN] == 1) {
+            int i;
+            for (i = 0; i < EN_NPAD; i++)
+                if (!pad[i].pl && pad[i].t < br_hang)
+                    pad[i].t = br_hang;          /* the garden's own voices fall away */
+        }
+        own_refresh();
+    }
+    own_left[l] = (int32_t)(4.0f * EN_SR);
+    held_set(l, note, 1);
+    if (par[P_PADIN + l] == 1) {                 /* played */
+        if (l == 0) {
+            pad_note(note, vel);
+        } else if (l == 1) {                     /* a bell, in the loop whose register is nearest; velocity is its strike */
+            int i, best = 0, bd = 999;
+            for (i = 0; i < EN_NLOOP; i++) {
+                const int dd = loop_base[i] > note ? loop_base[i] - note : note - loop_base[i];
+                if (dd < bd) {
+                    bd = dd;
+                    best = i;
+                }
+            }
+            from_midi = 1;
+            bell_voice(best, note, (float)vel * (1.0f / 127.0f), 0);
+            from_midi = 0;
+        } else {
+            if (bass.amp < 1e-3f)
+                bass.note = (float)note;
+            bass.target = (float)note;
+        }
+    } else if (l == 0) {                         /* guided: the notes held are the chord */
+        chord_nt = held_pcs(0, chord_pcs, 4);
+        pad_lead();
+        pad_leave();
+    } else if (l == 2) {                         /* guided: the note is the root */
+        bass_to(note % 12);
+    }
+}
+
+static void own_step(uint32_t n)                 /* a layer goes back to the garden when its notes have stopped for a while */
+{
+    int l, d;
+    for (l = 0; l < 3; l++) {
+        if (!own[l])
+            continue;
+        if (!par[P_PADIN + l]) {
+            own_release(l);
+        } else if (!held_any(l)) {
+            own_left[l] -= (int32_t)n;
+            if (own_left[l] <= 0)
+                own_release(l);
+        }
+    }
+    for (d = 0; d < EN_NDRUM; d++)
+        if (drum_own_left[d] > 0)
+            drum_own_left[d] = par[P_DRUMIN] ? drum_own_left[d] - (int32_t)n : 0;
+    own_refresh();
+}
+
 static void drain(void)
 {
     while (q_r != q_w) {
@@ -2055,11 +2307,17 @@ static void drain(void)
                     ck_n = 0;
                     play_start(0);
                 }
-            } else if (en_playing) {
-                play_stop();
+            } else {
+                int l;
+                for (l = 0; l < 3; l++)          /* a stop: the layers go back to the garden */
+                    if (own[l])
+                        own_release(l);
+                if (en_playing)
+                    play_stop();
             }
             break;
         case C_SPP: song_pos(b); break;
+        case C_NOTE: note_in(a >> 7 & 15, a & 127, b); break;
         case C_PANIC: quiet(); break;
         case C_REGROW: regrow(); break;
         case C_STUTTER: stutter_set(a); break;
@@ -2125,7 +2383,7 @@ static void render_pad(uint32_t n)
         float p0 = v->ph[0], p1 = v->ph[1], amp = v->amp, s0 = v->ic[0], s1 = v->ic[1], s2 = v->ic[2], s3 = v->ic[3],
               gl, gr, pn, tgt = 0.0f, idx = 0.0f;
         uint32_t j;
-        if (amp < 1e-5f && pad_gain < 1e-4f) {
+        if (amp < 1e-5f && pad_gain < 1e-4f && !v->pl) {
             v->amp = 0.0f;
             continue;
         }
@@ -2138,7 +2396,7 @@ static void render_pad(uint32_t n)
                 float br;
                 pad_coefs(v, i);
                 br = breath(v->t);
-                tgt = br * v->peak * pad_gain * v->hf;
+                tgt = br * v->peak * (v->pl ? 1.0f : pad_gain) * v->hf;     /* (a played note sounds when the garden rests too) */
                 /* the Rhodes blooms: more overtones as the breath swells (index in turns) */
                 idx = (rh_i0 + rh_ib * bright * 0.01f + rh_is * br) * (1.0f + 0.4f * arcm);
             }
@@ -2195,10 +2453,11 @@ static void render_pad(uint32_t n)
 static void render_bass(uint32_t n)
 {
     uint32_t j;
-    const float g = bass_vol * mute_g[2] * 0.42f, tgt = en_playing && !bass.rest ? 1.0f : 0.0f,
+    const int bpl = OWN_PLAY(2);                  /* played from MIDI in: sounds while a note is held */
+    const float g = bass_vol * mute_g[2] * 0.42f, tgt = (bpl ? held_any(2) : en_playing && !bass.rest) ? 1.0f : 0.0f,
                 rate = tgt > 0.0f ? bass_atk : bass_rel;
     float ph = bass.ph, amp = bass.amp, inc;
-    if (amp < 1e-5f && !en_playing) {
+    if (amp < 1e-5f && !en_playing && !(bpl && tgt > 0.0f)) {
         bass.amp = 0.0f;
         en_bass_level = 0.0f;
         return;
@@ -2531,6 +2790,7 @@ static uint32_t arc_left;
 static void control(uint32_t n)                 /* once a chunk: the slow things */
 {
     int i;
+    own_step(n);
     mods_step(n);
     heads_step(n);
     if (arc_left <= n) {
