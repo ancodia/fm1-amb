@@ -188,4 +188,11 @@ check(TRACK_NOTE.every((v, i) => v === byName.get(`T${i + 1} note`).def), "the t
   h.push(new Map([[3, 1]])); h.note(4, 0, 9010);
   check(h.undo(now).size === 1 && h.undo(now).has(3), "a command is a step of its own, not grouped");
 }
+{ // a piece's name
+  const dv = new Sim(table), ask = async (f) => P.parse(await dv.ask(f));
+  check((await ask(P.pieceName(0))).name === "Garden", "NAME asks for a piece's name");
+  check((await ask(P.pieceName(0, "My one"))).name === "My one" && (await ask(P.pieceName(0))).name === "My one", "NAME sets it");
+  check((await ask(P.pieceName(0, ""))).name === "Garden", "an empty name is the piece's own");
+  check((await ask(P.pieceName(9))).code === 3 && (await ask(P.pieceName(1, "ABCDEFGHIJKL"))).code === 2, "a piece that is not there, a name that is too long: errors");
+}
 console.log(fails ? "EDITOR TESTS FAILED" : "editor ok"); process.exit(fails ? 1 : 0);

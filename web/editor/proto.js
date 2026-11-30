@@ -13,6 +13,8 @@ export const trig = (track, vel = 100) => [...HDR, 0x05, track, vel, 0xF7];   //
 export const regen = () => [...HDR, 0x06, 0xF7];                              // new patterns for every drum track that is on
 export const voices = (kind, start = 0) => [...HDR, 0x07, kind, ...put2(start), 0xF7];   // the library's names of a kind (0 pad, 1 bells, 2 bass, 3 drums)
 export const voice = (kind, entry, track = 0) => [...HDR, 0x08, kind, ...put2(entry), track, 0xF7];   // an entry into the layer (the drum track)
+export const pieceName = (piece, text) => text === undefined ? [...HDR, 0x09, piece, 0xF7]       // a piece's name: ask, or set (empty: its own again)
+  : [...HDR, 0x09, piece, text.length, ...[...text].map((c) => c.charCodeAt(0)), 0xF7];
 export const getRange = (first, n) => [...HDR, 0x03, ...put2(first), ...put2(n), 0xF7];   // at most GET_MAX
 export const GET_MAX = 128;
 export const getAll = () => [...HDR, 0x03, 0xF7];     // protocol 1 (older firmware): everything, no range
@@ -38,6 +40,7 @@ export function parse(f) {
     case 0x07: { const names = []; let o = 6; for (let k = 0; k < b[5]; k++) { const n = b[o++]; names.push(String.fromCharCode(...b.slice(o, o + n))); o += n; }
       return { cmd: "voices", kind: b[0], total: get2(b, 1), start: get2(b, 3), names }; }
     case 0x08: return { cmd: "voice", kind: b[0], entry: get2(b, 1), track: b[3] };
+    case 0x09: return { cmd: "name", piece: b[0], name: String.fromCharCode(...b.slice(2, 2 + b[1])) };
     case 0x7F: return { cmd: "error", code: b[0] };
   }
   return null;

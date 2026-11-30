@@ -40,6 +40,12 @@ export class Sim {            // answers like the firmware (app/remote_core.c) f
       if (!vv) return out(0x7F, [3]);
       for (const [i, v] of vv) this.setOne(i, v);
       return out(8, [b[0], ...put2(entry), b[3]]); }
+    if (c === 9) { if (b.length < 1) return out(0x7F, [2]); if (b[0] >= t.npieces) return out(0x7F, [3]);
+      this.names = this.names || Array(t.npieces).fill("");
+      if (b.length > 1) { const len = b[1]; if (len > 11 || b.length !== 2 + len || b.slice(2).some((x) => x < 32 || x > 126)) return out(0x7F, [b.length !== 2 + len || len > 11 ? 2 : 3]);
+        this.names[b[0]] = String.fromCharCode(...b.slice(2)); }
+      const nm = this.names[b[0]] || ["Garden", "Departures", "Voices", "Piece 4", "Piece 5", "Piece 6", "Piece 7", "Piece 8"][b[0]];
+      return out(9, [b[0], nm.length, ...[...nm].map((ch) => ch.charCodeAt(0))]); }
     if (c === 5) { if (b.length < 2) return out(0x7F, [2]); if (b[0] >= 6) return out(0x7F, [3]); this.trigs = (this.trigs || []).concat([[b[0], b[1]]]); return out(5, [b[0]]); }
     return out(0x7F, [1]);
   }

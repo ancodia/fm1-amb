@@ -253,9 +253,10 @@ async function open(d) {
     d.table = table; d.ctlch = vals[by.get("Ctl chan")?.i] ?? 16;
     d.onEcho((i, v) => setValue(i, v, false));
     muteUser = MUTES.map(([n]) => (val(n) ? 1 : 0)); solo = -1; untrackedSet = untracked(); libs.clear(); clearHistory();
-    const sel = $("#piece"); sel.textContent = ""; for (let k = 0; k < table.npieces; k++) sel.append(new Option("Piece " + (k + 1), k));
-    sel.value = table.piece ?? 0;                                       // the piece playing on the device
-    d.onPiece = (n) => { sel.value = n; clearHistory(); reloadValues(); };   // chosen on the panel: the settings are the new piece's
+    const sel = $("#piece"); pieceNames = [];
+    for (let k = 0; k < table.npieces; k++) { try { const r = P.parse(await d.ask(P.pieceName(k))); pieceNames.push(r && r.cmd === "name" ? r.name : ""); } catch (_) { pieceNames.push(""); } }
+    sel.value = table.piece ?? 0; showPieces();                         // the piece playing on the device
+    d.onPiece = (n) => { sel.value = n; showPieces(); clearHistory(); reloadValues(); };   // chosen on the panel: the settings are the new piece's
     L.stop(); $("#listen").hidden = d instanceof Sim || d instanceof Native; listenUi(); $("#conn").hidden = true; $("#tools").hidden = false; $("#body").hidden = false;
     rail(); mixer(); show(current);
     status(`${d.name}: ${table.params.length} settings.` + (table.version < 2 ? " This firmware is older than the editor: install the latest for the drum kit." : ""));
@@ -395,7 +396,21 @@ async function reloadValues() {                                         // after
   await new Promise((r) => setTimeout(r, 150));
   try { const v = await readValues(dev, table.params.length, table.version); table.params.forEach((p) => { if (!p.global) setValue(p.i, v[p.i], false); }); } catch (_) {}
 }
+let pieceNames = [];                                                    // the pieces' names as the device has them ("" before they are read, or on an older firmware)
+function showPieces() {                                                 // the selector's entries, and the name of the piece playing in the text field
+  const sel = $("#piece"), at = +sel.value || 0;
+  sel.textContent = ""; for (let k = 0; k < table.npieces; k++) sel.append(new Option(`${k + 1}  ${pieceNames[k] || "Piece " + (k + 1)}`, k));
+  sel.value = at; $("#pname").value = pieceNames[at] || "";
+}
+$("#pname").title = "The piece's name, shown on the FM-1 too. Empty: its own name.";
+$("#pname").onchange = async (e) => {                                   // renaming: the device keeps it (saved with the project)
+  const k = +$("#piece").value, text = e.target.value.replace(/[^\x20-\x7E]/g, "").slice(0, 11);
+  try { const r = P.parse(await dev.ask(P.pieceName(k, text))); if (!r || r.cmd !== "name") throw new Error("This firmware cannot rename pieces: install the latest."); pieceNames[k] = r.name; status(`Piece ${k + 1} is now ${r.name}.`); }
+  catch (err) { status(err.message, true); }
+  showPieces();
+};
 $("#piece").onchange = (e) => {
+  showPieces();
   clearHistory();
   if (dev.send) dev.send([0xC0 | ((dev.ctlch || 16) - 1), +e.target.value]);
   reloadValues();

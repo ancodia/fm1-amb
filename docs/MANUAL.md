@@ -191,6 +191,10 @@ remembers how you left it. To start a piece from nothing, see [Clearing a piece]
 Tune, MIDI out and Lights are shared by all the pieces.
 
 <a id="clear"></a>
+**Naming a piece.** In the editor, type a name (up to 11 letters) in the piece-name box in the top bar.
+The FM-1 shows it in its header, and it is saved with the pieces. Empty the box to get the piece's own
+name back.
+
 **Clearing a piece.** Hold SAVE for 1.5 s and the screen asks **CLEAR PIECE? SAVE: YES**. Press SAVE to
 clear it, or press anything else (a button, a key, a knob), or wait six seconds, and nothing changes. A
 cleared piece has the pad, bells and bass at level 0 and no machine on any drum track: silent, ready to

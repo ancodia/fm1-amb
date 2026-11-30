@@ -45,6 +45,7 @@ significant first. A count or index is two bytes, 7 bits each.
 | `06` REGEN | `06` | `06`: new patterns for every drum track that is on (steps, hits and turn drawn from its machine, seeded by `Drum seed`, which moves on), Drum mode generated, Hits up from 0. The panel's SEL does the same. GET the settings after |
 | `07` VOICES | `07 KIND START(2)` | `07 KIND TOTAL(2) START(2) N`, then N names, each `LENGTH CHARS...`: the voice library's entries of a kind (0 pad, 1 bells, 2 bass, 3 drums) from START, at most 24 a frame. The library is the eight pieces' voices, the same sound once, and for the drums the six machines' stock voices first |
 | `08` VOICE | `08 KIND ENTRY(2) TRACK` | `08 KIND ENTRY(2) TRACK`: entry ENTRY of the library into the layer (kind 3: into the drum TRACK 0..5; its level, place, choke and pattern stay). GET the settings after |
+| `09` NAME | `09 PIECE` or `09 PIECE LENGTH CHARS...` | `09 PIECE LENGTH CHARS...`: the name of piece PIECE 0..7, after setting it when LENGTH and CHARS (0 to 11 printable ASCII characters) were sent; LENGTH 0 gives the piece its own name again. The names are saved with the project. Error 3: no such piece, or a character that is not text |
 | `7F` | | `7F CODE`: 1 unknown command, 2 frame too short, 3 no such setting (or no such kind or entry) |
 
 The editor reads INFO for every setting once, so a newer firmware with more settings needs no new editor. To read or write a
