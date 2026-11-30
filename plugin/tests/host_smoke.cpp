@@ -4,8 +4,10 @@
 // usage: host_smoke AMB-1.clap [--gui]
 #include <clap/clap.h>
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
 #include <dlfcn.h>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <unistd.h>
 #include <vector>
@@ -70,13 +72,20 @@ int main(int argc, char **argv) {
         CHECK(d != nullptr);
         Window w = XCreateSimpleWindow(d, DefaultRootWindow(d), 0, 0, 960, 640, 0, 0, 0xffffff);
         XMapWindow(d, w); XFlush(d);
+        printf("  window %lu\n", (unsigned long)w); fflush(stdout);
         auto *g = (const clap_plugin_gui_t *)pl->get_extension(pl, CLAP_EXT_GUI);
         CHECK(g->is_api_supported(pl, CLAP_WINDOW_API_X11, false));
         CHECK(g->create(pl, CLAP_WINDOW_API_X11, false));
         clap_window_t cw; cw.api = CLAP_WINDOW_API_X11; cw.x11 = (clap_xwnd)w;
         CHECK(g->set_parent(pl, &cw));
         CHECK(g->show(pl));
-        for (int k = 0; k < 400; k++) { pt->on_timer(pl, timer_id); while (XPending(d)) { XEvent e; XNextEvent(d, &e); } usleep(15000); }   // 6 s
+        for (int k = 0; k < (getenv("AMB1_SECS") ? atoi(getenv("AMB1_SECS")) * 66 : 400); k++) { pt->on_timer(pl, timer_id); while (XPending(d)) { XEvent e; XNextEvent(d, &e); } usleep(15000); }   // 6 s
+        if (getenv("AMB1_XSHOT")) {                      // the window's picture, as a PPM (for a check of the layout)
+            XImage *im = XGetImage(d, w, 0, 0, 960, 640, AllPlanes, ZPixmap);
+            if (im) { FILE *f = fopen(getenv("AMB1_XSHOT"), "wb"); fprintf(f, "P6\n960 640\n255\n");
+                for (int y = 0; y < 640; y++) for (int x = 0; x < 960; x++) { unsigned long px = XGetPixel(im, x, y); fputc((px >> 16) & 255, f); fputc((px >> 8) & 255, f); fputc(px & 255, f); }
+                fclose(f); XDestroyImage(im); }
+        }
         g->hide(pl); g->destroy(pl);
         XDestroyWindow(d, w); XCloseDisplay(d);
     }

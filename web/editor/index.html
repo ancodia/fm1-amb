@@ -4,6 +4,7 @@
 <title>AMB-1 editor</title>
 <link rel="stylesheet" href="editor.css">
 </head><body>
+<div id="app">
 <header id="top">
  <h1>AMB-1</h1>
  <div id="conn"><button id="connect" class="primary"></button><button id="sim" class="quiet">Try without a device</button></div>
@@ -24,5 +25,5 @@
 </header>
 <div id="mixer" hidden></div>
 <div id="body" hidden><nav id="rail" aria-label="Layers"></nav><main id="main"></main></div>
-<p id="hint" hidden>Tip: keys 1 to 4 mute the pad, bells, bass and pulse. Double-click a setting to reset it.</p>
+</div>
 <script type="module" src="editor.js"></script></body></html>

@@ -191,7 +191,7 @@ function card(L, k) {
     for (const d of k.c) {
       const p = by.get(d.n), cell = el("div"), r = el("input"), s = el("span", "", d.l);
       r.type = "range"; r.min = p.lo; r.max = p.hi; r.step = 1; r.title = "Move " + d.l; r.oninput = () => put(d.n, +r.value); r.ondblclick = () => put(d.n, p.def);
-      cell.append(r, s); g.append(cell); reg(d.n, (v) => { r.value = v; });
+      const vs = el("div", "vs"); vs.append(r); cell.append(vs, s); g.append(cell); reg(d.n, (v) => { r.value = v; });
     }
     c.append(g);
   } else for (const d of k.c) c.append(control(d, color));
@@ -256,7 +256,7 @@ async function open(d) {
     const sel = $("#piece"); sel.textContent = ""; for (let k = 0; k < table.npieces; k++) sel.append(new Option("Piece " + (k + 1), k));
     sel.value = table.piece ?? 0;                                       // the piece playing on the device
     d.onPiece = (n) => { sel.value = n; clearHistory(); reloadValues(); };   // chosen on the panel: the settings are the new piece's
-    L.stop(); $("#listen").hidden = d instanceof Sim || d instanceof Native; listenUi(); $("#conn").hidden = true; $("#tools").hidden = false; $("#body").hidden = false; $("#hint").hidden = false;
+    L.stop(); $("#listen").hidden = d instanceof Sim || d instanceof Native; listenUi(); $("#conn").hidden = true; $("#tools").hidden = false; $("#body").hidden = false;
     rail(); mixer(); show(current);
     status(`${d.name}: ${table.params.length} settings.` + (table.version < 2 ? " This firmware is older than the editor: install the latest for the drum kit." : ""));
   } catch (e) { status(e.message, true); }
@@ -269,10 +269,10 @@ function rail() {
 }
 
 $("#connect").innerHTML = icon("plug", 18) + "Connect FM-1";
-$("#save").innerHTML = icon("save", 16) + "Save piece"; $("#loadb").innerHTML = icon("load", 16) + "Load piece"; $("#reset").innerHTML = icon("reset", 16) + "Reset all";
+for (const [id, ic, t] of [["save", "save", "Save piece"], ["loadb", "load", "Load piece"], ["reset", "reset", "Reset all"]]) { $("#" + id).innerHTML = icon(ic, 16) + `<span class="t">${t}</span>`; $("#" + id).title = t; }
 $("#connect").onclick = async () => { try { await open(await connect()); } catch (e) { status(e.message, true); } };
 $("#sim").onclick = async () => { const t = await (await fetch("params.json")).json(); const d = new Sim(t); window.sim = d; await open(d); };
-$("#undo").innerHTML = icon("undo", 16) + "Undo"; $("#redo").innerHTML = icon("redo", 16) + "Redo";
+$("#undo").innerHTML = icon("undo", 16) + `<span class="t">Undo</span>`; $("#redo").innerHTML = icon("redo", 16) + `<span class="t">Redo</span>`; $("#undo").title = "Undo (Ctrl+Z)"; $("#redo").title = "Redo (Ctrl+Shift+Z)";
 $("#undo").onclick = undo; $("#redo").onclick = redo;
 document.addEventListener("keydown", (e) => {                 // Ctrl or Cmd + Z undoes; with Shift (or Y) redoes. Text fields keep their own.
   if (!table || !(e.ctrlKey || e.metaKey) || e.altKey || e.target.matches("input[type=text],input[type=number],textarea")) return;
@@ -396,7 +396,11 @@ $("#piece").onchange = (e) => {
   if (dev.send) dev.send([0xC0 | ((dev.ctlch || 16) - 1), +e.target.value]);
   reloadValues();
 };
-if (typeof window.ambSend === "function") {                   // inside the plug-in: connected already, or as soon as the FM-1 is there
+const qs = new URLSearchParams(location.search);               // ?sim&layer=pad&scroll=300: the simulated device, a layer, the scroll (screenshots, tests)
+if (qs.has("sim")) {
+  $("#sim").click();
+  const t0 = setInterval(() => { if (!table) return; clearInterval(t0); if (qs.get("layer")) show(qs.get("layer")); if (qs.get("scroll")) $("#main").scrollTop = +qs.get("scroll"); }, 100);
+} else if (typeof window.ambSend === "function") {                   // inside the plug-in: connected already, or as soon as the FM-1 is there
   document.body.classList.add("in-plugin");
   const tryOpen = async () => { if (table) return; await open(new Native()); if (!table) setTimeout(tryOpen, 2000); };
   tryOpen();

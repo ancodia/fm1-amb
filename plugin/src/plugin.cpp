@@ -58,7 +58,8 @@ struct Amb {
     GtkWidget *plug = nullptr;
     std::unique_ptr<choc::ui::WebView> web;
     bool gui_open = false;
-    uint32_t gw = 960, gh = 640;
+    static constexpr uint32_t kW = 960, kH = 640;   // the window is this size, always: the page scrolls inside it
+    uint32_t gw = kW, gh = kH;
     const clap_host_timer_support_t *hts = nullptr;
     clap_id timer = 0;
     const clap_host_params_t *hp = nullptr;
@@ -182,7 +183,7 @@ struct Amb {
         setenv("WEBKIT_DISABLE_COMPOSITING_MODE", "1", 0);
         setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 0);
         choc::ui::WebView::Options o;
-        o.customSchemeURI = "amb1://editor";
+        o.customSchemeURI = getenv("AMB1_PAGE") ? std::string("amb1://editor/index.html") + getenv("AMB1_PAGE") : "amb1://editor";   // (AMB1_PAGE="?sim&layer=pad": a test's page)
         o.fetchResource = [](const std::string &path) -> std::optional<choc::ui::WebView::Options::Resource> {
             std::string n = path == "/" || path.empty() ? "index.html" : path.substr(path[0] == '/' ? 1 : 0);
             for (const Asset *a = kAssets; a->name; a++) if (n == a->name) {
@@ -205,7 +206,9 @@ struct Amb {
     bool gui_parent(unsigned long xid) {
         if (!web) return false;
         plug = gtk_plug_new(xid);
-        gtk_window_set_default_size(GTK_WINDOW(plug), (int)gw, (int)gh);
+        gtk_window_set_resizable(GTK_WINDOW(plug), FALSE);
+        gtk_widget_set_size_request(GTK_WIDGET(web->getViewHandle()), (int)kW, (int)kH);
+        gtk_window_set_default_size(GTK_WINDOW(plug), (int)kW, (int)kH);
         gtk_container_add(GTK_CONTAINER(plug), GTK_WIDGET(web->getViewHandle()));
         gtk_widget_show_all(plug);
         return true;
@@ -319,13 +322,12 @@ static bool g_create(const clap_plugin_t *pl, const char *, bool) { return A(pl)
 static void g_destroy(const clap_plugin_t *pl) { A(pl)->gui_destroy(); }
 static bool g_scale(const clap_plugin_t *, double) { return true; }
 static bool g_size(const clap_plugin_t *pl, uint32_t *w, uint32_t *h) { *w = A(pl)->gw; *h = A(pl)->gh; return true; }
-static bool g_can(const clap_plugin_t *) { return true; }
-static bool g_hints(const clap_plugin_t *, clap_gui_resize_hints_t *h) { h->can_resize_horizontally = h->can_resize_vertically = true; h->preserve_aspect_ratio = false; h->aspect_ratio_width = h->aspect_ratio_height = 1; return true; }
-static bool g_adjust(const clap_plugin_t *, uint32_t *w, uint32_t *h) { if (*w < 480) *w = 480; if (*h < 320) *h = 320; return true; }
+static bool g_can(const clap_plugin_t *) { return false; }
+static bool g_hints(const clap_plugin_t *, clap_gui_resize_hints_t *h) { h->can_resize_horizontally = h->can_resize_vertically = false; h->preserve_aspect_ratio = false; h->aspect_ratio_width = h->aspect_ratio_height = 1; return true; }
+static bool g_adjust(const clap_plugin_t *, uint32_t *w, uint32_t *h) { *w = Amb::kW; *h = Amb::kH; return true; }
 static bool g_set_size(const clap_plugin_t *pl, uint32_t w, uint32_t h) {
-    Amb *a = A(pl); a->gw = w; a->gh = h;
-    if (a->plug) gtk_window_resize(GTK_WINDOW(a->plug), (int)w, (int)h);
-    return true;
+    (void)pl;
+    return w == Amb::kW && h == Amb::kH;                 // not resizable
 }
 static bool g_parent(const clap_plugin_t *pl, const clap_window_t *w) { return !strcmp(w->api, CLAP_WINDOW_API_X11) && A(pl)->gui_parent(w->x11); }
 static bool g_transient(const clap_plugin_t *, const clap_window_t *) { return false; }
