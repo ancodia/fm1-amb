@@ -11,9 +11,9 @@ wait 100
 stems stems_all.wav
 wait 6000
 stemsstop
-# the pad muted (SEL + EDIT's chord: EDIT and the first top-row key): its two channels fall silent
+# the pad muted (EDIT + ENV): its two channels fall silent
 press EDIT
-tapkey b0
+tap ENV
 release EDIT
 expect par125 1
 wait 1500

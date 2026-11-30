@@ -1,5 +1,5 @@
 # the pulse's pages (Pulse, Kit, Drum) and the layers' voice pages: SEL + OCT steps through a layer's pages, OCT alone is still the
-# bells' octave, SEL alone makes new patterns, SEL + the top row's first four keys mute the layers, a voice picked from the library
+# bells' octave, FX held makes new patterns, EDIT + a layer's button mutes it, a voice picked from the library
 # is copied into the layer
 wait 300
 tap SEQ
@@ -27,14 +27,25 @@ tap OCT-
 expect par21 0
 # the SEL that stepped pages did not make new patterns
 expect par264 0
-# SEL alone: new patterns (the seed moves; every track that is on has its own)
-tap SEL
+# FX held for 2 s: new patterns (the seed moves; every track that is on has its own), and the page stays
+press FX
+wait 2200
+release FX
+wait 100
+expect view 7
 expect par264 >0
 expect par129 0
-# Hits 0: the drawn patterns; SEL then brings Hits back up so what it made is heard
+# a short FX press is the FX page, and makes no new patterns
+tap FX
+expect view 10
+tap SEQ
+expect view 7
+# Hits 0: the drawn patterns; FX held then brings Hits back up so what it made is heard
 spin K2 -100
 expect par7 0
-tap SEL
+press FX
+wait 2200
+release FX
 expect par7 35
 # the Kit page: track 4 is off; Voice picks a machine (Off first, then the library), which switches it on with hits to play
 press SEL
@@ -57,51 +68,38 @@ spin K1 1
 # and Off again
 spin K2 -1
 expect par196 0
-# SEL + a top-row key opens that layer's pages and does not mute; EDIT + the key mutes it, again unmutes; no note goes in or out of the scale
-press SEL
-tapkey b0
-expect view 1
-tapkey b0
-expect par125 0
-release SEL
+# EDIT + a layer's button mutes it, again unmutes; the page stays; no note goes in or out of the scale
+tap ENV
 expect view 1
 press EDIT
-tapkey b0
+tap ENV
 expect par125 1
-tapkey b0
+tap ENV
 expect par125 0
-release EDIT
-expect view 1
-press SEL
-tapkey b3
-expect view 7
-expect par128 0
-release SEL
-press EDIT
-tapkey b3
+tap SEQ
 expect par128 1
 wait 100
 leds
-tapkey b3
+tap SEQ
 release EDIT
 expect par128 0
-expect view 7
+expect view 1
 expect pool 0x6AD
-# the next six top-row keys are the drum tracks: SEL + key opens the Kit page with that track, EDIT + key mutes it, again unmutes
+# the first six black keys are the drum tracks: SEL + key opens the Kit page with that track, EDIT + key mutes it, again unmutes
 press SEL
-tapkey b5
+tapkey b1
 expect view 8
-tapkey b5
+tapkey b1
 expect par267 0
 release SEL
 press EDIT
-tapkey b5
+tapkey b1
 expect par267 1
-tapkey b5
+tapkey b1
 expect par267 0
-tapkey b4
+tapkey b0
 expect par266 1
-tapkey b4
+tapkey b0
 expect par266 0
 release EDIT
 expect view 8
@@ -192,7 +190,7 @@ wait 1500
 shot pulse.png
 # SEL + OCT wraps from the last page to the first
 tap GLO
-expect view 11
+expect view 12
 press SEL
 tap OCT+
 release SEL
@@ -212,12 +210,11 @@ expect view 7
 release SEL
 expect view 7
 expect par264 >0
-# (SEL alone had made the seed move before; no new seed from the stutter)
 # THE STEP SEQUENCER: on the Kit and Drum pages the white keys are the steps of the selected track. Hits 0 plays the drawn patterns
 # (track 1's are the thump on 1, 5, 9, 13, accent on 1: 0x11 and 0x01 in the low byte)
 tap SEQ
 press SEL
-tapkey b4
+tapkey b0
 release SEL
 expect view 8
 tap SEQ

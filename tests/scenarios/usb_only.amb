@@ -37,7 +37,7 @@ wait 1500
 expect peak_db_min -40
 # the panel's Speaker knob (Setup, knob 3) is the same setting the other way round: Off is USB only
 tap GLO
-expect view 11
+expect view 12
 spin K3 -1
 expect par262 1
 spin K3 1

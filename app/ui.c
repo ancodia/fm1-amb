@@ -15,12 +15,39 @@
 #include "fastmath.h"
 
 /* the pages, one a layer (a button each); SELECT steps through them in this order */
-enum { V_GARDEN, V_PAD, V_PAD2, V_BELLS, V_BELLS2, V_BASS, V_BASS2, V_PULSE, V_KIT, V_DRUM, V_SPACE, V_SETUP, NVIEWS };
+enum { V_GARDEN, V_PAD, V_PAD2, V_BELLS, V_BELLS2, V_BASS, V_BASS2, V_PULSE, V_KIT, V_DRUM, V_SPACE, V_GLITCH, V_SETUP, NVIEWS };
 static const char *const VIEW_NAME[NVIEWS] = {"Song", "Pad", "Pad voice", "Bells", "Bell voice", "Bass", "Bass voice", "Drums", "Kit", "Drum",
-                                              "FX", "Setup"};
+                                              "FX", "Glitch", "Setup"};
+/* the menu: each page's parent page (-1: a top level one). SELECT moves among the pages of a level, SEL goes into the first page
+ * below, SEL twice goes back up. Everything reads the tree through menu_parent / menu_child / menu_sibling / menu_top, so a
+ * sound editor's own menus can later replace this table */
+static const int8_t VIEW_PARENT[NVIEWS] = {-1, -1, V_PAD, -1, V_BELLS, -1, V_BASS, -1, V_PULSE, V_KIT, -1, -1, -1};
+static int menu_parent(int v) { return VIEW_PARENT[v]; }
+static int menu_child(int v)                      /* the first page below, or -1 */
+{
+    int w;
+    for (w = v + 1; w < NVIEWS; w++)
+        if (VIEW_PARENT[w] == v)
+            return w;
+    return -1;
+}
+static int menu_sibling(int v, int dir)           /* the next page of the same level, or -1 at the end */
+{
+    int w;
+    for (w = v + dir; w >= 0 && w < NVIEWS; w += dir)
+        if (VIEW_PARENT[w] == VIEW_PARENT[v])
+            return w;
+    return -1;
+}
+static int menu_top(int v)                        /* the top level page a page is under */
+{
+    while (VIEW_PARENT[v] >= 0)
+        v = VIEW_PARENT[v];
+    return v;
+}
 /* a layer's first page has its button; its other pages (VB_NONE) are reached with SEL and OCT+ / OCT- (or SELECT) */
 #define VB_NONE 0xFFu
-static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_ENV, VB_NONE, B_ARP, VB_NONE, B_LFO, VB_NONE, B_SEQ, VB_NONE, VB_NONE, B_FX, B_GLO};
+static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_ENV, VB_NONE, B_ARP, VB_NONE, B_LFO, VB_NONE, B_SEQ, VB_NONE, VB_NONE, B_FX, VB_NONE, B_GLO};
 /* the four knobs of each page: a parameter, or one of these; and what the knob is called there */
 enum { K_LEDS = 400, K_CPU, K_SPK, K_NONE,              /* the knobs that are not engine settings: above any setting the project can hold */
        K_TRACK, K_VPAD, K_VBELLS, K_VBASS, K_VDRUM,   /* the drum track being set up; a voice of the pad, bells, bass, or the track's */
@@ -38,6 +65,7 @@ static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {K_TRACK, K_VDRUM, K_THITS, K_TPAN},
     {K_TSTEPS, K_TPITCH, K_TDECAY, K_TLEVEL},
     {P_ECHO, P_ETIME, P_REVERB, P_SIZE},
+    {P_STDEPTH, P_STRATE, P_STBUILD, P_STSTEP},
     {P_ROOT, P_TUNE, K_SPK, K_LEDS},
 };
 static const char *const KNOB_LABEL[NVIEWS][4] = {
@@ -52,6 +80,7 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Track", "Preset", "Hits", "Pan"},
     {"Steps", "Pitch", "Decay", "Level"},
     {"Delay", "Delay time", "Reverb", "Size"},
+    {"Depth", "Rate", "Build", "Step"},
     {"Root", "Tune", "Speaker", "Lights"},
 };
 
@@ -68,6 +97,7 @@ static const char *const KNOB_HINT[NVIEWS][4] = {
     {"WHICH DRUM YOU ARE SETTING UP", "COPIES A DRUM SOUND INTO IT", "MOST HITS IT PLAYS, AT HITS 100", "LEFT TO RIGHT"},
     {"THE LENGTH OF ITS LOOP", "THE NOTE IT PLAYS", "HOW LONG IT RINGS", "HOW LOUD THIS TRACK IS"},
     {0, 0, 0, 0},
+    {"HOW MANY TRACKS STUTTER", "THE REPEATS' DIVISION", "STEPS TO REACH FULL", "THE REPEATS' VELOCITY CHANGE"},
     {0, 0, "OFF: SOUND OVER USB ONLY (WHEN CONNECTED)", 0},
 };
 
@@ -94,6 +124,9 @@ static const char *const KNOB_HINT[NVIEWS][4] = {
 static struct {
     uint8_t view;
     uint8_t stutter;                   /* SEL + GLO are held: the drums stutter */
+    uint8_t sel_pend;                  /* SEL was clicked once: a second click within SEL_DBL goes up, else the first goes in */
+    uint8_t regen_done;                /* FX held: the new patterns came this hold */
+    uint32_t sel_t;
     uint8_t track;                     /* the drum track the Kit and Drum pages are setting up (0..5) */
     uint8_t vsel[4];                   /* the voice last picked in each kind (shown while the layer's sound is none of the list's) */
     uint32_t btn, keys, btn_used;
@@ -453,19 +486,10 @@ static void set_view(int v)
     ui.touched = -1;
 }
 
-static int view_first(int v)                      /* the first page of the layer a page is of */
-{
-    while (v > 0 && VIEW_BTN[v] == VB_NONE)
-        v--;
-    return v;
-}
-
 static void layer_page(int dir)                  /* SEL + OCT+ / OCT-: the next page (or back), through all of them, round */
 {
     set_view((ui.view + dir + NVIEWS) % NVIEWS);
 }
-
-static int on_pulse_pages(void) { return ui.view == V_PULSE || ui.view == V_KIT || ui.view == V_DRUM; }
 
 /* SEL: new patterns for every drum track that is on (and Hits up from 0, where the drawn patterns play, so they are heard) */
 static void regenerate(void)
@@ -529,7 +553,7 @@ static void step_press(int s)
     set_masks(t, hits, acc);
 }
 
-static void mute_layer(int l)                    /* EDIT + a key of the top row: that layer's mute */
+static void mute_layer(int l)                    /* EDIT + a layer's button: that layer's mute */
 {
     static const char *const LAYER[4] = {"PAD", "BELLS", "BASS", "DRUMS"};
     knob_set(P_MPAD + l, !proj.par[P_MPAD + l]);
@@ -544,6 +568,8 @@ static void mute_track(int t)                    /* a drum track's mute (not sav
     say(n, proj.par[P_DMUTE + t] ? "MUTED" : "ON");
 }
 
+#define SEL_DBL 400u                             /* ms between two clicks of SEL that are a double click */
+#define REGEN_HOLD 2000u                         /* FX held this long: new drum patterns */
 static void button(int b)
 {
     int v;
@@ -553,9 +579,15 @@ static void button(int b)
             return;
         }
     switch (b) {
-    case B_SEL:
-        if (on_pulse_pages())
-            regenerate();
+    case B_SEL:                                  /* a click goes into the page's menu, two go back up (input() makes the first) */
+        if (ui.sel_pend && plat_ms() - ui.sel_t <= SEL_DBL) {
+            ui.sel_pend = 0;
+            if (menu_parent(ui.view) >= 0)
+                set_view(menu_parent(ui.view));
+        } else {
+            ui.sel_pend = 1;
+            ui.sel_t = plat_ms();
+        }
         break;
     case B_EDIT:
         en_next();
@@ -650,7 +682,7 @@ static void help_tick(uint32_t btn, uint32_t keys)
     if (!btn || (btn & (btn - 1u)) || keys)
         return;
     for (i = 0; i < NB; i++)
-        if (btn == 1u << i && i != B_PLAY && i != B_SEL && !(ui.btn_used & btn) && now - ui.down_t[i] >= HELP_HOLD &&
+        if (btn == 1u << i && i != B_PLAY && !(ui.btn_used & btn) && now - ui.down_t[i] >= HELP_HOLD &&
             (int32_t)(ui.turn_t - ui.down_t[i]) <= 0) {
             ui.help = (uint8_t)(i + 1);
             ui.btn_used |= btn;                  /* its release now does nothing */
@@ -678,6 +710,12 @@ static void input(void)
                 layer_page(i == B_OCTUP ? 1 : -1);
                 ui.btn_used |= m | 1u << B_SEL;
             }
+            if ((btn >> B_EDIT & 1u) && (i == B_ENV || i == B_ARP || i == B_LFO || i == B_SEQ)) {   /* EDIT + a layer's button: its mute */
+                mute_layer(i == B_ENV ? 0 : i == B_ARP ? 1 : i == B_LFO ? 2 : 3);
+                ui.btn_used |= m | 1u << B_EDIT;
+            }
+            if (i == B_FX)
+                ui.regen_done = 0;
             if (i == B_GLO && (btn >> B_SEL & 1u)) {                       /* SEL + GLO held: the drums stutter */
                 knob_set(P_STUTTER, 1);
                 ui.stutter = 1;
@@ -688,6 +726,19 @@ static void input(void)
             button((int)i);
         }
     }
+    if (ui.sel_pend && plat_ms() - ui.sel_t > SEL_DBL) {                   /* one click, not two: into the page's menu */
+        ui.sel_pend = 0;
+        if (menu_child(ui.view) >= 0)
+            set_view(menu_child(ui.view));
+        else
+            say("NO SUB-PAGE", 0);
+    }
+    if (btn == 1u << B_FX && !keys && !ui.regen_done && plat_ms() - ui.down_t[B_FX] > REGEN_HOLD) {   /* FX held: new drum patterns */
+        ui.regen_done = 1;
+        ui.btn_used |= 1u << B_FX;
+        ui.help = 0;
+        regenerate();
+    }
     if (ui.stutter && !((btn >> B_GLO & 1u) && (btn >> B_SEL & 1u))) {    /* either let go: the pattern carries on */
         knob_set(P_STUTTER, 0);
         ui.stutter = 0;
@@ -696,21 +747,16 @@ static void input(void)
     ui.keys = keys;
     for (i = 0; i < NKEYS; i++)
         if ((ch & keys) >> i & 1u) {
-            /* the top row's black keys (F#3 G#3 A#3 C#4 | D#4 F#4 G#4 A#4 C#5 D#5): the first four are the layers, the next six the drum tracks */
-            static const int8_t TOP[NKEYS] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -1, -1, 5, -1, 6, -1, 7, -1, -1, 8, -1, 9, -1, -1, -1, -1};
-            if (btn >> B_EDIT & 1u) {            /* with EDIT held, those keys mute (a layer, a drum track); nothing else is played */
-                if (TOP[i] >= 4)
-                    mute_track(TOP[i] - 4);
-                else if (TOP[i] >= 0)
-                    mute_layer(TOP[i]);
+            /* the first six black keys (F#3 G#3 A#3 C#4 D#4 F#4) are the six drum tracks; the first two white keys, with EDIT, undo and redo */
+            static const int8_t TOP[NKEYS] = {-1, 0, -1, 1, -1, 2, -1, -1, 3, -1, 4, -1, -1, 5, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+            if (btn >> B_EDIT & 1u) {            /* with EDIT held, a track's key mutes it; nothing else is played */
+                if (TOP[i] >= 0)
+                    mute_track(TOP[i]);
                 ui.btn_used |= 1u << B_EDIT;     /* (EDIT's release then does not ask for the next chord) */
-            } else if (btn >> B_SEL & 1u) {      /* with SEL held, those keys open the layer's pages or the drum track's Kit page; nothing else is played */
-                if (TOP[i] >= 4) {
-                    ui.track = (uint8_t)(TOP[i] - 4);
+            } else if (btn >> B_SEL & 1u) {      /* with SEL held, a track's key opens its Kit page; nothing else is played */
+                if (TOP[i] >= 0) {
+                    ui.track = (uint8_t)TOP[i];
                     set_view(V_KIT);
-                } else if (TOP[i] >= 0) {
-                    static const uint8_t FIRST[4] = {V_PAD, V_BELLS, V_BASS, V_PULSE};
-                    set_view(FIRST[TOP[i]]);
                 }
                 ui.btn_used |= 1u << B_SEL;
             } else if (step_mode() && white_step((int)i) >= 0) {   /* the Kit and Drum pages: the white keys are the steps */
@@ -735,8 +781,8 @@ static void input(void)
                 say("TEMPO", t);
             }
         } else {
-            int v = (int)ui.view + (e > 0 ? 1 : -1);
-            if (v >= 0 && v < NVIEWS)
+            const int v = menu_sibling((int)ui.view, e > 0 ? 1 : -1);   /* the pages of this level */
+            if (v >= 0)
                 set_view(v);
         }
         ui.turn_t = plat_ms();
@@ -1182,12 +1228,13 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_ARP: L("THE BELLS"); L("LEVEL, DENSITY, TONE,"); L("OCTAVE. SEL+OCT: VOICES"); break;
     case B_LFO: L("THE BASS"); L("LEVEL, OCTAVE, GLIDE, FIFTH"); L("SEL+OCT: VOICES"); break;
     case B_SEQ: L("THE DRUMS"); L("LEVEL, HITS (0: DRAWN), SWING,"); L("VARY. SEL+OCT: ALL THE PAGES"); L("SEL: NEW. KIT KEYS: STEPS"); break;
-    case B_FX: L("THE FX"); L("DELAY, DELAY TIME, REVERB,"); L("SIZE"); break;
+    case B_FX: L("THE FX"); L("DELAY, DELAY TIME, REVERB,"); L("SIZE"); L("KEEP HOLDING: NEW PATTERNS"); break;
     case B_GLO: L("SETUP"); L("ROOT, TUNE, SPEAKER, LIGHTS"); L("SEL + GLO HELD: STUTTER"); break;
-    case B_EDIT: L("THE NEXT CHORD,"); L("ON THE NEXT BAR."); L("+ TOP KEY: MUTE"); break;
+    case B_EDIT: L("THE NEXT CHORD,"); L("ON THE NEXT BAR."); L("+ A KEY: MUTE A DRUM TRACK"); L("+ ENV, ARP, LFO, SEQ: MUTE"); break;
     case B_REC: L("FREEZE: THE CHORD HOLDS"); L(" AND THE REVERB RINGS ON"); L("AGAIN: THAW"); break;
     case B_OCTDN: L("THE BELLS AN OCTAVE DOWN"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT+, 5 S: UPDATE MODE"); break;
     case B_OCTUP: L("THE BELLS AN OCTAVE UP"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT-, 5 S: UPDATE MODE"); break;
+    case B_SEL: L("THE MENUS"); L("CLICK: INTO A PAGE'S MENU"); L("TWICE: BACK. + A BLACK KEY:"); L(" THAT DRUM TRACK"); break;
     case B_SAVE: L("SAVES ALL EIGHT PIECES"); L("KEEP HOLDING: THE PIECE"); L(" BACK TO ITS RECIPE"); break;
     default: break;
     }
@@ -1491,7 +1538,8 @@ static void draw_knobs(void)
 static void leds(void)
 {
     uint32_t b = 0, k = 0, i, ap = pool_abs();
-    b |= 1u << VIEW_BTN[view_first(ui.view)];
+    if (VIEW_BTN[menu_top(ui.view)] != VB_NONE)
+        b |= 1u << VIEW_BTN[menu_top(ui.view)];
     if (en_playing)
         b |= 1u << B_PLAY;
     if (en_frozen)
@@ -1510,12 +1558,18 @@ static void leds(void)
             k = (k & ~(1u << WHITE[i])) | lit << WHITE[i];
         }
     }
-    if (ui.btn >> B_EDIT & 1u) {                 /* EDIT held: the top row's ten keys show the mutes. Lit: muted. Dark: playing, or a track with no machine (two levels: a dim one is too hard to tell) */
-        static const uint8_t TOPK[10] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22};
-        for (i = 0; i < 10; i++) {
-            const int muted = i < 4 ? proj.par[P_MPAD + i] : proj.par[P_DMUTE + i - 4];
+    if (ui.btn >> B_EDIT & 1u) {                 /* EDIT held: the mutes. Lit: muted. Dark: playing, or a track with no machine (two levels: a dim one is too hard to tell).
+                                                  * The layers' on their own buttons (ENV, ARP, LFO, SEQ), the six drum tracks on the first six black keys */
+        static const uint8_t TOPK[6] = {1, 3, 5, 8, 10, 13};
+        static const uint8_t LBTN[4] = {B_ENV, B_ARP, B_LFO, B_SEQ};
+        for (i = 0; i < 4; i++) {
+            b &= ~(1u << LBTN[i]);
+            if (proj.par[P_MPAD + i])
+                b |= 1u << LBTN[i];
+        }
+        for (i = 0; i < 6; i++) {
             k &= ~(1u << TOPK[i]);
-            if (muted)
+            if (proj.par[P_DMUTE + i])
                 k |= 1u << TOPK[i];
         }
     }

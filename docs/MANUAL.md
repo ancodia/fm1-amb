@@ -94,17 +94,18 @@ The drawing at the top shows every control. Here they are in more detail.
 | Keys | The keys are the scale, and they light up for the notes in it. Press a key to add its note or take it out. Every octave of a note is the same key. The root always stays, and the scale keeps at least three notes. |
 | PLAY | Grows or rests the garden. AMB-1 starts growing by itself when you switch it on. When it rests, the sounds slowly fade out and the reverb rings away. PLAY is lit green while it grows. |
 | REC | Freezes the chord. The reverb rings on forever, while the bells and pulse go on dry above it. Press REC again to thaw. It's lit while frozen. |
-| EDIT | Moves to the next chord at the start of the next bar, or right away while resting. |
+| EDIT | Moves to the next chord at the start of the next bar, or right away while resting. Hold it and press ENV, ARP, LFO or SEQ to mute that layer, or a drum key to mute that track. |
 | HOME | Opens the Song page, for the whole piece. |
 | ENV · ARP · LFO · SEQ | Open the layers' pages: Pad, Bells, Bass and Drums. |
-| FX · GLO | Open the FX and Setup pages. The lit button shows which page you're on. |
-| SELECT | Turns to the previous or next page. To change the tempo from any page, hold HOME and turn SELECT. |
+| FX · GLO | Open the FX and Setup pages. The lit button shows which page you're on. Hold FX for 2 s for new drum patterns. The Glitch page has no button: turn SELECT from FX. |
+| SELECT | Turns to the previous or next page of the level you are on. To change the tempo from any page, hold HOME and turn SELECT. |
+| SEL | Click to go into a page's menu (Pad to Pad voice, Drums to Kit to Drum); click twice to go back up. Hold it and press OCT+ or OCT− to step through every page, or press a drum key (see below). |
 | ALGORITHM | Picks the mode: Ionian, Dorian, Phrygian, Lydian, Mixolydian, Aeolian, or pentatonic major or minor. It loads the mode's scale. Once you change the scale with the keys, it's Custom. |
 | PRESETS | Picks the piece. For the list, see [The pieces](#s6). |
 | KNOB 1–4 | Set the four values on the screen. A few clicks always move one step at a time, and a quick turn speeds up, so half a turn sweeps the whole range. |
 | OCT− / OCT+ | Move the bells down or up an octave, up to two either way, from any page. |
 | MASTER | Sets the volume. |
-| SAVE | Saves all eight pieces. Hold it for 1.5 s to put the piece back to its recipe. |
+| SAVE | Saves all eight pieces. |
 
 To find out what a button does, hold it for a second (any button but PLAY), and a card explains it.
 A key, a knob or another button puts the card away, and letting go does nothing else.
@@ -205,7 +206,22 @@ Tune, MIDI out and Lights are shared by all the pieces.
 ## 7. The pages
 
 Each layer has its own page and its own button, with four values on KNOB 1–4. KNOB 1 is always
-the layer's level. Turn SELECT to step through the pages in this order.
+the layer's level. The pages are a menu in two or three levels:
+
+| Page | Its pages below |
+|---|---|
+| Song | |
+| Pad | Pad voice |
+| Bells | Bell voice |
+| Bass | Bass voice |
+| Drums | Kit, then Drum |
+| FX | |
+| Glitch | |
+| Setup | |
+
+Turn SELECT to move along a level (the page's own button takes you to its top). Click **SEL** to go into
+the page's menu, and click it twice quickly to go back up. Holding SEL and pressing OCT+ or OCT− still
+steps through every page, one after the other.
 
 ### HOME: Song
 
@@ -260,7 +276,7 @@ the layer's level. Turn SELECT to step through the pages in this order.
 - **Vary** sets how much the generated patterns change as they play: each bar a track may turn, gain
   or lose a hit, move its accent or play a soft ghost note. At 0 they hold still. (Hats, the hat
   tone, is set in the editor now.)
-- Press **SEL** on its own, on this page or either of the next two, for **new patterns**: every track
+- Hold **FX** for 2 s, from any page, for **new patterns**: every track
   that is on gets new steps, hits and a new turn, drawn from what its machine suits (a kick likes the
   long bar, a snare the backbeat, hats a busy ring). It also brings Hits up from 0. Make a pattern you
   like? Keep it: it is saved with the piece.
@@ -300,7 +316,7 @@ does nothing. Hold SEL and the white keys do nothing; the black keys still add a
 
 The first press, while the patterns are generated, takes the patterns that are playing into the
 drawn ones (for every track) and sets **Hits** to 0: the display says **Custom**, and what you draw is
-played as drawn. Raise Hits to go back to generated patterns, or press SEL for new ones. The drawn
+played as drawn. Raise Hits to go back to generated patterns, or hold FX for new ones. The drawn
 patterns are saved with the piece.
 
 #### Voices for the pad, bells and bass
@@ -333,21 +349,17 @@ switch, and it is never saved), **Depth** how many of the tracks stutter, **Rate
 split (Auto goes finer the longer you hold, or always halves, thirds or quarters), **Build-up** how many
 steps it takes to reach full depth, and **Velocity step** how much louder or softer each repeat is.
 
-#### The top keys: SEL opens, EDIT mutes
+#### The drum keys: SEL opens, EDIT mutes
 
-Hold **SEL** and press the keys of the top row (the black keys, from F♯3):
+The first six black keys (F♯3, G♯3, A♯3, C♯4, D♯4, F♯4) are the six drum tracks.
 
-- **The first four** (F♯3, G♯3, A♯3, C♯4) are the pad, bells, bass and pulse. SEL and a key open that
-  layer's pages.
-- **The next six** (D♯4, F♯4, G♯4, A♯4, C♯5, D♯5) are the six drum tracks. SEL and a key open the Kit page with
-  that track selected and highlighted, ready to set up.
+- Hold **SEL** and press one: the Kit page opens with that track selected and highlighted, ready to set up.
+- Hold **EDIT** and press one to **mute** that track ("mute" shows on its row); press it again to bring it back.
+- Hold **EDIT** and press **ENV**, **ARP**, **LFO** or **SEQ** to mute the pad, bells, bass or drums as a whole.
+  The page stays where it is. EDIT alone (a press and release) is still "next chord on the bar".
 
-Hold **EDIT** and press one of those same keys to **mute** that layer or drum track ("mute" shows on a track's
-row); press it again to bring it back. EDIT alone (a press and release) is still "next chord on the bar".
-
-The keys play no note while SEL or EDIT is held, and mutes are not saved with the piece. While EDIT is held the ten
-keys' lights show the mutes: **lit** is muted, dark is playing (or a drum track with no machine). The lights
-have one colour and two levels that show, so a key is either lit or not.
+The keys play no note while SEL or EDIT is held, and mutes are not saved with the piece. While EDIT is held the
+four layer buttons and the six keys show the mutes: **lit** is muted, dark is playing (or a drum track with no machine).
 
 #### USB stems
 

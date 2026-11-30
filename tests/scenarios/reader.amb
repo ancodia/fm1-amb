@@ -27,6 +27,9 @@ wait 300
 # SELECT turns the pages
 turn SELECT -1
 wait 300
+said Glitch page: Depth 100, Rate Auto, Build 6, Step 12
+turn SELECT -1
+wait 300
 said FX page: Delay 45, Delay time 1 bar, Reverb 65, Size 80
 spin K2 -1
 wait 300

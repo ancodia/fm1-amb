@@ -1,0 +1,75 @@
+# the menus: SELECT moves among the pages of one level, SEL goes into the page's menu (the pages below it), SEL twice goes back up
+wait 300
+tap SEQ
+expect view 7
+# the Drums' level: SELECT skips the pages below (Kit, Drum) and goes on to FX, Glitch, Setup, and stops at the end
+turn SELECT 1 100
+expect view 10
+turn SELECT 1 100
+expect view 11
+turn SELECT 1 100
+expect view 12
+turn SELECT 1 100
+expect view 12
+turn SELECT -3 100
+expect view 7
+# SEL once: into the menu (Drums > Kit > Drum); where there is nothing below it stays
+tap SEL
+wait 600
+expect view 8
+tap SEL
+wait 600
+expect view 9
+tap SEL
+wait 600
+expect view 9
+# SEL twice: back up, a level a time
+tap SEL
+wait 100
+tap SEL
+wait 600
+expect view 8
+tap SEL
+wait 100
+tap SEL
+wait 600
+expect view 7
+# a top level page has nothing above it
+tap SEL
+wait 100
+tap SEL
+wait 600
+expect view 7
+# a page's own button goes to its top, from any level
+tap SEL
+wait 600
+tap SEL
+wait 600
+expect view 9
+tap ENV
+expect view 1
+# the pages below the Pad: its Voice page, and SELECT has no sibling there
+tap SEL
+wait 600
+expect view 2
+turn SELECT 1 100
+expect view 2
+tap SEL
+wait 100
+tap SEL
+wait 600
+expect view 1
+# Glitch has no button: SELECT reaches it, and its knobs are the stutter's settings
+tap FX
+expect view 10
+turn SELECT 1 100
+expect view 11
+spin K1 -10
+expect par279 90
+# FX held: new patterns from any page, and the page stays
+press FX
+wait 2200
+release FX
+wait 100
+expect view 11
+expect par264 >0
