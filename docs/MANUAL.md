@@ -97,7 +97,7 @@ The drawing at the top shows every control. Here they are in more detail.
 | EDIT | Moves to the next chord at the start of the next bar, or right away while resting. Hold it and press ENV, ARP, LFO or SEQ to mute that layer, or a drum key to mute that track. |
 | HOME | Opens the Song page, for the whole piece. |
 | ENV · ARP · LFO · SEQ | Open the layers' pages: Pad, Bells, Bass and Drums. |
-| FX · GLO | Open the FX and Setup pages. The lit button shows which page you're on. Hold FX for 2 s for new drum patterns. The Glitch page has no button: turn SELECT from FX. |
+| FX · GLO | Open the FX and Setup pages. The lit button shows which page you're on. Hold FX for 2 s for new drum patterns. FX lists its effects (Delay, Reverb, Tape, Echoplex, Glitch): turn SELECT to move the cursor, click SEL to go in, click twice to come back. |
 | SELECT | Turns to the previous or next page of the level you are on. To change the tempo from any page, hold HOME and turn SELECT. |
 | SEL | Click to go into a page's menu (Pad to Pad voice, Drums to Kit to Drum); click twice to go back up. Hold it and press OCT+ or OCT− to step through every page, or press a drum key (see below). |
 | ALGORITHM | Picks the mode: Ionian, Dorian, Phrygian, Lydian, Mixolydian, Aeolian, or pentatonic major or minor. It loads the mode's scale. Once you change the scale with the keys, it's Custom. |
@@ -136,6 +136,8 @@ A key, a knob or another button puts the card away, and letting go does nothing 
   and pulse (dark).
 - On the right are the pulse rings, one for each drum track that is on (the thump has 16 steps, the
   closed hat 12, the open hat 7). The hits fade while the pulse sits a few bars out.
+- Behind the page runs a faint trace, a scope: the layer on the Pad, Bells and Bass pages, the selected
+  track on the drum pages, and the whole mix on Song, FX and Setup. It stands still on a steady note.
 - At the bottom are the page's name and twelve dots, one for each page, then its four values, one
   for each knob. Each value has a dial (or, for a switch, its positions). The one you're turning
   lights up.
@@ -225,16 +227,15 @@ the layer's level. The pages are a menu in two or three levels:
 
 | Page | Pages below it (click SEL) |
 |---|---|
-| Song | Key & Tempo, Generative, Piece change, Chord weights (2), Rest chance |
-| Pad | Pad voice, Envelope, Choir (2), E-piano, Filter & Width |
-| Bells | Bell voice, Strike (2), Decay + Humanize, Loop pan, pitch, index, decay, ratio, FM ratios (2) |
-| Bass | Bass voice, Oscillators, Envelope + Send |
-| Drums | Groove, then Kit, then Drum, then Sound, Sound 2 and Mix (the track's, in the words of its machine) |
-| FX | Delay (2), Reverb (2), Tape, Echoplex, Output |
-| Glitch (turn SELECT from FX) | |
-| Setup | Tuning & MIDI, MIDI in (2), Audio out |
+| Song | Key & Scale (key, scale, motion, fade in), Chord weights (2), Rest chance |
+| Pad | Pad voice, Envelope, Choir (2), E-piano, Width & Range |
+| Bells | Bell voice, Strike, Humanize, Loop pan, pitch, index, decay, ratio, FM ratios (2) |
+| Bass | Bass voice, Shape + Send |
+| Drums | Kit (Track, Type, Voice, Hits), then Pattern, then Sound, Sound 2 and Mix (the track's, in the words of its machine); Groove |
+| FX | A list of effects: Delay, Reverb (2 pages), Tape, Echoplex, Glitch |
+| Setup | MIDI, MIDI in, Audio out |
 
-Every setting of the editor is on a page here, in the editor's own groups. On the **Kit** page, **Type**
+Every setting of the editor is on one page here, in the editor's own groups (a test checks that none is missing or twice). On the **Kit** page, **Type**
 picks a kind of drum (Kick, Snare, Metal, FM, Tone, Noise, or All) and **Voice** then scrolls only the voices
 of that kind.
 
@@ -244,12 +245,14 @@ steps through every page, one after the other.
 
 ### HOME: Song
 
-![The Garden page: TEMPO 72, EVOLVE 35, MOTION 50, DRIFT 39s](img/screen-garden.png "The Garden page")
+![The Garden page: TEMPO 72, DENSITY 40, EVOLVE 35, DRIFT 39s](img/screen-garden.png "The Garden page")
 
 - **Tempo** goes from 30 to 120. You can also hold HOME and turn SELECT from any page.
+- **Density** sets how many notes each loop holds, from none at 0 to five at the top. You'll hear
+  the change as each loop comes round.
 - **Evolve** sets how restless the garden is. At 0, the loops repeat exactly. Turn it up, and now
   and then a bell note changes or moves as its loop comes round, and the layers take rests.
-- **Motion** sets how far the tide swings, and how much the pitch, pan, vowel and echo wander. At
+- **Motion** (on the Key & Scale page) sets how far the tide swings, and how much the pitch, pan, vowel and echo wander. At
   0, the echo stays put, with one head left and one right.
 - **Drift** sets how long a chord lasts before the pad moves on, from 20 seconds to 5 minutes,
   each time a little more or less. Press EDIT to move on now.
@@ -269,11 +272,10 @@ steps through every page, one after the other.
 ![The Bells page: LEVEL 65, DENSITY 40, TONE 50, OCTAVE 0](img/screen-bells.png "The Bells page")
 
 - **Level** sets the bells' volume.
-- **Density** sets how many notes each loop holds, from none at 0 to five at the top. You'll hear
-  the change as each loop comes round.
 - **Tone** goes from round and softly struck to a long metallic clang.
 - **Octave** moves the bells up to two octaves down or up. OCT− and OCT+ do the same (on their own;
   with SEL held they change the page, see below).
+- **Decay** sets how long the bells ring.
 
 ### LFO: Bass
 
@@ -317,9 +319,10 @@ own still move the bells' octave.)
   - **Fullness** is the most hits this track plays, which Hits then scales (at Hits 100, all of them).
   - **Pan** is where the track sits, left to right.
   While a knob is turned, a line at the foot of the screen says what it does.
-- **Drum**: the chosen track's **Steps** (its length, 1 to 16), **Pitch**, **Decay** (how long it
-  rings; **Auto** is below the shortest, for the metal tracks that follow the hats' tone) and
-  **Level**. The rest of a track's settings are in the editor.
+- **Pattern**: the chosen track's **Steps** (its length, 1 to 16), **Turn** (how far its generated pattern is
+  turned), **Chokes** (the track it cuts short) and **MIDI note**. Under it are **Sound** and **Sound 2**, the
+  machine's own settings in its own words (Decay and its **Auto**, below the shortest, for the metal tracks that follow
+  the hats' tone), and **Mix**: Level, Pan and the reverb and delay sends.
 
 Knobs with a wide range, such as a frequency or a time (the pad's **Cut**, the bells' **Fade**, the
 bass's **Release**, a track's **Decay**), move in steps that grow with the value, so a turn crosses
@@ -408,20 +411,22 @@ each one a track:
 ![The Space page: ECHO 45, ECHO TIME 1 bar, REVERB 65, SIZE 80](img/screen-space.png "The Space page")
 
 - **Delay** sets how much goes to the delay.
-- **Delay time** sets the tape loop's length: a dotted quarter, a half, a dotted half, or 1, 2 or 4
-  bars. At slow tempos, it's shortened to fit the loop's 5.6 seconds. The second head repeats at
-  three quarters of that. With Motion up, it moves between two thirds, five eighths, a half and
-  three eighths.
 - **Reverb** sets how much goes to the plate.
 - **Size** sets how long the plate rings, from a room to a long hall, and how many times the echo
   comes back.
+- **Drive** is the gentle saturation on the way out.
+
+The effects are a list on the screen. The Delay page's **Time** sets the tape loop's length: a dotted quarter, a half, a dotted half, or 1, 2 or 4
+  bars. At slow tempos, it's shortened to fit the loop's 5.6 seconds. The second head repeats at
+  three quarters of that. With Motion up, it moves between two thirds, five eighths, a half and
+  three eighths.
 
 ### GLO: Setup
 
-![The Setup page: ROOT D, TUNE 0, SPEAKER On, LIGHTS On](img/screen-setup.png "The Setup page")
+![The Setup page: TUNE 0, CTL CH 16, SPEAKER On, LIGHTS On](img/screen-setup.png "The Setup page")
 
-- **Root** sets the key's root note, and the scale moves with it.
 - **Tune** fine-tunes AMB-1 by up to 50 cents either way.
+- **Control ch** is the MIDI channel the editor and your DAW use to change settings.
 - **Speaker** turns the FM-1's own speaker and headphones on or off. Off means the sound goes over
   USB only, and only while a computer has the FM-1; unplugged, the speaker plays again, so the FM-1
   is never left silent. (MIDI out is set from the editor.)
