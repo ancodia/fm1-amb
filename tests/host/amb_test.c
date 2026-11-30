@@ -125,7 +125,10 @@ static int kit_main(int secs, int n, char **kv)
     en_set(P_BASS, 0);
     en_set(P_PULSE, 100);
     for (k = 0; k < n; k++)
-        en_set(atoi(kv[k]), atoi(strchr(kv[k], '=') + 1));
+        if (atoi(kv[k]) == 9999)                      /* "9999=1": the stutter held from the start */
+            en_stutter(atoi(strchr(kv[k], '=') + 1));
+        else
+            en_set(atoi(kv[k]), atoi(strchr(kv[k], '=') + 1));
     en_play(1);
     for (b2 = 0; b2 < secs * 44100 / 256; b2++) {
         en_render(buf, 256, 2048);
@@ -692,6 +695,27 @@ int main(int argc, char **argv)
         for (k = 0, bad_note = 0; k < r->n; k++)
             bad_note += r->note[k] != 36 && r->note[k] != 42 && r->note[k] != 46;
         CHECK(r->n > 20 && !bad_note, "generated drums: %d notes, %d not the thump or hats", r->n, bad_note);
+
+        /* the stutter: held, the tracks that are on repeat their hits (more notes, each from a track that is on, within the step's
+         * length), each to its own degree; the volume stays in bounds; not held, the patterns are as they were */
+        {
+            int n0, n1, n2, bad_note = 0, ks, hit[128] = {0};
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0", P_DMODE, P_HITS, P_DVARY);
+            r0 = kit_run(self, 20, a, &KA);
+            n0 = r0->n;
+            snprintf(a + strlen(a), sizeof a - strlen(a), " 9999=1");
+            r1 = kit_run(self, 20, a, &KB);
+            n1 = r1->n;
+            for (ks = 0; ks < r1->n; ks++) {
+                bad_note += r1->note[ks] != 36 && r1->note[ks] != 42 && r1->note[ks] != 46;
+                hit[r1->note[ks] & 127]++;
+            }
+            CHECK(n1 > n0 * 3 / 2 && !bad_note && !r1->nan && r1->peak < 1.0, "stutter: %d notes against %d, %d not from a track that is on, peak %g", n1, n0, bad_note, r1->peak);
+            CHECK(hit[36] > 0 && hit[42] > 0 && hit[46] > 0, "stutter: every track that is on joins in (%d, %d, %d)", hit[36], hit[42], hit[46]);
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0 9999=0", P_DMODE, P_HITS, P_DVARY);
+            n2 = kit_run(self, 20, a, &KC)->n;
+            CHECK(n2 == n0, "stutter off plays the patterns as ever (%d notes, %d)", n2, n0);
+        }
 
         /* each machine on track 4: heard, bounded, and every setting that means something to it changes the sound */
         {

@@ -4,14 +4,14 @@
 wait 300
 tap SEQ
 expect view 7
-# SEL held, OCT+ taps: Kit, Drum, round to Pulse; OCT-: back round
+# SEL held, OCT+ taps step through all the pages (Kit, Drum, Space); OCT- steps back
 press SEL
 tap OCT+
 expect view 8
 tap OCT+
 expect view 9
 tap OCT+
-expect view 7
+expect view 10
 tap OCT-
 expect view 9
 release SEL
@@ -102,3 +102,75 @@ sysex F0 7D 41 06 F7
 wait 50
 expect_sysex F0 7D 41 06 F7
 expect par264 >0
+# wide knobs step by size: Pad voice > Cut (200..4000 Hz) moves tens of Hz a click, not one
+press SEL
+tap OCT+
+release SEL
+expect view 2
+spin K4 1
+expect par104 >720
+expect par104 <780
+spin K4 10
+expect par104 >1200
+spin K4 -40
+expect par104 200
+wait 100
+shot cut.png
+# the Drum page: Decay steps by size, and Auto (-1) is below the lowest; its arc is a plain one, not a pan's
+tap SEQ
+expect view 7
+press SEL
+tap OCT+
+release SEL
+spin K1 -9
+press SEL
+tap OCT+
+release SEL
+expect view 9
+spin K3 1
+expect par133 480
+spin K3 -60
+expect par133 -1
+wait 100
+shot decay_auto.png
+spin K3 1
+expect par133 10
+spin K3 40
+wait 100
+shot decay.png
+# the Kit page's fourth knob is the track's Pan
+press SEL
+tap OCT-
+release SEL
+expect view 8
+spin K4 -3
+expect par140 -3
+wait 100
+shot kit_pan.png
+# the Pulse page: Vary is its fourth knob
+tap SEQ
+spin K4 3
+expect par263 38
+wait 1500
+shot pulse.png
+# SEL + OCT wraps from the last page to the first
+tap GLO
+expect view 11
+press SEL
+tap OCT+
+release SEL
+expect view 0
+# SEL + GLO held: the drums stutter, and the pages and patterns are left alone
+tap SEQ
+press SEL
+press GLO
+expect stutter 1
+wait 2000
+expect view 7
+release GLO
+expect stutter 0
+expect view 7
+release SEL
+expect view 7
+expect par264 >0
+# (SEL alone had made the seed move before; no new seed from the stutter)

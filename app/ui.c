@@ -24,7 +24,7 @@ static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_ENV, VB_NONE, B_ARP, VB_NONE,
 /* the four knobs of each page: a parameter, or one of these; and what the knob is called there */
 enum { K_LEDS = 400, K_CPU, K_NONE,              /* the knobs that are not engine settings: above any setting the project can hold */
        K_TRACK, K_VPAD, K_VBELLS, K_VBASS, K_VDRUM,   /* the drum track being set up; a voice of the pad, bells, bass, or the track's */
-       K_THITS, K_TSTEPS, K_TPITCH, K_TDECAY, K_TLEVEL };   /* the track's own settings, as P_TRK(track, ...) */
+       K_THITS, K_TSTEPS, K_TPITCH, K_TDECAY, K_TLEVEL, K_TPAN };   /* the track's own settings, as P_TRK(track, ...) */
 _Static_assert(PROJ_NPAR_MAX < K_LEDS, "a setting's number would be taken for a knob that is not one");
 static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {P_TEMPO, P_EVOLVE, P_MOTION, P_DRIFT},
@@ -34,8 +34,8 @@ static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {K_VBELLS, P_BIDX0, P_BIDEC0, P_BRING},
     {P_BASS, P_BASSOCT, P_GLIDE, P_FIFTH},
     {K_VBASS, P_BFUND, P_BSUB, P_BREL},
-    {P_PULSE, P_HITS, P_SWING, P_HATS},
-    {K_TRACK, K_VDRUM, K_THITS, P_DVARY},
+    {P_PULSE, P_HITS, P_SWING, P_DVARY},
+    {K_TRACK, K_VDRUM, K_THITS, K_TPAN},
     {K_TSTEPS, K_TPITCH, K_TDECAY, K_TLEVEL},
     {P_ECHO, P_ETIME, P_REVERB, P_SIZE},
     {P_ROOT, P_TUNE, P_MIDI, K_LEDS},
@@ -48,8 +48,8 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Voice", "Index", "Fade", "Ring"},
     {"Level", "Octave", "Glide", "Fifth"},
     {"Voice", "Sine", "Sub", "Release"},
-    {"Level", "Hits", "Swing", "Hats"},
-    {"Track", "Sound", "Fullness", "Change"},
+    {"Level", "Hits", "Swing", "Vary"},
+    {"Track", "Sound", "Fullness", "Pan"},
     {"Steps", "Pitch", "Decay", "Level"},
     {"Echo", "Echo time", "Reverb", "Size"},
     {"Root", "Tune", "MIDI out", "Lights"},
@@ -64,8 +64,8 @@ static const char *const KNOB_HINT[NVIEWS][4] = {
     {"COPIES A PIECE'S BELLS IN", "HOW BRIGHT THE STRIKE RINGS", "HOW QUICKLY THAT FADES", "HOW LONG THE BELLS RING"},
     {0, 0, 0, 0},
     {"COPIES A PIECE'S BASS IN", "THE PURE LOW SINE", "THE OCTAVE BELOW IT", "HOW LONG IT TAILS OFF"},
-    {0, 0, 0, 0},
-    {"WHICH DRUM YOU ARE SETTING UP", "COPIES A DRUM SOUND INTO IT", "MOST HITS IT PLAYS, AT HITS 100", "HOW MUCH THE PATTERNS MOVE"},
+    {0, "0 PLAYS YOUR DRAWN PATTERNS", "HOW LATE THE OFF BEATS LAND", "HOW MUCH PATTERNS MOVE"},
+    {"WHICH DRUM YOU ARE SETTING UP", "COPIES A DRUM SOUND INTO IT", "MOST HITS IT PLAYS, AT HITS 100", "LEFT TO RIGHT"},
     {"THE LENGTH OF ITS LOOP", "THE NOTE IT PLAYS", "HOW LONG IT RINGS", "HOW LOUD THIS TRACK IS"},
     {0, 0, 0, 0},
     {0, 0, 0, 0},
@@ -93,6 +93,7 @@ static const char *const KNOB_HINT[NVIEWS][4] = {
 
 static struct {
     uint8_t view;
+    uint8_t stutter;                   /* SEL + GLO are held: the drums stutter */
     uint8_t track;                     /* the drum track the Kit and Drum pages are setting up (0..5) */
     uint8_t vsel[4];                   /* the voice last picked in each kind (shown while the layer's sound is none of the list's) */
     uint32_t btn, keys, btn_used;
@@ -193,8 +194,8 @@ static const char *mode_name(void)
 /* the Drum page's knobs are the chosen track's own settings */
 static int kres(int k)
 {
-    static const uint8_t DP[5] = {DP_GHITS, DP_STEPS, DP_PITCH, DP_DECAY, DP_LEVEL};
-    return k >= K_THITS && k <= K_TLEVEL ? P_TRK(ui.track, DP[k - K_THITS]) : k;
+    static const uint8_t DP[6] = {DP_GHITS, DP_STEPS, DP_PITCH, DP_DECAY, DP_LEVEL, DP_PAN};
+    return k >= K_THITS && k <= K_TPAN ? P_TRK(ui.track, DP[k - K_THITS]) : k;
 }
 static int voice_kind(int k) { return k == K_VPAD ? VK_PAD : k == K_VBELLS ? VK_BELLS : k == K_VBASS ? VK_BASS : VK_DRUM; }
 static int is_voice_knob(int k) { return k >= K_VPAD && k <= K_VDRUM; }
@@ -364,13 +365,33 @@ static int32_t accel(int role, int32_t s, int range)
     return s * (int32_t)m;
 }
 
+/* a wide knob (a range over 300: a frequency, a time) moves by a step that grows with its value, about 6% of it, so a turn crosses
+ * the range in tens of clicks and still has fine control low down; a narrow one moves 1 a click. Auto (-1) is one click down from the
+ * lowest value */
 static void turn(int role, int k, int32_t e)
 {
-    int lo, hi;
+    int lo, hi, v, st = 1, d;
     if (!e || k == K_NONE || k == K_CPU)
         return;
+    k = kres(k);
     knob_range(k, &lo, &hi);
-    knob_set(k, knob_get(k) + accel(role, e, hi - lo));
+    v = knob_get(k);
+    d = accel(role, e, hi - lo);
+    if (k < P_NPARAMS && hi - lo > 300) {
+        if (v < 0) {                             /* from Auto: up goes to the first step, down stays */
+            knob_set(k, d > 0 ? 10 * d : -1);
+            return;
+        }
+        st = 1 + v / 16;
+        if (st > 5)
+            st = (st + 2) / 5 * 5;
+        v = v + d * st;
+        if (st >= 5)
+            v = (v + st / 2) / st * st;          /* on the grid, even from a value the editor set */
+        knob_set(k, v < lo && lo < 0 ? -1 : v);
+        return;
+    }
+    knob_set(k, v + d);
 }
 
 /* ------------------------------------------------------------- the pool --- */
@@ -428,14 +449,9 @@ static int view_first(int v)                      /* the first page of the layer
     return v;
 }
 
-static void layer_page(int dir)                  /* SEL + OCT+ / OCT-: the layer's next page (or back), round */
+static void layer_page(int dir)                  /* SEL + OCT+ / OCT-: the next page (or back), through all of them, round */
 {
-    const int f = view_first(ui.view);
-    int n = 1;
-    while (f + n < NVIEWS && VIEW_BTN[f + n] == VB_NONE)
-        n++;
-    if (n > 1)
-        set_view(f + (ui.view - f + dir + n) % n);
+    set_view((ui.view + dir + NVIEWS) % NVIEWS);
 }
 
 static int on_pulse_pages(void) { return ui.view == V_PULSE || ui.view == V_KIT || ui.view == V_DRUM; }
@@ -576,13 +592,23 @@ static void input(void)
                 ui.reset_done = 0;
             if (i == B_PLAY)                   /* transport on the press */
                 button((int)i);
-            if ((i == B_OCTUP || i == B_OCTDN) && (btn >> B_SEL & 1u)) {   /* with SEL held: the layer's pages */
+            if ((i == B_OCTUP || i == B_OCTDN) && (btn >> B_SEL & 1u)) {   /* with SEL held: the pages, all of them */
                 layer_page(i == B_OCTUP ? 1 : -1);
+                ui.btn_used |= m | 1u << B_SEL;
+            }
+            if (i == B_GLO && (btn >> B_SEL & 1u)) {                       /* SEL + GLO held: the drums stutter */
+                en_stutter(1);
+                ui.stutter = 1;
+                say("STUTTER", 0);
                 ui.btn_used |= m | 1u << B_SEL;
             }
         } else if (!(ui.btn_used & m) && i != B_PLAY) {
             button((int)i);
         }
+    }
+    if (ui.stutter && !((btn >> B_GLO & 1u) && (btn >> B_SEL & 1u))) {    /* either let go: the pattern carries on */
+        en_stutter(0);
+        ui.stutter = 0;
     }
     ch = keys ^ ui.keys;
     ui.keys = keys;
@@ -1050,13 +1076,13 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_ENV: L("THE PAD"); L("LEVEL, SWELL, BRIGHT,"); L("COLOUR. SEL+OCT: VOICES"); break;
     case B_ARP: L("THE BELLS"); L("LEVEL, DENSITY, TONE,"); L("OCTAVE. SEL+OCT: VOICES"); break;
     case B_LFO: L("THE BASS"); L("LEVEL, OCTAVE, GLIDE, FIFTH"); L("SEL+OCT: VOICES"); break;
-    case B_SEQ: L("THE PULSE"); L("LEVEL, HITS (0: DRAWN), SWING,"); L("HATS. SEL+OCT: KIT, DRUM"); L("SEL: NEW PATTERNS"); break;
+    case B_SEQ: L("THE PULSE"); L("LEVEL, HITS (0: DRAWN), SWING,"); L("VARY. SEL+OCT: ALL THE PAGES"); L("SEL: NEW PATTERNS"); break;
     case B_FX: L("THE SPACE"); L("ECHO, ECHO TIME, REVERB,"); L("SIZE"); break;
-    case B_GLO: L("SETUP"); L("ROOT, TUNE, MIDI OUT, LIGHTS"); break;
+    case B_GLO: L("SETUP"); L("ROOT, TUNE, MIDI OUT, LIGHTS"); L("SEL + GLO HELD: STUTTER"); break;
     case B_EDIT: L("THE NEXT CHORD,"); L("ON THE NEXT BAR"); break;
     case B_REC: L("FREEZE: THE CHORD HOLDS"); L(" AND THE REVERB RINGS ON"); L("AGAIN: THAW"); break;
-    case B_OCTDN: L("THE BELLS AN OCTAVE DOWN"); L("WITH SEL: THE LAYER'S PAGES"); L("WITH OCT+, 5 S: UPDATE MODE"); break;
-    case B_OCTUP: L("THE BELLS AN OCTAVE UP"); L("WITH SEL: THE LAYER'S PAGES"); L("WITH OCT-, 5 S: UPDATE MODE"); break;
+    case B_OCTDN: L("THE BELLS AN OCTAVE DOWN"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT+, 5 S: UPDATE MODE"); break;
+    case B_OCTUP: L("THE BELLS AN OCTAVE UP"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT-, 5 S: UPDATE MODE"); break;
     case B_SAVE: L("SAVES ALL EIGHT PIECES"); L("KEEP HOLDING: THE PIECE"); L(" BACK TO ITS RECIPE"); break;
     default: break;
     }
@@ -1284,7 +1310,7 @@ static void draw_knobs(void)
             for (j = 0; j < n; j++)
                 cv_round(cx - w0 / 2 + j * (pw + gap), 33, pw, 8, 2, j == v - lo ? fill : K_LINE);
         } else if (k != K_CPU) {
-            arc(cx, 37, 12, hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f, K_LINE, fill, bg, lo < 0);
+            arc(cx, 37, 12, hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f, K_LINE, fill, bg, lo < -1);   /* (-1: auto, not a centre) */
         }
         knob_text(k, t);
         text_c(cx, 50, &FONT_B, t, hot ? K_ACC : K_TEXT);

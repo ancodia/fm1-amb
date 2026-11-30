@@ -257,7 +257,9 @@ the layer's level. Turn SELECT to step through the pages in this order.
 - **Hits** sets how many beats the generated rings play. At 0 the display says **Custom**, and the
   patterns you drew in the editor play as drawn (an empty pattern is silence).
 - **Swing** pushes the off sixteenths later, from straight (50%) to a heavy lilt (75%).
-- **Hats** goes from dark and long to bright and crisp.
+- **Vary** sets how much the generated patterns change as they play: each bar a track may turn, gain
+  or lose a hit, move its accent or play a soft ghost note. At 0 they hold still. (Hats, the hat
+  tone, is set in the editor now.)
 - Press **SEL** on its own, on this page or either of the next two, for **new patterns**: every track
   that is on gets new steps, hits and a new turn, drawn from what its machine suits (a kick likes the
   long bar, a snare the backbeat, hats a busy ring). It also brings Hits up from 0. Make a pattern you
@@ -265,8 +267,9 @@ the layer's level. Turn SELECT to step through the pages in this order.
 
 #### The Kit page and the Drum page
 
-Hold **SEL** and press **OCT+** (or **OCT−**) to step through a layer's pages: from Pulse to **Kit**
-to **Drum** and round again. **SELECT** steps through every page too.
+Hold **SEL** and press **OCT+** (or **OCT−**) to step forward (or back) through all the pages, round
+and round, as **SELECT** does: from Pulse to **Kit** to **Drum** and on to Space. (OCT+ and OCT− on their
+own still move the bells' octave.)
 
 - **Kit**: the screen shows the six tracks, one to a row: its number, its machine, its steps (a
   lit bar is a hit, and the playhead runs along) and its level. The row with the bright number is the
@@ -277,10 +280,15 @@ to **Drum** and round again. **SELECT** steps through every page too.
     kit ("Kick - Night Bus", "Metal 2 - Garden"). Each is copied into the track as you reach it, so
     you hear it. Choosing a sound for a track that is off turns it on, with hits to play.
   - **Fullness** is the most hits this track plays, which Hits then scales (at Hits 100, all of them).
-  - **Change** is how much the generated patterns move as they play, from 0 (they hold still) to 100.
+  - **Pan** is where the track sits, left to right.
   While a knob is turned, a line at the foot of the screen says what it does.
-- **Drum**: the chosen track's **Steps** (its length, 1 to 16), **Pitch**, **Decay** and **Level**.
-  The rest of a track's settings are in the editor.
+- **Drum**: the chosen track's **Steps** (its length, 1 to 16), **Pitch**, **Decay** (how long it
+  rings; **Auto** is below the shortest, for the metal tracks that follow the hats' tone) and
+  **Level**. The rest of a track's settings are in the editor.
+
+Knobs with a wide range, such as a frequency or a time (the pad's **Cut**, the bells' **Fade**, the
+bass's **Release**, a track's **Decay**), move in steps that grow with the value, so a turn crosses
+the range in a few dozen clicks and still has fine control at the low end. They read in Hz, ms or s.
 
 #### Voices for the pad, bells and bass
 
@@ -289,6 +297,14 @@ voice**, **Bell voice** and **Bass voice**. **Voice** there scrolls through that
 the eight pieces (the list is on the screen as you turn it) and copies it in (the level stays), so any piece's pad can be the pad of any other.
 The other three knobs are the voice's own main settings. The list is the pieces' factory voices, so
 it holds still while you play.
+
+#### SEL and GLO: stutter
+
+Hold **SEL** and press **GLO** and keep both down: every drum track that is on stutters. Each track
+repeats its hits inside the step, in halves, thirds or quarters, louder or softer, and each to its
+own degree: some barely, some wildly. The longer you hold, the more tracks join and the faster it
+gets. Let go of either button and the patterns carry on as they were. The stutter plays while the
+garden is growing, and GLO's usual job (the Setup page) is not done.
 
 #### SEL and the top keys: mutes
 
@@ -441,7 +457,7 @@ The defaults are Garden's; each piece has its own.
 | Pulse | Level | 0–100 | 40 |
 | Pulse | Hits | 0–100 | 35 |
 | Pulse | Swing | 50%–75% | 50% |
-| Pulse | Hats | 0–100 | 50 |
+| Pulse | Vary | 0–100 | 35 |
 | Space | Echo | 0–100 | 45 |
 | Space | Echo time | 1/4., 1/2, 1/2., 1 bar, 2 bars, 4 bars | 1 bar |
 | Space | Reverb | 0–100 | 65 |
