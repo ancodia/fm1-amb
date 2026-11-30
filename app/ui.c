@@ -1272,6 +1272,28 @@ static void draw_hint(void)                      /* what the knob being turned d
         cv_text(120 - text_w(&FONT_XS, h) / 2, 128, &FONT_XS, h, K_DIM);
 }
 
+/* Setup's foot while USB audio streams: the glitches the audio input has counted since the device started (D blocks dropped,
+ * U frames repeated, M packets missed, S stalls). They stay at 0 when a recording is clean */
+static void draw_usb_stats(void)
+{
+    static const char NAME[4] = {'D', 'U', 'M', 'S'};
+    uint32_t st[8], i, n = 0;
+    char t[48];
+    plat_usb_audio_stats(st);
+    if (!st[6] && !st[7] && !st[0] && !st[1])    /* never streamed */
+        return;
+    t[n++] = 'U', t[n++] = 'S', t[n++] = 'B', t[n++] = ' ';
+    for (i = 0; i < 4; i++) {
+        t[n++] = NAME[i];
+        itoa_u(st[i], t + n);
+        while (t[n])
+            n++;
+        t[n++] = ' ';
+    }
+    t[n] = 0;
+    cv_text(120 - text_w(&FONT_XS, t) / 2, 128, &FONT_XS, t, st[0] || st[1] || st[2] ? K_ACC : K_DIM);
+}
+
 static void draw_main(void)
 {
     uint32_t h = hash(2166136261u, pool_abs() | (uint32_t)proj.par[P_ROOT] << 12 | (uint32_t)en_frozen << 16 | proj.piece << 24 |
@@ -1308,6 +1330,12 @@ static void draw_main(void)
     h = hash(h, (uint32_t)(en_drift * 40.0f) | (uint32_t)q16(en_pad_level) << 8 | (uint32_t)q16(en_bass_level) << 13);
     for (i = 0; i < 4; i++)
         h = hash(h, (uint32_t)proj.par[i]);
+    if (ui.view == V_SETUP) {                    /* Setup's foot: the USB audio counters */
+        uint32_t st[8];
+        plat_usb_audio_stats(st);
+        for (i = 0; i < 4; i++)
+            h = hash(h, st[i]);
+    }
     if (h == ui.sig[1])
         return;
     ui.sig[1] = h;
@@ -1346,6 +1374,8 @@ static void draw_main(void)
     draw_ring();
     draw_meters();
     draw_pulse();
+    if (ui.view == V_SETUP)
+        draw_usb_stats();
     cv_blit(0, MAIN_Y);
 }
 
