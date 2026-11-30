@@ -4,3 +4,7 @@ __pycache__/
 *.o
 .serena/
 docs/superpowers/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

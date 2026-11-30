@@ -114,7 +114,19 @@ export class Native extends Midi {
     window.ambSet = (l) => { for (const [i, v] of l) this.echo(i, v); }; }
 }
 
+// Inside the Android app (android/): the app owns the USB MIDI ports (android.media.midi), finds the one that answers HELLO, and gives
+// window.AmbNative.send(json bytes) and open(); what comes back is window.ambRecv(bytes), one whole message at a time.
+export class App extends Midi {
+  constructor(name) { super({}, { send: (b) => window.AmbNative.send(JSON.stringify([...b])) }); this.name = name; window.ambRecv = (m) => this.on(m); }
+  close() { window.ambRecv = () => {}; }
+}
+
 export async function connect() {
+  if (window.AmbNative) {
+    const r = await new Promise((res) => { window.ambOpened = res; window.AmbNative.open(); });
+    if (!r.ok) throw new Error(r.error);
+    return new App(r.name);
+  }
   if (!navigator.requestMIDIAccess) throw new Error("This browser has no Web MIDI. Use Chrome or Edge (on Android, Chrome; an iPhone's browsers have none).");
   let acc;
   try { acc = await navigator.requestMIDIAccess({ sysex: true }); }

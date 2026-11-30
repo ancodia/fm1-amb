@@ -2,7 +2,7 @@
 // The editor's page: the layers and cards from layout.js, drawn from the device's own table; a change goes out as SysEx SET;
 // what the panel changes comes back and moves the controls. Pieces to and from JSON.
 import * as P from "./proto.js";
-import { Sim, Native, connect, readTable, readValues } from "./device.js";
+import { Sim, Native, App, connect, readTable, readValues } from "./device.js";
 import { Listener, STEM_CHANNELS } from "./listen.js";
 import { LAYERS, LOOPS, MUTES, LEVELS, FMT, CHOICE, others, KIT_NAMES } from "./layout.js";
 import { renderKit, MACHINES } from "./kit.js";
@@ -330,7 +330,7 @@ $("#mixt").onclick = () => { const o = document.body.classList.toggle("mixopen")
 let wake = null;
 async function keepAwake() { try { if (navigator.wakeLock && document.visibilityState === "visible" && table) wake = await navigator.wakeLock.request("screen"); } catch (_) {} }
 document.addEventListener("visibilitychange", keepAwake);
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol === "https:" && !window.AmbNative) navigator.serviceWorker.register("sw.js").catch(() => {});
 $("#undo").innerHTML = icon("undo", 16) + `<span class="t">Undo</span>`; $("#redo").innerHTML = icon("redo", 16) + `<span class="t">Redo</span>`; $("#undo").title = "Undo (Ctrl+Z)"; $("#redo").title = "Redo (Ctrl+Shift+Z)";
 $("#undo").onclick = undo; $("#redo").onclick = redo;
 document.addEventListener("keydown", (e) => {                 // Ctrl or Cmd + Z undoes; with Shift (or Y) redoes. Text fields keep their own.
@@ -345,8 +345,10 @@ $("#reset").onclick = () => {                                 // the piece from 
 };
 $("#save").onclick = () => {   // a piece as JSON: the settings by name (so a later firmware can still read it)
   const o = { amb1: 1, settings: Object.fromEntries(table.params.filter((p) => !p.global && !p.retired).map((p) => [p.name, vals[p.i]])) };
+  const name = ($("#pname").value || "piece") + ".amb1.json";
+  if (window.AmbNative?.save) { window.AmbNative.save(name, JSON.stringify(o, null, 1)); return; }      // the Android app: the system's file picker
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: "application/json" }));
-  a.download = ($("#pname").value || "piece") + ".amb1.json"; a.click();
+  a.download = name; a.click();
 };
 $("#loadb").onclick = () => $("#load").click();
 $("#load").onchange = async (e) => {
@@ -477,6 +479,22 @@ const qs = new URLSearchParams(location.search);               // ?sim&layer=pad
 if (qs.has("sim")) {
   $("#sim").click();
   const t0 = setInterval(() => { if (!table) return; clearInterval(t0); if (qs.get("layer")) show(qs.get("layer")); if (qs.get("scroll")) $("#main").scrollTop = +qs.get("scroll"); }, 100);
+} else if (window.AmbNative) {                                       // inside the Android app: connected as soon as the FM-1 is plugged in and answers
+  document.body.classList.add("in-app");
+  let trying = false;
+  const tryApp = async () => {
+    if (table || trying) return; trying = true;
+    try { await open(await connect()); } catch (e) { status(e.message, true); }
+    trying = false; if (!table) setTimeout(tryApp, 2500);
+  };
+  window.ambGone = () => {                                           // unplugged: back to the connect panel, and watch for it coming back
+    if (!table) return;
+    L.stop(); dev?.close?.(); table = null; dev = null; $("#conn").hidden = false; $("#tools").hidden = true; $("#body").hidden = true; $("#listen").hidden = true;
+    status("The FM-1 was unplugged. Plug it in again.", true); setTimeout(tryApp, 1500);
+  };
+  window.ambAttached = () => { if (!table) tryApp(); };
+  $("#connect").onclick = () => tryApp();
+  tryApp();
 } else if (typeof window.ambSend === "function") {                   // inside the plug-in: connected already, or as soon as the FM-1 is there
   document.body.classList.add("in-plugin");
   const tryOpen = async () => { if (table) return; await open(new Native()); if (!table) setTimeout(tryOpen, 2000); };
