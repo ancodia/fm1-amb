@@ -84,6 +84,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Drum vary", 0, 100, 35}, {"Drum seed", 0, 9999, 0},
     {"Fade in", 0, 32, 8},
     {"T1 mute", 0, 1, 0}, {"T2 mute", 0, 1, 0}, {"T3 mute", 0, 1, 0}, {"T4 mute", 0, 1, 0}, {"T5 mute", 0, 1, 0}, {"T6 mute", 0, 1, 0},
+    {"USB audio", 0, 1, 0},
 };
 static const char *const MACHINE_NAME[DM_N] = {"Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"};
 const char *en_machine_name(int m) { return MACHINE_NAME[(unsigned)m < DM_N ? m : 0]; }
@@ -1960,6 +1961,13 @@ static void drain(void)
 /* --------------------------------------------------------------- render --- */
 #define BLK 256
 static float mixl[BLK], mixr[BLK], rsend[BLK], esend[BLK];
+/* the stems: each layer's and track's own dry sum (en_stems), filled while stems_on; stem_pos is where the chunk lands in stem_out */
+static float stem[EN_NSTEM][BLK];
+static int16_t stem_out[EN_STEM_FRAMES * EN_NSTEM];
+static uint8_t stems_on, stems_made;
+static uint32_t stem_pos;
+void en_stems(int on) { stems_on = (uint8_t)(on != 0); stems_made = 0; }
+const int16_t *en_stems_out(void) { return stems_on && stems_made ? stem_out : 0; }
 
 /* the pad's bus: a 12 dB low-pass, darker than it sounds on paper (Brian Eno darkened everything: the
  * Synthi's filter below half, then tape). No chorus: a modulated delay against pure tones beats (on
@@ -1983,6 +1991,10 @@ static void pad_bus(uint32_t n)
         r = plp[3];
         mixl[j] += l * 0.8f;
         mixr[j] += r * 0.8f;
+        if (stems_on) {
+            stem[0][j] += l * 0.8f;
+            stem[1][j] += r * 0.8f;
+        }
         rsend[j] += (l + r) * 0.6f;
         esend[j] += (l + r) * 0.2f;
     }
@@ -2093,6 +2105,8 @@ static void render_bass(uint32_t n)
         x *= amp * g;
         mixl[j] += x;
         mixr[j] += x;
+        if (stems_on)
+            stem[4][j] += x;
         rsend[j] += x * bass_rv;
     }
     bass.ph = ph;
@@ -2124,6 +2138,10 @@ static void render_bells(uint32_t n)
             x = sine(p) * amp * att * g;
             mixl[j] += x * v->gl;
             mixr[j] += x * v->gr;
+            if (stems_on) {
+                stem[2][j] += x * v->gl;
+                stem[3][j] += x * v->gr;
+            }
             rsend[j] += x * 0.7f;
             esend[j] += x * 0.85f;
             cph += v->cinc;
@@ -2153,6 +2171,8 @@ static void render_bells(uint32_t n)
     do {                                                                                                               \
         mixl[j] += (x) * dr_pl[d];                                                                                     \
         mixr[j] += (x) * dr_pr[d];                                                                                     \
+        if (stems_on)                                                                                                  \
+            stem[5 + (d)][j] += (x);                                                                                   \
         rsend[j] += (x) * dr_rs[d];                                                                                    \
         esend[j] += (x) * dr_es[d];                                                                                    \
     } while (0)
@@ -2359,6 +2379,12 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
     const float rg = rev_send * rev_in_gain * (1.0f - 0.25f * arcm), eg = echo_send;
     for (j = 0; j < n; j++)
         mixl[j] = mixr[j] = rsend[j] = esend[j] = 0.0f;
+    if (stems_on) {
+        uint32_t c;
+        for (c = 0; c < EN_NSTEM; c++)
+            for (j = 0; j < n; j++)
+                stem[c][j] = 0.0f;
+    }
     for (j = 0; j < 4; j++) {                    /* a mute: the layer's gain to 0 (or back) in about 40 ms, a block at a time */
         const float t = par[P_MPAD + j] ? 0.0f : j == 1 ? enter_g(0.1f, 0.6f) : j == 2 ? enter_g(0.05f, 0.4f) : 1.0f, st = (float)n / (0.04f * EN_SR);
         mute_g[j] = mute_g[j] < t - st ? mute_g[j] + st : mute_g[j] > t + st ? mute_g[j] - st : t;
@@ -2375,6 +2401,17 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
         r = (mixr[j] + e_ret * er + x_ret * xr + r_ret * wr) * drive * gain;
         out[2 * j] = (int32_t)(fm_tanhf(l) * 8300000.0f);
         out[2 * j + 1] = (int32_t)(fm_tanhf(r) * 8300000.0f);
+    }
+    if (stems_on && stem_pos + n <= EN_STEM_FRAMES) {   /* the stems: the drive at full level (gain 2, as MASTER at its top), clipped, 16-bit */
+        const float sg = drive * 2.0f * 32700.0f;
+        uint32_t c;
+        for (c = 0; c < EN_NSTEM; c++)
+            for (j = 0; j < n; j++) {
+                const float v = stem[c][j] * sg;
+                stem_out[(stem_pos + j) * EN_NSTEM + c] = (int16_t)(v > 32767.0f ? 32767.0f : v < -32768.0f ? -32768.0f : v);
+            }
+        stem_pos += n;
+        stems_made = 1;
     }
 }
 
@@ -2422,6 +2459,7 @@ void en_render(int32_t *out, uint32_t n, uint32_t gain_q12)
 {
     const float gain = (float)gain_q12 * (1.0f / 4096.0f) * 2.0f;
     drain();
+    stem_pos = 0;
     if (en_ext && ++ext_age > 100u)
         en_ext = 0;
     while (n) {

@@ -1,0 +1,26 @@
+# the USB audio stems: the setting presents the device as 11 channels (the platform is told), and the app's stems are recorded
+# (one WAV of 11 channels: pad L R, bells L R, bass, drum tracks 1-6); tests/host/stems_check.py reads the files
+wait 300
+expect usb_stems 0
+sysex F0 7D 41 04 00 01 02 10 40 00 01 F7
+wait 50
+expect par272 1
+expect usb_stems 1
+tap SEQ
+wait 100
+stems stems_all.wav
+wait 6000
+stemsstop
+# the pad muted (SEL + EDIT's chord: EDIT and the first top-row key): its two channels fall silent
+press EDIT
+tapkey b0
+release EDIT
+expect par125 1
+wait 1500
+stems stems_padmute.wav
+wait 3000
+stemsstop
+# back to the stereo master
+sysex F0 7D 41 04 00 01 02 10 40 00 00 F7
+wait 50
+expect usb_stems 0

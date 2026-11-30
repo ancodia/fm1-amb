@@ -188,7 +188,8 @@ export const LAYERS = [
       c("Ctl chan", "Control channel", "chan", "The MIDI channel the editor and your DAW use to change settings."),
       c("CC out", "Echo changes", "onoff", "Sends panel changes out so the editor and DAW lanes follow.", { toggle: true })] },
     { t: "Sound out", h: "The FM-1 always sends its sound over USB-C as a USB audio input, for your computer to record or play.", c: [
-      c("Audio out", "Output", "onoff", "USB only turns the speaker and headphones off while a computer is connected: the sound goes over USB, and the MASTER knob sets its level. Unplugged, the speaker plays again.", { toggle: true, names: ["Speaker + USB", "USB only"] })] },
+      c("Audio out", "Output", "onoff", "USB only turns the speaker and headphones off while a computer is connected: the sound goes over USB, and the MASTER knob sets its level. Unplugged, the speaker plays again.", { toggle: true, names: ["Speaker + USB", "USB only"] }),
+      c("USB audio", "USB channels", "onoff", "Stereo is the mix. Stems is 11 channels, each part on its own: pad, bells, bass and the six drum tracks, all dry (no reverb or echo, so add your own). The FM-1 drops off USB for a moment and comes back, so the editor reconnects by itself.", { toggle: true, names: ["Stereo", "Stems (11 ch)"] })] },
   ] },
 ];
 

@@ -19,6 +19,7 @@ void app_init(void)
     project_load();                      /* defaults when nothing (or another format) is saved */
     project_apply();
 }
+const int16_t *app_stems(void) { return en_stems_out(); }   /* the stems of the render just made (base/include/plat.h) */
 volatile uint8_t app_spk_mute;
 void app_render(int32_t *lr, uint32_t n, uint32_t gain_q12)
 {

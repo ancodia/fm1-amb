@@ -80,6 +80,8 @@ release SEL
 press EDIT
 tapkey b3
 expect par128 1
+wait 100
+leds
 tapkey b3
 release EDIT
 expect par128 0

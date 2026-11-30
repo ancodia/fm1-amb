@@ -362,3 +362,4 @@ The notes of a DAW playing the pad, bells, bass or drums directly (planned: each
 | 269 | T4 mute | Pulse | 0..1 | 0 | - | 2/13 |
 | 270 | T5 mute | Pulse | 0..1 | 0 | - | 2/14 |
 | 271 | T6 mute | Pulse | 0..1 | 0 | - | 2/15 |
+| 272 | USB audio | Global | 0..1 | 0 | - | 2/16 |

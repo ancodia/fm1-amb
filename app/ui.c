@@ -1395,7 +1395,7 @@ static void draw_knobs(void)
 
 static void leds(void)
 {
-    uint32_t b = 0, k = 0, i, ap = pool_abs();
+    uint32_t b = 0, k = 0, mid = 0, i, ap = pool_abs();
     b |= 1u << VIEW_BTN[view_first(ui.view)];
     if (en_playing)
         b |= 1u << B_PLAY;
@@ -1415,8 +1415,21 @@ static void leds(void)
             k = (k & ~(1u << WHITE[i])) | lit << WHITE[i];
         }
     }
+    if (ui.btn >> B_EDIT & 1u) {                 /* EDIT held: the top row's ten keys show the mutes. Lit: muted. Half lit: on, and sounding. Dark: a track with no machine */
+        static const uint8_t TOPK[10] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22};
+        for (i = 0; i < 10; i++) {
+            const int muted = i < 4 ? proj.par[P_MPAD + i] : proj.par[P_DMUTE + i - 4];
+            const int live = i < 4 || proj.par[P_TRK(i - 4, DP_MACH)];
+            k &= ~(1u << TOPK[i]);
+            if (muted)
+                k |= 1u << TOPK[i];
+            else if (live)
+                mid |= 1u << TOPK[i];
+        }
+    }
     plat_glow(proj.leds == 1);
     plat_leds(b, k);
+    plat_lights_mid(0, mid);                     /* (after plat_leds; 0, 0 when EDIT is not held) */
 }
 
 /* AUTOSAVE: a few seconds after a change, while resting and quiet, nothing touched (a flash erase
@@ -1896,10 +1909,26 @@ static void usb_sound(void)
     }
 }
 
+/* USB audio: the stems or the stereo master on the USB audio input (P_USBAUDIO). A change makes the device drop off the
+ * USB bus and come back with the other descriptors, so a computer sees a changed device (the MIDI is gone a moment) */
+static void usb_stems(void)
+{
+    static int8_t cur = -1;
+    const int want = proj.par[P_USBAUDIO] != 0;
+    if (want == cur)
+        return;
+    if (cur >= 0)
+        say(want ? "USB: STEMS" : "USB: STEREO", want ? "11 CHANNELS" : 0);
+    cur = (int8_t)want;
+    en_stems(want);
+    plat_usb_stems(want);
+}
+
 void ui_frame(void)
 {
     input();
     usb_sound();
+    usb_stems();
     remote_tick();                               /* what the panel changed, to the computer */
     autosave();
     draw_header();

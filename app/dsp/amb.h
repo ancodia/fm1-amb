@@ -91,6 +91,7 @@ enum {
     P_ENTER,                                          /* a new piece comes in gradually: bars (0 off); the drums enter one track at a time, the bells and bass ease in; global */
     P_DMUTE,                                          /* then six: a drum track muted (0/1): the player's, never saved and never changed by a piece */
     P_DMUTE_END = P_DMUTE + 5,
+    P_USBAUDIO,                                       /* the USB audio input: 0 the stereo master, 1 the stems, one channel each (en_stems); global */
     P_NPARAMS
 };
 /* a drum track's settings (offsets from its first), and what each means by machine (editor: web/editor/kit.js) */
@@ -126,6 +127,13 @@ void en_clock(int msg);
 
 /* the render (audio ISR): n stereo frames, 24-bit in int32; gain Q12 (the MASTER pot) */
 void en_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12);
+
+/* the stems (USB audio input, P_USBAUDIO): the layers and tracks each on its own channel, dry (no echo or reverb: those are
+ * shared), after the layers' mutes and the drive but not MASTER, 16-bit. Channels: pad L R, bells L R, bass, drum tracks 1..6 */
+#define EN_NSTEM 11
+#define EN_STEM_FRAMES 256
+void en_stems(int on);                         /* on: the next renders also make the stems */
+const int16_t *en_stems_out(void);             /* the stems of the last en_render (n frames of EN_NSTEM, interleaved), 0 when off or not made */
 
 /* MIDI out, from the render: the app sends it (USB); status, data 1, data 2 */
 void en_midi_out(uint32_t st, uint32_t d1, uint32_t d2);
