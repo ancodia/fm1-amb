@@ -1,0 +1,63 @@
+# FX lists its effects (Delay, Reverb, Tape, Echoplex, Glitch): SELECT moves the cursor, SEL goes into the row, SEL twice comes back to the same row
+wait 300
+tap FX
+expect view 10
+turn SELECT 2 100
+expect view 10
+tap SEL
+wait 600
+expect view 38
+# in an effect SELECT steps its pages
+turn SELECT 1 100
+expect view 39
+turn SELECT -1 100
+expect view 38
+tap SEL
+wait 100
+tap SEL
+wait 600
+expect view 10
+# the cursor is where it was left
+tap SEL
+wait 600
+expect view 38
+tap SEL
+wait 100
+tap SEL
+wait 600
+expect view 10
+# the end of the list: no wrap
+turn SELECT 6 100
+expect view 10
+tap SEL
+wait 600
+expect view 40
+spin K1 -10
+expect par279 90
+tap SEL
+wait 100
+tap SEL
+wait 600
+expect view 10
+# a card of two pages is one row (Reverb, Reverb 2): the cursor is on Reverb after coming back from the second
+turn SELECT -6 100
+turn SELECT 1 100
+tap SEL
+wait 600
+expect view 36
+turn SELECT 1 100
+expect view 37
+tap SEL
+wait 100
+tap SEL
+wait 600
+expect view 10
+tap SEL
+wait 600
+expect view 36
+# FX's own knobs: the sends, Size and Drive
+tap FX
+expect view 10
+spin K4 -2
+expect par53 34
+shot fx_list.png

@@ -2,14 +2,18 @@
 wait 300
 tap SEQ
 expect view 7
-# the Drums' level: SELECT skips the pages below (Kit, Pattern, ...) and goes on to FX, Setup, and stops at the end
+# the Drums' level: SELECT skips the pages below (Kit, Pattern, ...) and goes on to FX, which lists its effects: there SELECT moves the cursor
 turn SELECT 1 100
 expect view 10
 turn SELECT 1 100
+expect view 10
+tap GLO
 expect view 11
 turn SELECT 1 100
 expect view 11
-turn SELECT -2 100
+turn SELECT -1 100
+expect view 10
+tap SEQ
 expect view 7
 # SEL once: into the menu (Drums > Groove ..., Kit > Pattern > Sound); where there is nothing below it stays
 tap SEL
@@ -85,6 +89,7 @@ expect view 1
 # Glitch has no button: it is the last page under FX, and its knobs are the stutter's settings
 tap FX
 expect view 10
+turn SELECT -1 100
 tap SEL
 wait 600
 expect view 35

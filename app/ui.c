@@ -127,6 +127,7 @@ static struct {
     uint8_t vtype;                     /* the kind of drum (machine) the Kit page's voice list is of (0: all) */
     uint8_t scope_src, scope_live;     /* what the scope shows (en_scope), and that it had something to show in its last picture */
     float scope_pk;                    /* its height: the peak it is scaled by, falling slowly */
+    uint8_t lcur;                      /* the cursor of a list page (FX): the row */
     uint8_t sel_pend;                  /* SEL was clicked once: a second click within SEL_DBL goes up, else the first goes in */
     uint8_t regen_done;                /* FX held: the new patterns came this hold */
     uint32_t sel_t;
@@ -190,6 +191,32 @@ static int menu_top(int v)                        /* the top level page a page i
     while (view_parent(v) >= 0)
         v = view_parent(v);
     return v;
+}
+/* a page that lists the pages below it (FX: its effects), with a cursor: SELECT moves the cursor, SEL goes into the row. A card that goes on over two pages
+ * (Reverb, Reverb 2) is one row. */
+static int view_cont(int v) { return v >= V_NHAND && MENU_GEN[v - V_NHAND].cont; }
+static int view_list(int v) { return v == V_SPACE; }
+static int list_nth(int p, int n)                 /* the page of the n-th row of the list of page p, or -1 */
+{
+    int w;
+    for (w = p + 1; w < NVIEWS; w++)
+        if (view_parent(w) == p && !view_cont(w) && n-- == 0)
+            return w;
+    return -1;
+}
+static int list_count(int p)
+{
+    int w, n = 0;
+    for (w = p + 1; w < NVIEWS; w++)
+        n += view_parent(w) == p && !view_cont(w);
+    return n;
+}
+static int list_row(int v)                        /* the row a page below a list belongs to */
+{
+    int w, n = -1;
+    for (w = view_parent(v) + 1; w <= v; w++)
+        n += view_parent(w) == view_parent(v) && !view_cont(w);
+    return n < 0 ? 0 : n;
 }
 static int kit_view(int v) { return v == V_KIT || v == V_DRUM || view_parent(v) == V_DRUM; }   /* the pages of a drum track: its sequencer */
 
@@ -710,6 +737,8 @@ static void set_view(int v)
 {
     ui.view = (uint8_t)v;
     ui.touched = -1;
+    if (view_list(view_parent(v)))               /* back from an effect: its row is the cursor */
+        ui.lcur = (uint8_t)list_row(v);
 }
 
 static void layer_page(int dir)                  /* SEL + OCT+ / OCT-: the next page (or back), through all of them, round */
@@ -999,7 +1028,9 @@ static void input(void)
     }
     if (ui.sel_pend && plat_ms() - ui.sel_t > SEL_DBL) {                   /* one click, not two: into the page's menu */
         ui.sel_pend = 0;
-        if (menu_child(ui.view) >= 0)
+        if (view_list(ui.view) && list_nth(ui.view, ui.lcur) >= 0)
+            set_view(list_nth(ui.view, ui.lcur));
+        else if (menu_child(ui.view) >= 0)
             set_view(menu_child(ui.view));
         else
             say("NO SUB-PAGE", 0);
@@ -1053,6 +1084,12 @@ static void input(void)
                 char t[8];
                 itoa_u((uint32_t)proj.par[P_TEMPO], t);
                 say("TEMPO", t);
+            }
+        } else if (view_list(ui.view)) {         /* a list page: the cursor, to its ends */
+            const int r = (int)ui.lcur + (e > 0 ? 1 : -1);
+            if (r >= 0 && r < list_count(ui.view)) {
+                ui.lcur = (uint8_t)r;
+                say(view_name(list_nth(ui.view, r)), 0);
             }
         } else {
             const int v = menu_sibling((int)ui.view, e > 0 ? 1 : -1);   /* the pages of this level */
@@ -1709,6 +1746,25 @@ static void draw_scope(void)
     }
 }
 
+static void draw_fx_list(void)                   /* FX: the effects as rows, the cursor on one */
+{
+    const int n = list_count(ui.view);
+    int r;
+    for (r = 0; r < n; r++) {
+        const int32_t y = 8 + r * 26;
+        const char *nm = view_name(list_nth(ui.view, r));
+        if (r == ui.lcur) {
+            int j;
+            cv_round(8, y, 224, 23, 6, K_PANEL);
+            cv_text(18, y + 3, &FONT_B, nm, K_ACC);
+            for (j = 0; j < 5; j++)               /* a chevron: the row opens */
+                cv_rect(212 + j, y + 6 + j, 1, 11 - 2 * j, K_ACC);
+        } else {
+            cv_text(20, y + 5, &FONT_S, nm, K_DIM);
+        }
+    }
+}
+
 static void draw_main(void)
 {
     uint32_t h = hash(2166136261u, pool_abs() | (uint32_t)proj.par[P_ROOT] << 12 | (uint32_t)en_frozen << 16 | proj.piece << 24 |
@@ -1742,6 +1798,7 @@ static void draw_main(void)
         h = hash(h, en_drum_pos[i] | (uint32_t)q16(en_drum_glow[i]) << 8 | en_drum_pat[i] << 13 | (uint32_t)en_pulse_rest << 31);
         h = hash(h, en_drum_len[i] | (uint32_t)proj.par[P_TRK(i, DP_MACH)] << 8);
     }
+    h = hash(h, ui.lcur);
     if (ui.scope_live || en_playing)             /* a moving trace: a picture each time (20 a second) */
         h = hash(h, ui.frame);
     h = hash(h, (uint32_t)(en_drift * 40.0f) | (uint32_t)q16(en_pad_level) << 8 | (uint32_t)q16(en_bass_level) << 13);
@@ -1771,6 +1828,13 @@ static void draw_main(void)
         if (kit_view(ui.view)) {
             draw_kit();
             draw_hint();
+            cv_blit(0, MAIN_Y);
+            return;
+        }
+        if (view_list(ui.view)) {
+            draw_fx_list();
+            if (tk >= 0 && view_hint(ui.view, tk))
+                draw_hint();
             cv_blit(0, MAIN_Y);
             return;
         }
