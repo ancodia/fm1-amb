@@ -54,10 +54,14 @@ export const FMT = {
   wave: (v) => ["Sine", "Triangle", "Saw", "Square"][v] ?? v,
   hz10: (v) => (v < 0 ? "Auto" : n1(v / 10, 1) + " Hz"),
   strate: (v) => ["Auto", "1/2", "1/3", "1/4"][v] ?? v,
+  bmode: (v) => ["Drone", "Arp", "Pattern", "Pulse"][v] ?? v,
+  brate: (v) => ["1/4", "1/8", "1/8T", "1/16"][v] ?? v,
+  bshape: (v) => ["Up", "Down", "Up-down", "Random"][v] ?? v,
+  lkfollow: (v) => (v ? "Hits" : "Steps"),
   steps: (v) => (v === 0 ? "At once" : v + (v === 1 ? " step" : " steps")),
 };
 // The settings whose choice is a short list, drawn as a select (not a slider): [fmt, values]
-export const CHOICE = { vowel: ["oo", "oh", "ah", "eh", "ee", "ih"], wave: ["Sine", "Triangle", "Saw", "Square"], strate: ["Auto", "1/2", "1/3", "1/4"], playin: ["Off", "Play", "Guide"], drumin: ["Off", "Play"], mode: MODES, root: NOTES, etime: ETIMES, chokes: ["None", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
+export const CHOICE = { vowel: ["oo", "oh", "ah", "eh", "ee", "ih"], wave: ["Sine", "Triangle", "Saw", "Square"], strate: ["Auto", "1/2", "1/3", "1/4"], playin: ["Off", "Play", "Guide"], bmode: ["Drone", "Arp", "Pattern", "Pulse"], brate: ["1/4", "1/8", "1/8T", "1/16"], bshape: ["Up", "Down", "Up-down", "Random"], lkfollow: ["Steps", "Hits"], drumin: ["Off", "Play"], mode: MODES, root: NOTES, etime: ETIMES, chokes: ["None", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
 // "Auto" (follow Size) is the setting's lowest value
 export const AUTO = new Set(["Echo fb", "Plate dec"]);
 
@@ -159,6 +163,18 @@ export const LAYERS = [
       c("Bass oct", "Octave", "oct", ""),
       c("Glide", "Glide", "raw", "How slowly it slides between notes."),
       c("Fifth", "Fifth %", "pct", "How often it plays the fifth instead of the root.")] },
+    { t: "Pattern", h: "The bass holds the root under each chord (Drone), or steps at a rate: through the chord's tones (Arp), through a line made from the seed (Pattern), or on the root alone (Pulse).", c: [
+      c("Bass mode", "Mode", "bmode", "Drone holds the root. Arp steps through the chord's tones. Pattern plays a line of 16 steps made from the seed (new patterns make a new line). Pulse strikes the root on a rhythm.", { choice: true }),
+      c("Bass rate", "Rate", "brate", "How often it steps. 1/8T is the eighth-note triplet.", { choice: true }),
+      c("Bass shape", "Arp order", "bshape", "The order the arp goes through the chord's tones.", { choice: true }),
+      c("Bass range", "Range", "raw", "How many octaves the arp covers."),
+      c("Bass density", "Density", "pct", "How many of the 16 steps play, for Pattern and Pulse."),
+      c("Bass gate", "Gate", "pct", "How long each note lasts. 100 runs them together, and Glide slides from one to the next."),
+      c("Bass gate var", "Gate spread", "pct", "How much the length of each note varies.")] },
+    { t: "Bass feel", h: "Makes the sequenced bass less exact.", c: [
+      c("Bass timing", "Timing", "ms", "Each note lands up to this late, at random."),
+      c("Bass vel var", "Velocity", "pct", "Each note's level varies by up to this much."),
+      c("Bass wander", "Wander", "pct", "The chance a note strays: dropped, an octave off, or a neighbour in the scale.")] },
     { t: "Oscillators", h: "", c: [
       c("Bass wave", "Wave", "wave", "The shape of the main tone: sine, triangle, saw or square.", { choice: true }),
       c("Bass sine", "Sine", "pct", ""),
@@ -182,6 +198,9 @@ export const LAYERS = [
       c("Swing", "Swing", "swing", "How late the off-beats land."),
       c("Hats", "Hat tone", "raw", "Hat brightness and length, on tracks set to follow it."),
       c("Hat choke", "Choke", "ms", "How fast a hit cuts the track it chokes.")] },
+    { t: "Step locks", h: "Hold a step on the panel (or right-click it here) to give it its own sound: machine, pitch, level, chance. These are for generated patterns.", c: [
+      c("Lock follow", "Locks follow", "lkfollow", "Steps: a lock stays on its step. Hits: it goes with its hit when the pattern turns.", { choice: true }),
+      c("Variety", "Variety", "pct", "The generator gives each hit its own pitch, level, chance and decay. 0 plays them all alike.")] },
     { t: "Kit", h: "Six tracks, each a drum voice. Draw patterns, or let the device make them.", kit: true, c: [] },
   ] },
   { id: "space", name: "FX", icon: "space", blurb: "Delay, reverb and drive.", cards: [
@@ -233,6 +252,8 @@ export const LAYERS = [
       c("Bells in", "Bells in", "playin", "Play: each note strikes a bell. Guide: held notes are the notes the bells choose from. Off: ignored."),
       c("Bass in", "Bass in", "playin", "Play: the bass plays your notes. Guide: your note is its root. Off: ignored."),
       c("Drums in", "Drums in", "drumin", "Play: a note matching a track's Note plays that track at your velocity. Off: ignored.")] },
+    { t: "Start-up", h: "", c: [
+      c("Autoplay", "Autoplay", "onoff", "Starts playing when the FM-1 is switched on. Off waits for PLAY.", { toggle: true })] },
     { t: "Audio out", h: "The sound always goes over USB-C as a USB audio input.", c: [
       c("Audio out", "Output", "onoff", "USB only turns the speaker and headphones off while a computer is connected. Unplugged, the speaker plays again.", { toggle: true, names: ["Speaker + USB", "USB only"] }),
       c("USB audio", "USB audio", "onoff", "Stereo is the mix. Stems is 11 dry channels: pad, bells, bass and the six drum tracks. The FM-1 reconnects over USB when this changes.", { toggle: true, names: ["Stereo", "Stems (11 ch)"] })] },

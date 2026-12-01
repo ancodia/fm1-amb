@@ -3,6 +3,9 @@
 // and what their settings mean, the starting kits, the Euclidean rings the device draws) and its page (the step grid and the
 // sound card). The settings are the device's own, "T1 machine" .. "T6 gen turn" (layout.js KIT_FIELDS).
 
+import { FMT } from "./layout.js";
+import { LF, LOCK_NONE, lockKey } from "./proto.js";
+
 export const NTRACKS = 6;
 export const MACHINES = ["Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"];
 export const MACH_ICON = ["off", "kick", "snare", "metal", "fm", "tone", "noise"];
@@ -83,6 +86,16 @@ export function pattern(val, t, custom = isCustom(val)) {
   const k = Math.floor((val("Hits") * val(`T${t} gen hits`) + 50) / 100);
   const hits = euclid(k, n, val(`T${t} gen turn`));
   return { len: n, custom, hits, acc: hits & -hits };       // the first hit of the bar is the accent
+}
+// the step a lock is keyed on (firmware amb.h LOCK_KEY): the step, or, with generated patterns and Lock follow, the hit's number in the unturned ring
+// (-1: a rest, nothing to lock). The device's Vary can turn the ring in ways this does not see: with Vary above 0 the numbers may differ a little
+export function lockStep(val, t, s, follow) {
+  if (!follow || isCustom(val)) return s;
+  const n = val(`T${t} steps`), k = Math.floor((val("Hits") * val(`T${t} gen hits`) + 50) / 100), base = euclid(k, n, 0), rot = ((val(`T${t} gen turn`) % n) + n) % n;
+  const b = (((s - rot) % n) + n) % n;
+  if (s >= n || !((base >> b) & 1)) return -1;
+  let c = 0; for (let j = 0; j < b; j++) c += (base >> j) & 1;
+  return c;
 }
 // "x" a hit, "X" an accent, anything else a rest -> the two masks
 export function fromString(s) { let hits = 0, acc = 0; [...s].slice(0, 16).forEach((c, i) => { if (c === "x" || c === "X") hits |= 1 << i; if (c === "X") acc |= 1 << i; }); return { hits, acc, len: Math.min(s.length, 16) }; }
@@ -179,6 +192,14 @@ export function renderKit(host, a) {
     note.textContent = c ? (val("Drum mode") === 1 ? "Playing the patterns you draw. Hits does nothing here." : "Hits is 0: playing the patterns you draw. Raise Hits for generated ones.") : "The device makes the rings from Hits and varies them as it plays. Click a step to draw your own."; };
   reg("Drum mode", modeDraw); reg("Hits", modeDraw);
 
+  // step locks (firmware protocol 5): a step with a sound of its own has a mark; a right-click (a long press on a touch screen) opens its page
+  const L = a.locks, draws = [];
+  const follow = () => !!L && val("Lock follow") === 1;
+  const keyStep = (t, s) => lockStep(val, t, s, follow());
+  const stepLocks = (t, s) => { const ks = keyStep(t, s); return ks < 0 ? [] : [...L.map].filter(([k]) => (k >> 9) === t - 1 && ((k >> 5) & 15) === ks); };
+  let pop = null;
+  if (L) L.sub(() => { if (!host.isConnected) return false; draws.forEach((f) => f()); if (pop) pop.sync(); return true; });
+
   // the grid: a row a track
   const grid = el("div", "kit-grid");
   for (let t = 1; t <= NTRACKS; t++) {
@@ -193,9 +214,16 @@ export function renderKit(host, a) {
         const p = pattern(val, t), bit = 1 << s;
         if (s >= p.len) return;
         let hits = p.hits, acc = p.acc;
-        if (!(hits & bit)) hits |= bit; else if (!(acc & bit)) acc |= bit; else { hits &= ~bit; acc &= ~bit; }
+        if (!(hits & bit)) hits |= bit; else if (!(acc & bit)) acc |= bit; else { hits &= ~bit; acc &= ~bit; if (L) { const l = stepLocks(t, s); if (l.length) L.set(l.map(([k]) => [k, LOCK_NONE])); } }   // (a step turned off has no locks, as on the panel)
         writeMasks(t, hits, acc);
       };
+      if (L) {
+        b.oncontextmenu = (e) => { e.preventDefault(); openPop(t, s); };
+        let timer = 0, long = false;
+        b.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; long = false; timer = setTimeout(() => { long = true; openPop(t, s); }, 500); });
+        for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, () => clearTimeout(timer));
+        b.addEventListener("click", (e) => { if (long) { e.stopImmediatePropagation(); long = false; } }, true);
+      }
       cs.push(b); steps.append(b);
     }
     const len = el("div", "kit-len"), minus = el("button", "", "−"), plus = el("button", "", "+"), n = el("output");
@@ -207,15 +235,56 @@ export function renderKit(host, a) {
     const draw = () => {
       const p = pattern(val, t), m = val(`T${t} machine`);
       row.classList.toggle("off", m === 0); row.classList.toggle("ro", !p.custom);
-      cs.forEach((b, s) => { const hit = (p.hits >> s) & 1, ac = (p.acc >> s) & 1; b.dataset.s = s >= p.len ? "x" : hit ? (ac ? "2" : "1") : "0"; b.disabled = s >= p.len; b.classList.toggle("beat", s % 4 === 0); });
+      cs.forEach((b, s) => { const hit = (p.hits >> s) & 1, ac = (p.acc >> s) & 1; b.dataset.s = s >= p.len ? "x" : hit ? (ac ? "2" : "1") : "0"; b.disabled = s >= p.len; b.classList.toggle("beat", s % 4 === 0);
+        b.classList.toggle("locked", !!L && s < p.len && stepLocks(t, s).length > 0); });
       n.textContent = p.len + (p.len === 1 ? " step" : " steps");
       head.innerHTML = icon(MACH_ICON[m], 18) + `<b>${t}</b><span>${MACHINES[m]}</span>`;
       const muted = val(`T${t} mute`) === 1; mute.innerHTML = icon(muted ? "muted" : "speaker", 15); mute.setAttribute("aria-pressed", String(muted));
     };
+    draws.push(draw);
     for (const f of ["machine", "steps", "hits lo", "hits hi", "acc lo", "acc hi", "gen hits", "gen turn", "mute"]) reg(`T${t} ${f}`, draw);
-    reg("Drum mode", draw); reg("Hits", draw);
+    reg("Drum mode", draw); reg("Hits", draw); if (L) reg("Lock follow", draw);
   }
   host.append(grid);
+  // a step's page: the sound it plays with, as locks over the track's own (Track: not locked)
+  function openPop(t, s) {
+    if (pop) pop.el.remove();
+    const el0 = el("section", "card kit-pop"), ks = keyStep(t, s);
+    el0.style.setProperty("--c", "var(--pulse)");
+    if (ks < 0) { pop = null; return; }                // (a rest of a generated pattern with Lock follow: no hit, nothing to lock)
+    const rows = [], key = (f) => lockKey(t - 1, ks, LF[f]);
+    const head = el("h3", "", `<span>Track ${t}, step ${s + 1}</span>`), close = el("button", "quiet", "Close"), clear = el("button", "quiet", "Clear step locks");
+    close.type = clear.type = "button"; close.onclick = () => { el0.remove(); pop = null; };
+    clear.onclick = () => { const l = stepLocks(t, s); if (l.length) L.set(l.map(([k]) => [k, LOCK_NONE])); };
+    head.append(clear, close); el0.append(head, el("p", "help", follow() ? "Locks follow the hits: this lock stays with this hit when the pattern turns." : "These apply to this step only. Anything left on Track plays as the track does."));
+    const mk = (f, label, lo, hi, fmt, help, base, showBase = true) => {
+      const row = el("label", "row"), lab = el("span", "lab", label), r = el("input"), out = el("output"), x = el("button", "quiet", "Track");
+      r.type = "range"; r.min = lo; r.max = hi; row.title = help || ""; x.type = "button"; x.title = "Use the track's own";
+      r.oninput = () => L.set([[key(f), +r.value]]); x.onclick = () => L.set([[key(f), LOCK_NONE]]);
+      row.append(lab, r, out, x);
+      rows.push(() => { const v = L.map.get(key(f)), b = base(); r.value = v === undefined ? b : v; const shown = v === undefined ? b : v; out.textContent = v === undefined && !showBase ? "Track" : (v === undefined ? "Track · " : "") + (shown < 0 ? "Auto" : (FMT[fmt] || FMT.raw)(shown)); row.classList.toggle("changed", v !== undefined); x.hidden = v === undefined; });
+      return row;
+    };
+    const build = () => {
+      for (const n of [...el0.querySelectorAll(".row, .sep")]) n.remove(); rows.length = 0;
+      const mlock = L.map.get(key("machine")), m = mlock === undefined ? val(`T${t} machine`) : mlock;
+      const mrow = el("label", "row"), sel = el("select"), mx = el("button", "quiet", "Track");
+      mrow.append(el("span", "lab", "Machine"), sel, mx); sel.append(new Option("Track's own", ""), ...MACHINES.map((nm, k) => new Option(nm, k))); mx.type = "button"; mx.hidden = mlock === undefined;
+      sel.onchange = async () => { await L.set([[key("machine"), sel.value === "" ? LOCK_NONE : +sel.value]]); build(); }; mx.onclick = async () => { await L.set([[key("machine"), LOCK_NONE]]); build(); };
+      rows.push(() => { sel.value = mlock === undefined ? "" : String(mlock); });
+      el0.append(mrow);
+      for (const [f, label, fmt, help] of MACHINE_INFO[m].c) {
+        if (f === "follow") continue;
+        const q = L.range(`T${t} ${f}`); el0.append(mk(f, label, q.lo, q.hi, fmt, help, () => val(`T${t} ${f}`)));
+      }
+      el0.append(el("div", "sep"), mk("velocity", "Level", 1, 100, "pct", "How hard this step hits (instead of a plain hit or an accent).", () => 80, false),
+        mk("chance", "Chance", 0, 100, "pct", "How likely this step is to play.", () => 100, false));
+      rows.forEach((f) => f());
+    };
+    pop = { el: el0, sync() { const m = L.map.get(key("machine")); if (m !== (this.m ?? undefined) ) { this.m = m; build(); } else rows.forEach((f) => f()); } };
+    pop.m = L.map.get(key("machine"));
+    build(); grid.after(el0); el0.scrollIntoView({ block: "nearest" });
+  }
   const drawSel = () => heads.forEach((h, t) => h && h.setAttribute("aria-current", String(t === sel)));
 
   // the starting kits

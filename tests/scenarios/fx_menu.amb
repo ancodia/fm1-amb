@@ -6,12 +6,12 @@ turn SELECT 2 100
 expect view 10
 tap SEL
 wait 600
-expect view 43
+expect view 49
 # in an effect SELECT steps its pages
 turn SELECT 1 100
-expect view 44
+expect view 50
 turn SELECT -1 100
-expect view 43
+expect view 49
 tap SEL
 wait 100
 tap SEL
@@ -20,7 +20,7 @@ expect view 10
 # the cursor is where it was left
 tap SEL
 wait 600
-expect view 43
+expect view 49
 tap SEL
 wait 100
 tap SEL
@@ -31,7 +31,7 @@ turn SELECT 6 100
 expect view 10
 tap SEL
 wait 600
-expect view 45
+expect view 51
 spin K1 -10
 expect par279 90
 tap SEL
@@ -44,9 +44,9 @@ turn SELECT -6 100
 turn SELECT 1 100
 tap SEL
 wait 600
-expect view 41
+expect view 47
 turn SELECT 1 100
-expect view 42
+expect view 48
 tap SEL
 wait 100
 tap SEL
@@ -54,7 +54,7 @@ wait 600
 expect view 10
 tap SEL
 wait 600
-expect view 41
+expect view 47
 # FX's own knobs: the sends, Size and Drive
 tap FX
 expect view 10

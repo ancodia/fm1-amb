@@ -105,6 +105,11 @@ enum {
     P_B3RAT, P_B3LVL, P_BNOISE,                       /* the bells: a third operator's ratio and level, a noise burst on the strike */
     P_DFX,                                            /* then six tracks of two: the track's tone (-100 low-pass .. 100 high-pass), crush */
     P_DFX_END = P_DFX + 11,
+    P_LKFOLLOW, P_DVARIETY,                           /* step locks in generated patterns: 0 they stay on the step, 1 they follow their hit; how much the generator varies the hits' own pitch, level, chance and decay (%) */
+    P_AUTOPLAY,                                       /* the FM-1 starts playing when it is switched on (0/1); global */
+    P_BMODE, P_BRATE, P_BSHAPE, P_BRANGE, P_BDENS,    /* the bass: 0 drone, 1 arp, 2 pattern, 3 pulse; its rate (1/4, 1/8, 1/8T, 1/16), the arp's order (up, down, up-down, random), its octaves, the density of pattern and pulse (%) */
+    P_BGATE, P_BGSPR,                                 /* the bass notes' length (% of the step, 100 legato) and how much it varies (%) */
+    P_BHTIME, P_BHVEL, P_BWANDER,                     /* humanise: notes up to N ms late, levels varied (%), the chance a note strays (skipped, an octave off, a neighbour) (%) */
     P_NPARAMS
 };
 /* a drum track's settings (offsets from its first), and what each means by machine (editor: web/editor/kit.js) */
@@ -132,6 +137,15 @@ void en_freeze(int on);
 void en_seed(uint32_t s);                      /* stir some entropy into the generators */
 void en_panic(void);                           /* everything quiet, now */
 void en_trigger(int track, int vel);           /* a drum track plays once (the editor's audition); vel 0..127 (100: a plain hit) */
+/* STEP LOCKS (a drum track's step plays differently): a key is track << 9 | step << 5 | field. A field 0..8 is a track setting by its DP_
+ * offset (DP_MACH..DP_TONE), the value being what the setting is on that step; LF_VEL the hit's velocity (1..100), LF_PROB the chance
+ * it plays (0..100). LOCK_NONE (as a value) takes a lock away. The list is the piece playing's: a piece change clears and sends it again */
+#define LOCK_KEY(t, s, f) ((t) << 9 | (s) << 5 | (f))
+#define LOCK_NONE (-32768)
+#define LOCK_MAX 96
+enum { LF_VEL = 24, LF_PROB = 25 };
+void en_lock(int key, int value);
+void en_locks_clear(void);
 void en_stutter(int on);                       /* held: every drum track that is on repeats its hits, each to its own degree */
 void en_regrow(void);                          /* a new piece: fresh loops, the home chord */
 /* MIDI clock in (as FoMni): ticks drive the 1/16 grid (6 a step) while they keep coming */
@@ -174,6 +188,8 @@ extern volatile uint8_t en_drum_pos[EN_NDRUM];
 extern volatile uint32_t en_drum_pat[EN_NDRUM];/* bit i: a hit on step i */
 extern volatile uint32_t en_drum_acc[EN_NDRUM];/* bit i: step i is an accent */
 extern volatile float en_drum_glow[EN_NDRUM];
+extern volatile int8_t en_drum_hit[EN_NDRUM][16];     /* generated: each step's hit number in the unturned ring (what a lock follows), -1 a rest */
+extern volatile uint16_t en_drum_lockm[EN_NDRUM];     /* the steps of each track that have a lock of the player's (for the screen) */
 extern volatile uint32_t en_bars;              /* sixteenths played since start (for tests) */
 extern volatile float en_arc;                  /* the arc, -1 sparse .. +1 full (times Motion) */
 extern volatile uint8_t en_pulse_rest;         /* the pulse is sitting a few bars out */

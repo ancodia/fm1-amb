@@ -7,7 +7,7 @@
  * parN battery (fm1-base's own: store_writes clocks_out midi_out peak_db_max peak_db_min). Its commands: storev3 N
  * (the project as AMB-1 0.9 before the layer pages wrote it, format 3, the playing piece's Pad at N); storev4 N
  * (the same as format 4, which had 28 settings and no count); storev5 N (format 5 as it was before the drum kit: 129 settings, the
- * thump's decay at N); battery N (the
+ * thump's decay at N); storekit1 N (the kit object of 160 settings, track 5's decay at N); battery N (the
  * battery read as N, plat.h's plat_battery: -1..4; "battery off" the simulator's own, full). */
 
 /* the audit of the menus (menu_dups, menu_missing): how many pages show each setting. A knob that is a role of the drum track is its setting of
@@ -132,7 +132,13 @@ int app_expect(const char *what, int *got)
         for (l = 0; l < EN_NLOOP; l++)
             for (i = 0; i < EN_LOOP_MAX; i++)
                 g += en_loop_note[l][i] >= 0;
-    } else if (!strncmp(what, "par", 3))          /* parN: parameter N (amb.h P_*) */
+    } else if (!strcmp(what, "nlocks"))            /* the step locks of the piece playing */
+        g = proj.nlock[proj.piece];
+    else if (!strncmp(what, "lockm", 5))          /* lockmT: the steps of track T that show a lock (a mask) */
+        g = en_drum_lockm[atoi(what + 5) % EN_NDRUM];
+    else if (!strncmp(what, "lock", 4))           /* lockN: the step lock with key N (amb.h LOCK_KEY), -32768 none */
+        g = project_lock_get(atoi(what + 4));
+    else if (!strncmp(what, "par", 3))          /* parN: parameter N (amb.h P_*) */
         g = proj.par[atoi(what + 3)];
     else
         return 0;
@@ -145,6 +151,11 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     (void)b, (void)c, (void)d;
     if (!strcmp(cmd, "battery")) {               /* battery N: plat_battery as N (-1..4), "battery off" its own */
         batt_host = (int8_t)(strcmp(a, "off") ? atoi(a) : -2);
+        return 1;
+    }
+    if (!strcmp(cmd, "lock")) {                  /* lock KEY VALUE: a step lock set as the editor would ("none" takes it away) */
+        project_lock_set(atoi(a), strcmp(b, "none") ? atoi(b) : LOCK_NONE);
+        ui.dirty = 1;
         return 1;
     }
     if (!strcmp(cmd, "storev3")) {
@@ -208,6 +219,42 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             o.slot[i].pool = proj.slot[i].pool;
         }
         o.slot[proj.piece].par[P_KDECAY] = o.par[P_KDECAY];
+        plat_store_save(OBJ_PROJ, &o, sizeof o);
+        return 1;
+    }
+    if (!strcmp(cmd, "storekit1")) {             /* the project as the build with 320 settings wrote it (the kit object of 160): track 5's decay at N */
+        static project_disk_t o;
+        static kit_disk_v1_t kv;
+        const int dk = P_TRK(4, DP_DECAY), n = P_NPARAMS < PROJ_NPAR_DISK + KIT_NPAR_V1 ? P_NPARAMS : PROJ_NPAR_DISK + KIT_NPAR_V1;
+        int i, k;
+        memset(&o, 0, sizeof o);
+        memset(&kv, 0, sizeof kv);
+        o.magic = PROJ_MAGIC;
+        o.format = PROJ_FORMAT;
+        o.npar = PROJ_NPAR_DISK;
+        o.seq = 77;
+        o.pool = proj.pool;
+        o.leds = proj.leds;
+        o.piece = proj.piece;
+        for (k = 0; k < PROJ_NPAR_DISK; k++) {
+            o.par[k] = proj.par[k];
+            for (i = 0; i < NPIECES; i++)
+                o.slot[i].par[k] = proj.slot[i].par[k];
+        }
+        for (i = 0; i < NPIECES; i++)
+            o.slot[i].pool = proj.slot[i].pool;
+        kv.magic = KIT_MAGIC;
+        kv.seq = 77;
+        kv.npar = (uint16_t)n;
+        for (k = PROJ_NPAR_DISK; k < n; k++) {
+            kv.par[k - PROJ_NPAR_DISK] = proj.par[k];
+            for (i = 0; i < NPIECES; i++)
+                kv.slot[i][k - PROJ_NPAR_DISK] = proj.slot[i].par[k];
+        }
+        kv.par[dk - PROJ_NPAR_DISK] = (int16_t)atoi(a);
+        kv.slot[proj.piece][dk - PROJ_NPAR_DISK] = (int16_t)atoi(a);
+        strcpy(kv.name[2], "Old kit");
+        plat_store_save(OBJ_KIT, &kv, sizeof kv);
         plat_store_save(OBJ_PROJ, &o, sizeof o);
         return 1;
     }

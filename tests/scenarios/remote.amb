@@ -49,11 +49,11 @@ expect piece 5
 expect_no_out USB CF 05 00
 midi CF 00 00
 wait 100
-# SysEx: HELLO (version 4, 313 settings, 28 in the recipes, 8 pieces, the piece playing)
+# SysEx: HELLO (version 5, 326 settings, 28 in the recipes, 8 pieces, the piece playing)
 sysex_out
 sysex F0 7D 41 01 F7
 wait 50
-expect_sysex F0 7D 41 01 04 02 39 00 1C 08 00 F7
+expect_sysex F0 7D 41 01 05 02 46 00 1C 08 00 F7
 # SET Bells (index 1) to 77: 77 + 2^20 as three 7-bit bytes is 40 00 4D
 sysex F0 7D 41 04 00 01 00 01 40 00 4D F7
 wait 50
@@ -66,6 +66,23 @@ expect_sysex F0 7D 41 7F 03 F7
 sysex F0 7D 41 55 F7
 wait 50
 expect_sysex F0 7D 41 7F 01 F7
+# step locks: LOCKSET one (key 129: track 1, step 4, pitch) to 47 (40 00 2F), answered with all of them; LOCKS asks again
+sysex F0 7D 41 10 00 01 01 01 40 00 2F F7
+wait 50
+expect lock129 47
+expect_sysex F0 7D 41 0F 00 01 01 01 40 00 2F F7
+sysex F0 7D 41 0F F7
+wait 50
+expect_sysex F0 7D 41 0F 00 01 01 01 40 00 2F F7
+# a lock out of range (pitch 200) and one on a track that is not there are left out; -32768 (3E 00 00) takes a lock away
+sysex F0 7D 41 10 00 02 01 01 40 01 48 7F 01 40 00 2F F7
+wait 50
+expect lock129 47
+expect nlocks 1
+sysex F0 7D 41 10 00 01 01 01 3E 00 00 F7
+wait 50
+expect nlocks 0
+expect_sysex F0 7D 41 0F 00 00 F7
 # the settings are kept: saved, and back after a restart
 tap SAVE
 reboot

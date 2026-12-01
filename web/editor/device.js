@@ -44,6 +44,16 @@ export class Sim {            // answers like the firmware (app/remote_core.c) f
       for (const [i, v] of vv) this.setOne(i, v);
       return out(8, [b[0], ...put2(entry), b[3]]); }
     if (c >= 0x0A && c <= 0x0E && c !== 0x0B) return this.userSounds(c, b, out);
+    if (c === 0x0F || c === 0x10) {                      // step locks of the piece playing, by key (app/remote_core.c)
+      const lk = (this.locks ||= new Map()), ok = (key, v) => { const f = key & 31;
+        if ((key >> 9) >= 6 || !(f <= 8 || f === P.LF.velocity || f === P.LF.chance)) return false; if (v === P.LOCK_NONE) return true;
+        if (f === P.LF.velocity) return v >= 1 && v <= 100; if (f === P.LF.chance) return v >= 0 && v <= 100;
+        const q = t.params.find((x) => x.name === `T1 ${["machine", "pitch", "follow", "decay", "sweep", "sweep t", "colour", "shape", "tone"][f]}`); return !!q && v >= q.lo && v <= q.hi; };
+      if (c === 0x10) { const cnt = (b[0] << 7) | b[1]; if (cnt > P.LOCK_SET_MAX || b.length < 2 + 5 * cnt) return out(0x7F, [2]);
+        for (let j = 0; j < cnt; j++) { const o = 2 + 5 * j, key = (b[o] << 7) | b[o + 1], v = ((b[o + 2] << 14) | (b[o + 3] << 7) | b[o + 4]) - (1 << 20);
+          if (!ok(key, v)) continue; if (v === P.LOCK_NONE) lk.delete(key); else if (lk.size < 96 || lk.has(key)) lk.set(key, v); } }
+      const ent = [...lk].sort((x, y) => x[0] - y[0]);
+      return out(0x0F, [...put2(ent.length), ...ent.flatMap(([k, v]) => [...put2(k), ...put3(v)])]); }
     if (c === 9) { if (b.length < 1) return out(0x7F, [2]); if (b[0] >= t.npieces) return out(0x7F, [3]);
       this.names = this.names || Array(t.npieces).fill("");
       if (b.length > 1) { const len = b[1]; if (len > 11 || b.length !== 2 + len || b.slice(2).some((x) => x < 32 || x > 126)) return out(0x7F, [b.length !== 2 + len || len > 11 ? 2 : 3]);
@@ -84,6 +94,7 @@ export class Sim {            // answers like the firmware (app/remote_core.c) f
     if (m) { const at = (nm) => t.params.findIndex((q) => q.name === nm), h = trackOnHits(this.v[i], this.v[at(`T${m[1]} steps`)], this.v[at(`T${m[1]} gen hits`)]); if (h) this.v[at(`T${m[1]} gen hits`)] = h; }
   }
   panel(i, v) { this.v[i] = v; this.echo(i, v); }      // a change made on the device's own screen
+  panelLock(key, v) { const lk = (this.locks ||= new Map()); if (v === P.LOCK_NONE) lk.delete(key); else lk.set(key, v); if (this.onLocks) this.ask(P.locks()).then((f) => this.onLocks(f)); }   // a lock set on the panel: the editor is told
 }
 
 export class Midi {           // the FM-1 over Web MIDI (Chrome/Edge: SysEx needs the user's permission)
@@ -92,11 +103,15 @@ export class Midi {           // the FM-1 over Web MIDI (Chrome/Edge: SysEx need
   onEcho(fn) { this.echo = fn; }
   send(bytes) { this.out.send(bytes); }
   close() { this.inp.onmidimessage = null; }
-  ask(f, ms = 1000) { return new Promise((res, rej) => { const w = { res, t: setTimeout(() => { this.wait = this.wait.filter((x) => x !== w); rej(new Error("no answer")); }, ms) };
+  ask(f, ms = 1000) { return new Promise((res, rej) => { const w = { res, lock: f[3] === 0x0F || f[3] === 0x10, t: setTimeout(() => { this.wait = this.wait.filter((x) => x !== w); rej(new Error("no answer")); }, ms) };
     this.wait.push(w); this.send(f); }); }
   on(m) {
     if ((m[0] & 0xF0) === 0xC0 && (m[0] & 0xF) + 1 === this.ctlch) { if (this.onPiece) this.onPiece(m[1]); return; }   // the panel chose a piece
-    if (m[0] === 0xF0) { const w = this.wait.shift(); if (w) { clearTimeout(w.t); w.res(m); } return; }
+    if (m[0] === 0xF0) {
+      if (m[3] === 0x0F) {                              // the step locks: answers LOCKS and LOCKSET, and comes unasked when the panel changes them
+        const k = this.wait.findIndex((x) => x.lock); if (k >= 0) { const [w] = this.wait.splice(k, 1); clearTimeout(w.t); w.res(m); }
+        if (this.onLocks) this.onLocks(m); return; }
+      const k = this.wait.findIndex((x) => !x.lock), w = k >= 0 ? this.wait.splice(k, 1)[0] : null; if (w) { clearTimeout(w.t); w.res(m); } return; }
     if ((m[0] & 0xF0) === 0xB0 && this.table) {       // what the panel changed (CC; NRPN where a setting has no CC)
       const [, n, v] = m, ch = (m[0] & 0xF) + 1; if (ch !== this.ctlch) return;
       const p = this.table.params.find((q) => q.cc === n && q.cc !== 127);

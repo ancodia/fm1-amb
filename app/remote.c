@@ -60,6 +60,33 @@ static void rc_out(int cc, int v)
     plat_midi_out(st >> 4 | st << 8 | (uint32_t)cc << 16 | (uint32_t)v << 24);
 }
 
+static uint8_t rc_reply[RC_MAX + 8];
+static rc_sets_t rc_sets;
+
+/* LOCKS: the step locks of the piece playing, as the protocol says (remote_core.c) */
+static uint32_t remote_locks(uint8_t *o)
+{
+    const lock_t *l = proj.lock[proj.piece];
+    uint32_t n = 0;
+    int i;
+    o[n++] = 0xF0, o[n++] = 0x7D, o[n++] = 0x41, o[n++] = 0x0F;
+    rc_put2(o + n, proj.nlock[proj.piece]), n += 2;
+    for (i = 0; i < proj.nlock[proj.piece]; i++) {
+        rc_put2(o + n, l[i].key), n += 2;
+        rc_put3(o + n, l[i].v), n += 3;
+    }
+    o[n++] = 0xF7;
+    return n;
+}
+static uint32_t rc_lock_sig(void)                 /* what the computer was last given of the locks: a sum of the list and the piece */
+{
+    uint32_t h = 2166136261u ^ proj.piece, i;
+    for (i = 0; i < proj.nlock[proj.piece]; i++)
+        h = (h ^ proj.lock[proj.piece][i].key) * 16777619u, h = (h ^ (uint16_t)proj.lock[proj.piece][i].v) * 16777619u;
+    return h;
+}
+static uint32_t rc_lock_seen;
+
 #define RC_PER_FRAME 8                           /* messages a frame (an NRPN is four) */
 static void remote_tick(void)
 {
@@ -67,11 +94,17 @@ static void remote_tick(void)
     if (!rc_shadow_ok) {                         /* the project as loaded: nothing to announce */
         memcpy(rc_shadow, proj.par, sizeof rc_shadow);
         rc_piece = proj.piece;
+        rc_lock_seen = rc_lock_sig();
         rc_shadow_ok = 1;
         return;
     }
     if (!proj.par[P_CCOUT] || plat_midi_out_room(TO_USB) < 16u)
         return;
+    if (rc_lock_sig() != rc_lock_seen && plat_sysex_room() >= 520u) {   /* the panel changed the step locks (or the piece): the whole list, unasked */
+        const uint32_t n = remote_locks(rc_reply);
+        rc_lock_seen = rc_lock_sig();
+        plat_sysex_send(rc_reply, n);
+    }
     if (rc_piece != proj.piece) {                /* the panel chose a piece: a program change, as the computer's own would be */
         const uint32_t st = 0xC0u | (uint32_t)(proj.par[P_CTLCH] - 1);
         plat_midi_out(st >> 4 | st << 8 | (uint32_t)proj.piece << 16);
@@ -100,8 +133,6 @@ static void remote_tick(void)
     }
 }
 
-static uint8_t rc_reply[RC_MAX + 8];
-static rc_sets_t rc_sets;
 
 /* VOICES and VOICE (remote_core.c): the voice library over SysEx. The answer is built here, where the library is */
 static uint32_t remote_name(uint8_t *o)           /* NAME: the piece's name, after setting it if asked (empty: the recipe's) */
@@ -209,6 +240,15 @@ int app_sysex(const uint8_t *p, uint32_t n)
         en_trigger(rc_sets.trig, rc_sets.trig_vel);
     if (rc_sets.regen)
         regenerate();
+    if (rc_sets.lcmd) {                           /* step locks: set as the panel would (a step turned on by one of them is the computer's to set), answered with all */
+        int k;
+        undo_begin();
+        for (k = 0; k < rc_sets.nl; k++)
+            lock_write(rc_sets.lkey[k], rc_sets.lval[k]);
+        undo_end();
+        out_n = remote_locks(rc_reply);
+        rc_lock_seen = rc_lock_sig();
+    }
     if (rc_sets.vcmd == 9)
         out_n = remote_name(rc_reply);
     else if (rc_sets.vcmd >= 0x0A)

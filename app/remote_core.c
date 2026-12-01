@@ -28,21 +28,27 @@
  *                              new sound, else over that one; error 4: no room, 5: the flash did not take it)
  *   0D UDEL KIND ID        -> 0D KIND ID
  *   0E UNAME KIND ID LEN chars -> 0E KIND ID    (a new name for the sound)
+ *   0F LOCKS               -> 0F N(2) (KEY(2) VALUE(3)) x N   (the step locks of the piece playing; also sent unasked when the panel changes them)
+ *   10 LOCKSET N(2) (KEY(2) VALUE(3)) x N -> 0F ...   (each lock as the panel would set it: VALUE -32768 takes it away; answered with LOCKS)
+ *                              KEY = TRACK << 9 | STEP << 5 | FIELD (TRACK 0..5, STEP 0..15; with generated patterns and Lock follow STEP is the hit's number):
+ *                              FIELD 0..8 a track setting by its offset (machine, pitch, follow, decay, sweep, sweep time, colour, shape, tone),
+ *                              24 the hit's velocity (1..100), 25 the chance it plays (0..100). amb.h LOCK_KEY
  *   7F ERR CODE            (1 unknown command, 2 short, 3 no such setting or sound, 4 no room for another sound, 5 flash failed)
  * 7-bit everywhere; no frame is longer than RC_MAX bytes. */
 #include <stdint.h>
 
-#define RC_VERSION 4                     /* 2: GET has a start and a count, and its answer says them; NRPN reaches 384 settings.
-                                          * 3: REGEN, VOICES and VOICE. 4: USOUNDS, USAVE, UDEL, UNAME (the player's own sounds) */
+#define RC_VERSION 5                     /* 2: GET has a start and a count, and its answer says them; NRPN reaches 384 settings.
+                                          * 3: REGEN, VOICES and VOICE. 4: USOUNDS, USAVE, UDEL, UNAME (the player's own sounds). 5: LOCKS, LOCKSET (step locks) */
 #define RC_MAX 520                       /* a frame's most: GET of RC_GET_MAX settings is 4 + 4 + 384 + 1 */
 #define RC_GET_MAX 128                   /* settings one GET answers */
 #define RC_SETS 64                       /* settings one SET may carry */
+#define RC_LOCKS 64                      /* step locks one LOCKSET may carry */
 
 enum { RC_GLOBAL, RC_MACRO, RC_PAD, RC_BELLS, RC_BASS, RC_PULSE, RC_SPACE, RC_GEN, RC_GLITCH, RC_NGROUPS };
 static const char *const RC_GROUP_NAME[RC_NGROUPS] = {"Global", "Macro", "Pad", "Bells", "Bass", "Drums", "FX", "Gen", "Glitch"};
 
 /* a setting that is not part of a piece: the player's (the editor leaves it out of a piece's file) */
-static int rc_global(int p) { return p == P_TUNE || p == P_MIDI || p == P_CTLCH || p == P_CCOUT || p == P_AOUT || p == P_ENTER || p == P_USBAUDIO || (p >= P_CLKIN && p <= P_GLOBAL_END) || (p >= P_MPAD && p <= P_MPULSE) || (p >= P_DMUTE && p <= P_DMUTE_END); }
+static int rc_global(int p) { return p == P_TUNE || p == P_MIDI || p == P_CTLCH || p == P_CCOUT || p == P_AOUT || p == P_ENTER || p == P_USBAUDIO || p == P_AUTOPLAY || (p >= P_CLKIN && p <= P_GLOBAL_END) || (p >= P_MPAD && p <= P_MPULSE) || (p >= P_DMUTE && p <= P_DMUTE_END); }
 
 /* a setting a piece kept before the kit (the thump's and hats' own): its slot stays (the CC map is by position) but the engine
  * ignores it, and the editor hides it; a save that has it hands it to the kit's tracks (project.c) */
@@ -58,6 +64,10 @@ static int rc_group(int p)
     if (p >= P_STUTTER && p <= P_GLOBAL_END)
         return RC_GLITCH;
     if (p == P_CTLCH || p == P_CCOUT || p == P_TUNE || p == P_MIDI || p == P_AOUT || p == P_ENTER || p == P_USBAUDIO || (p >= P_CLKIN && p <= P_DRUMIN))
+        return RC_GLOBAL;
+    if (p >= P_BMODE && p <= P_BWANDER)
+        return RC_BASS;
+    if (p == P_AUTOPLAY)
         return RC_GLOBAL;
     if (p >= P_DMODE)
         return RC_PULSE;                            /* the kit: the drum mode and the six tracks */
@@ -186,6 +196,9 @@ typedef struct {
     uint8_t vcmd;                                   /* 7 VOICES or 8 VOICE: the caller answers (it has the library), from varg */
     int vkind, ventry, vtrack, vlen;
     char name[12];                                  /* 9 NAME: the characters (vkind 1: set it, vtrack of them), else just asked */
+    uint8_t lcmd;                                   /* 0F LOCKS or 10 LOCKSET: the caller answers (it has the locks), after setting nl of them: */
+    int nl;
+    int16_t lkey[RC_LOCKS], lval[RC_LOCKS];
 } rc_sets_t;
 
 /* in: the bytes between F0 and F7 (n of them). 1 if the frame is ours (7D 41): out gets the answer, whole with its F0 and
@@ -196,7 +209,8 @@ static int rc_sysex(const uint8_t *in, uint32_t n, const int16_t *cur, uint8_t *
     *out_n = 0;
     sets->n = 0;
     sets->trig = -1;
-    sets->regen = sets->vcmd = 0;
+    sets->regen = sets->vcmd = sets->lcmd = 0;
+    sets->nl = 0;
     if (n < 3 || in[0] != 0x7D || in[1] != 0x41)
         return 0;
 #define BEGIN(cmd) (*o++ = 0xF0, *o++ = 0x7D, *o++ = 0x41, *o++ = (uint8_t)(cmd))
@@ -336,6 +350,32 @@ static int rc_sysex(const uint8_t *in, uint32_t n, const int16_t *cur, uint8_t *
         sets->vkind = n > 4;
         sets->ventry = in[3];
         sets->vtrack = (int)len;
+        break;
+    }
+    case 0x0F:
+        sets->lcmd = 0x0F;
+        break;
+    case 0x10: {
+        int cnt, i;
+        if (n < 5) {
+            ERR(2);
+            break;
+        }
+        cnt = rc_get2(in + 3);
+        if (cnt > RC_LOCKS || n < 5u + 5u * (uint32_t)cnt) {
+            ERR(2);
+            break;
+        }
+        for (i = 0; i < cnt; i++) {
+            const int key = rc_get2(in + 5 + 5 * i), v = rc_get3(in + 7 + 5 * i), f = key & 31;
+            const int ok = key >> 9 < EN_NDRUM && (f <= DP_TONE || f == LF_VEL || f == LF_PROB) &&
+                           (v == LOCK_NONE || (f == LF_VEL ? v >= 1 && v <= 100 : f == LF_PROB ? v >= 0 && v <= 100 : v >= en_param_info(P_DTRK + f)->lo && v <= en_param_info(P_DTRK + f)->hi));
+            if (ok) {
+                sets->lkey[sets->nl] = (int16_t)key;
+                sets->lval[sets->nl++] = (int16_t)v;
+            }
+        }
+        sets->lcmd = 0x10;
         break;
     }
     case 0x0A: case 0x0C: case 0x0D: case 0x0E: {  /* the player's sounds: the caller (it has the store) answers */

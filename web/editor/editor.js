@@ -155,6 +155,12 @@ function loopTable(color) {
 
 const version3 = () => table.version >= 3;
 const version4 = () => table.version >= 4;
+const version5 = () => table.version >= 5;
+// the step locks of the piece playing (firmware protocol 5): key -> value; the kit's grid and a step's page draw from it and set through it
+const locks = new Map(), lockSubs = new Set();
+function applyLocks(m) { const r = P.parse(m); if (!r || r.cmd !== "locks") return; locks.clear(); for (const [k, v] of r.locks) locks.set(k, v); for (const f of [...lockSubs]) if (f() === false) lockSubs.delete(f); }
+const loadLocks = () => dev.ask(P.locks()).then(applyLocks).catch(() => {});
+async function setLocks(pairs) { for (let k = 0; k < pairs.length; k += P.LOCK_SET_MAX) { try { applyLocks(await dev.ask(P.lockSet(pairs.slice(k, k + P.LOCK_SET_MAX)))); } catch (e) { status("The device did not answer: " + e.message, true); } } }
 // "My sounds" for a layer (kind 0 pad, 1 bells, 2 bass, 3 a drum track): the sound as it is now saved in the device under a name (new, or over
 // the one chosen), or a saved one chosen, renamed, deleted. onChange: the lists that name them are drawn again
 function userRow(kind, track, color, onChange = () => {}) {
@@ -226,7 +232,7 @@ function card(L, k) {
   h.append(rb); c.append(h);
   if (k.h) c.append(el("p", "help", k.h));
   if (k.kit && !by.has("Drum mode")) { c.append(el("p", "help", "This firmware has no drum kit. Install the latest AMB-1 firmware to use it.")); return c; }
-  if (k.kit) { c.classList.add("wide"); renderKit(c, { el, icon, put, val, reg, control, scoped, audition, regen, voices: version3() ? voiceList : null, takeVoice, userRow: version4() ? userRow : null, forgetVoices: (kind) => libs.delete(kind) }); return c; }
+  if (k.kit) { c.classList.add("wide"); renderKit(c, { el, icon, put, val, reg, control, scoped, audition, regen, locks: version5() ? { map: locks, set: setLocks, sub: (f) => lockSubs.add(f), range: (n) => by.get(n) } : null, voices: version3() ? voiceList : null, takeVoice, userRow: version4() ? userRow : null, forgetVoices: (kind) => libs.delete(kind) }); return c; }
   if (k.hold) c.append(holdButton(k.hold, color));
   if (k.voice != null && version3()) {
     const pre = voiceSelect(k.voice, 0, color); c.append(pre);
@@ -303,11 +309,12 @@ async function open(d) {
       const k = MUTES.findIndex(([n]) => by.get(n).i === i);              // a layer muted on the panel (or by a lane): the mixer follows
       if (k >= 0) { muteUser[k] = v ? 1 : 0; mixerState(); }
     });
+    locks.clear(); lockSubs.clear(); if (table.version >= 5) { d.onLocks = applyLocks; loadLocks(); }
     muteUser = MUTES.map(([n]) => (val(n) ? 1 : 0)); solo = -1; untrackedSet = untracked(); libs.clear(); clearHistory();
     const sel = $("#piece"); pieceNames = [];
     for (let k = 0; k < table.npieces; k++) { try { const r = P.parse(await d.ask(P.pieceName(k))); pieceNames.push(r && r.cmd === "name" ? r.name : ""); } catch (_) { pieceNames.push(""); } }
     sel.value = table.piece ?? 0; showPieces();                         // the piece playing on the device
-    d.onPiece = (n) => { sel.value = n; showPieces(); clearHistory(); reloadValues(); };   // chosen on the panel: the settings are the new piece's
+    d.onPiece = (n) => { sel.value = n; showPieces(); clearHistory(); reloadValues(); if (table.version >= 5) loadLocks(); };   // chosen on the panel: the settings are the new piece's
     L.stop(); $("#listen").hidden = d instanceof Sim || d instanceof Native; listenUi(); $("#conn").hidden = true; $("#tools").hidden = false; $("#body").hidden = false;
     rail(); mixer(); show(current); keepAwake();
     status(`${d.name}: ${table.params.length} settings.` + (table.version < 2 ? " This firmware is older than the editor: install the latest for the drum kit." : ""));
@@ -474,6 +481,7 @@ $("#piece").onchange = (e) => {
   clearHistory();
   if (dev.send) dev.send([0xC0 | ((dev.ctlch || 16) - 1), +e.target.value]);
   reloadValues();
+  if (table.version >= 5) setTimeout(loadLocks, 200);          // (the device's own piece change sends them too)
 };
 const qs = new URLSearchParams(location.search);               // ?sim&layer=pad&scroll=300: the simulated device, a layer, the scroll (screenshots, tests)
 if (qs.has("sim")) {

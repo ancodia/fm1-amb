@@ -33,6 +33,17 @@ export const usounds = (kind) => [...HDR, 0x0A, kind, 0xF7];
 export const usave = (kind, track, id, name) => [...HDR, 0x0C, kind, track, id == null ? 0x7F : id, ...text(name), 0xF7];
 export const udel = (kind, id) => [...HDR, 0x0D, kind, id, 0xF7];
 export const uname = (kind, id, name) => [...HDR, 0x0E, kind, id, ...text(name), 0xF7];
+// step locks (firmware protocol 5): a key is track << 9 | step << 5 | field (amb.h LOCK_KEY); LOCKS gives the piece playing's, LOCKSET sets some
+// (LOCK_NONE takes one away) and is answered with all of them. The device also sends LOCKS unasked when the panel changes them.
+export const LOCK_NONE = -32768;
+export const LF = { machine: 0, pitch: 1, follow: 2, decay: 3, sweep: 4, "sweep t": 5, colour: 6, shape: 7, tone: 8, velocity: 24, chance: 25 };
+export const lockKey = (track, step, field) => (track << 9) | (step << 5) | field;     // track 0..5, step 0..15
+export const LOCK_SET_MAX = 64;
+export const locks = () => [...HDR, 0x0F, 0xF7];
+export const lockSet = (pairs) => {       // [[key, value], ...], at most LOCK_SET_MAX
+  if (pairs.length > LOCK_SET_MAX) throw new Error("too many locks in one LOCKSET");
+  return [...HDR, 0x10, ...put2(pairs.length), ...pairs.flatMap(([k, v]) => [...put2(k), ...put3(v)]), 0xF7];
+};
 export function parse(f) {
   if (f.length < 5 || f[0] !== 0xF0 || f[1] !== 0x7D || f[2] !== 0x41 || f[f.length - 1] !== 0xF7) return null;
   const c = f[3], b = f.slice(4, -1);
@@ -51,6 +62,7 @@ export function parse(f) {
     case 0x0A: { const sounds = []; let o = 2; for (let k = 0; k < b[1]; k++) { const id = b[o], machine = b[o + 1], n = b[o + 2]; sounds.push({ id, machine, name: String.fromCharCode(...b.slice(o + 3, o + 3 + n)) }); o += 3 + n; }
       return { cmd: "usounds", kind: b[0], sounds }; }
     case 0x0C: case 0x0D: case 0x0E: return { cmd: c === 0x0C ? "usave" : c === 0x0D ? "udel" : "uname", kind: b[0], id: b[1] };
+    case 0x0F: { const n = get2(b, 0), l = []; for (let k = 0; k < n; k++) l.push([get2(b, 2 + 5 * k), get3(b, 4 + 5 * k)]); return { cmd: "locks", locks: l }; }
     case 0x7F: return { cmd: "error", code: b[0] };
   }
   return null;

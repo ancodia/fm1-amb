@@ -9,7 +9,7 @@ const check = (ok, what) => { if (!ok) { console.log("FAIL", what); fails++; } }
 const hex = (a) => a.map((b) => b.toString(16).padStart(2, "0")).join(" ").toUpperCase();
 check(hex(P.hello()) === "F0 7D 41 01 F7", "hello frame");
 check(hex(P.set([[1, 77]])) === hex([0xF0, 0x7D, 0x41, 4, 0, 1, 0, 1, 0x40, 0, 0x4D, 0xF7]).replace("40 00", "40 00"), "set frame as in remote.amb");
-const N = table.params.length, h = P.parse([0xF0, 0x7D, 0x41, 1, 3, N >> 7, N & 127, 0, 0x1C, 8, 0xF7]);   // the firmware's HELLO reply (remote.amb)
+const N = table.params.length, h = P.parse([0xF0, 0x7D, 0x41, 1, table.version, N >> 7, N & 127, 0, 0x1C, 8, 0xF7]);   // the firmware's HELLO reply (remote.amb)
 check(h.cmd === "hello" && h.nparams === N && h.nrecipe === 28 && h.npieces === 8 && h.version === table.version, "firmware's hello parses: " + JSON.stringify(h));
 check(table.params.length === h.nparams, "params.json is as long as the firmware's table (rebuild it: tools/gen_editor_params.sh)");
 const d = new Sim(table);
@@ -214,5 +214,24 @@ check(TRACK_NOTE.every((v, i) => v === byName.get(`T${i + 1} note`).def), "the t
   for (let k = 0; k < 32; k++) await ask(P.usave(0, 0, null, "p" + k));
   check((await ask(P.usave(0, 0, null, "one more"))).code === 4, "a kind holds 32: the 33rd is error 4");
   check((await ask(P.udel(2, 0))).cmd === "udel" && (await ask(P.usounds(2))).sounds.length === 0 && (await ask(P.udel(2, 0))).code === 3, "UDEL takes it out, and once only");
+}
+{ // step locks (firmware protocol 5): the frames as remote.amb has them, the Sim's answers, and the key of a step
+  const dv = new Sim(table), ask = async (f) => P.parse(await dv.ask(f));
+  check(hex(P.locks()) === "F0 7D 41 0F F7", "LOCKS frame");
+  check(hex(P.lockSet([[P.lockKey(0, 4, P.LF.pitch), 47]])) === "F0 7D 41 10 00 01 01 01 40 00 2F F7", "LOCKSET frame as in remote.amb");
+  check(hex(P.lockSet([[129, P.LOCK_NONE]])) === "F0 7D 41 10 00 01 01 01 3E 00 00 F7", "a lock taken away is -32768 (3E 00 00)");
+  let r = await ask(P.lockSet([[129, 47], [P.lockKey(1, 7, P.LF.velocity), 20], [P.lockKey(2, 0, P.LF.chance), 50]]));
+  check(r.cmd === "locks" && r.locks.length === 3 && r.locks[0][0] === 129 && r.locks[0][1] === 47, "LOCKSET is answered with the locks (sorted by key)");
+  check((await ask(P.locks())).locks.length === 3, "LOCKS gives them again");
+  r = await ask(P.lockSet([[129, 200], [P.lockKey(7, 0, 1), 40], [P.lockKey(0, 0, P.LF.velocity), 0], [P.lockKey(0, 1, 11), 1]]));
+  check(r.locks.length === 3, "a pitch of 200, a track that is not there, a level of 0 and a field that is not there are refused");
+  r = await ask(P.lockSet([[129, P.LOCK_NONE]]));
+  check(r.locks.length === 2 && !r.locks.some(([k]) => k === 129), "LOCK_NONE takes one away");
+  const { lockStep } = await import("../../web/editor/kit.js");
+  const vv = (n) => ({ "Drum mode": 0, "Hits": 100, "T1 steps": 16, "T1 gen hits": 4, "T1 gen turn": 0 })[n];
+  check(lockStep(vv, 1, 5, false) === 5, "a lock sits on the step");
+  check([0, 1, 4, 8, 12].map((s) => lockStep(vv, 1, s, true)).join() === "0,-1,1,2,3", "Lock follow: the hits of a ring of 4 in 16 are numbered 0..3, a rest has none");
+  const turned = (n) => (n === "T1 gen turn" ? 2 : vv(n));
+  check([2, 6, 10, 14].map((s) => lockStep(turned, 1, s, true)).join() === "0,1,2,3" && lockStep(turned, 1, 4, true) === -1, "Lock follow: a turn of 2 moves the hits, and their numbers go with them");
 }
 console.log(fails ? "EDITOR TESTS FAILED" : "editor ok"); process.exit(fails ? 1 : 0);

@@ -19,15 +19,16 @@
  * sound's every setting can be set here. SELECT moves along a level, SEL goes into a page's menu, SEL twice goes back up. */
 enum { V_GARDEN, V_PAD, V_PAD2, V_BELLS, V_BELLS2, V_BASS, V_BASS2, V_PULSE, V_KIT, V_DRUM, V_SPACE, V_SETUP,
        V_DSND1, V_DSND2, V_DMIX, V_DFX,         /* under Drum: the track's sound (what its machine has), its mix, and its tone, crush and stutter */
+       V_STEP, V_STEP2, V_STEP3,                /* while a step key is held on the Kit pages: that step's own sound (not in the tree: parent -2) */
        V_NHAND, NVIEWS = V_NHAND + MENU_NGEN };
 static const char *const VIEW_NAME[V_NHAND] = {"Song", "Pad", "Pad voice", "Bells", "Bell voice", "Bass", "Bass voice", "Drums", "Kit", "Pattern",
-                                               "FX", "Setup", "Sound", "Sound 2", "Mix", "Track FX"};
+                                               "FX", "Setup", "Sound", "Sound 2", "Mix", "Track FX", "Step", "Step 2", "Step 3"};
 /* each page's parent page (-1: a top level one) */
-static const int8_t VIEW_PARENT[V_NHAND] = {-1, -1, V_PAD, -1, V_BELLS, -1, V_BASS, -1, V_PULSE, V_KIT, -1, -1, V_DRUM, V_DRUM, V_DRUM, V_DRUM};
+static const int8_t VIEW_PARENT[V_NHAND] = {-1, -1, V_PAD, -1, V_BELLS, -1, V_BASS, -1, V_PULSE, V_KIT, -1, -1, V_DRUM, V_DRUM, V_DRUM, V_DRUM, -2, -2, -2};
 /* a layer's first page has its button; the others (VB_NONE) are reached through the menu (SEL), SELECT, or SEL and OCT+ / OCT- */
 #define VB_NONE 0xFFu
 static const uint8_t VIEW_BTN[V_NHAND] = {B_HOME, B_ENV, VB_NONE, B_ARP, VB_NONE, B_LFO, VB_NONE, B_SEQ, VB_NONE, VB_NONE, B_FX, B_GLO,
-                                          VB_NONE, VB_NONE, VB_NONE, VB_NONE};
+                                          VB_NONE, VB_NONE, VB_NONE, VB_NONE, VB_NONE, VB_NONE, VB_NONE};
 /* the four knobs of each page: a parameter, or one of these; and what the knob is called there */
 enum { K_LEDS = 400, K_CPU, K_SPK, K_NONE,              /* the knobs that are not engine settings: above any setting the project can hold */
        K_TRACK, K_VPAD, K_VBELLS, K_VBASS, K_VDRUM,   /* the drum track being set up; a voice of the pad, bells, bass, or the track's */
@@ -35,7 +36,8 @@ enum { K_LEDS = 400, K_CPU, K_SPK, K_NONE,              /* the knobs that are no
        K_VTYPE,                                        /* the kind of drum (machine) the voice list is of: 0 all */
        K_TREVERB, K_TECHO, K_TNOTE,
        K_TFILT, K_TCRUSH, K_TGLITCH,                    /* the track's tone and crush, and whether it takes the stutter (a bit of Stutter drums) */
-       K_TSND0, K_TSND7 = K_TSND0 + 7 };               /* the track's pitch, follow, decay, sweep, sweep time, colour, shape, tone: what each is depends on its machine */
+       K_TSND0, K_TSND7 = K_TSND0 + 7,
+       K_SL0, K_SL8 = K_SL0 + 8, K_SVEL, K_SPROB };   /* a held step's locks: its field of the track's sound (K_SL0 + DP_*), its level, its chance */               /* the track's pitch, follow, decay, sweep, sweep time, colour, shape, tone: what each is depends on its machine */
 _Static_assert(PROJ_NPAR_MAX < K_LEDS, "a setting's number would be taken for a knob that is not one");
 /* what each of those eight is called for each machine ("": the machine has no such setting) */
 static const char *const MACH_LABEL[DM_N][8] = {
@@ -65,6 +67,9 @@ static const uint16_t VIEW_KNOB[V_NHAND][4] = {
     {K_TSND0 + 4, K_TSND0 + 5, K_TSND0 + 6, K_TSND7},
     {K_TLEVEL, K_TPAN, K_TREVERB, K_TECHO},
     {K_TFILT, K_TCRUSH, K_TGLITCH, K_NONE},
+    {K_SL0, K_SL0 + 1, K_SVEL, K_SPROB},                 /* Step: machine, pitch, level, chance */
+    {K_SL0 + 3, K_SL0 + 6, K_SL0 + 7, K_SL0 + 4},        /* Step 2: decay, colour, shape, sweep */
+    {K_SL0 + 5, K_SL0 + 8, K_NONE, K_NONE},              /* Step 3: sweep speed, tone */
 };
 #include "menu.gen.h"
 static const char *const KNOB_LABEL[V_NHAND][4] = {
@@ -84,6 +89,9 @@ static const char *const KNOB_LABEL[V_NHAND][4] = {
     {"", "", "", ""},
     {"Level", "Pan", "Reverb", "Delay"},
     {"Filter", "Crush", "Stutter", ""},
+    {"Machine", "", "Level", "Chance"},          /* (the pitch: MACH_LABEL, in view_label) */
+    {"", "", "", ""},
+    {"", "", "", ""},
 };
 
 /* what a knob does, in a line at the foot of the main screen while it is turned (the new pages; 0: none) */
@@ -103,6 +111,9 @@ static const char *const KNOB_HINT[V_NHAND][4] = {
     {0, 0, 0, 0},
     {0, 0, 0, 0},
     {"LOW-PASS TO THE LEFT, HIGH-PASS TO THE RIGHT", "FEWER BITS AND A LOWER RATE: GRAINY", "THIS TRACK TAKES THE STUTTER", 0},
+    {"TRACK: THIS STEP PLAYS THE TRACK'S OWN MACHINE", "TRACK: THE TRACK'S OWN PITCH", "HOW HARD THIS STEP HITS", "THE CHANCE THIS STEP PLAYS"},
+    {"TRACK: THE TRACK'S OWN DECAY", 0, 0, 0},
+    {0, 0, 0, 0},
 };
 
 /* the screen's colours: dark, for a dim room and a glance that does not glare. Near-black paper, light ink; the layers keep
@@ -136,6 +147,9 @@ static struct {
     uint8_t regen_done;                /* FX held: the new patterns came this hold */
     uint32_t sel_t;
     uint8_t track;                     /* the drum track the Kit and Drum pages are setting up (0..5) */
+    uint16_t step_held, step_used;     /* the step keys held; those that were held for the Step page or a lock (no tap on release) */
+    uint32_t step_t[16];               /* when each step key went down */
+    uint8_t step_open, step_ret;       /* the Step page is up, and the page it came from */
     uint8_t vsel[4];                   /* the voice last picked in each kind (shown while the layer's sound is none of the list's) */
     uint32_t btn, keys, btn_used;
     uint32_t enc_t[NE];
@@ -157,6 +171,53 @@ static struct {
     uint32_t sig[3];                   /* what each band shows: redrawn when it changes */
 } ui;
 
+/* THE STEP PAGES: hold a step key on the Kit pages and the Step pages show that step's own sound, as locks over the track's: machine, pitch, level,
+ * chance (Step), decay, colour, shape, sweep (Step 2), sweep speed, tone (Step 3). A knob's lowest place is "Track": not locked. With several steps held a
+ * knob sets them all. A tap (let go within STEP_HOLD) still cycles off, hit, accent. */
+#define STEP_HOLD 300u
+static int step_generated(void) { return proj.par[P_HITS] > 0 && !proj.par[P_DMODE]; }
+static int lock_slot(int t, int s)                /* the key's step for step s of track t: the slot, or (generated, Lock follow) its hit's number; -1: none */
+{
+    if (step_generated() && proj.par[P_LKFOLLOW])
+        return en_drum_hit[t][s];
+    return s;
+}
+static int step_first(void)
+{
+    int s;
+    for (s = 0; s < 16; s++)
+        if (ui.step_held >> s & 1u)
+            return s;
+    return 0;
+}
+static int step_lock_get(int f)                   /* the first held step's lock on a field, LOCK_NONE if none */
+{
+    const int ks = lock_slot(ui.track, step_first());
+    return ks < 0 ? LOCK_NONE : project_lock_get(LOCK_KEY(ui.track, ks, f));
+}
+static int step_machine(void)
+{
+    const int m = step_lock_get(DP_MACH);
+    return m != LOCK_NONE ? m : proj.par[P_TRK(ui.track, DP_MACH)];
+}
+static int is_step_knob(int k) { return k >= K_SL0 && k <= K_SPROB; }
+static int step_field(int k) { return k == K_SVEL ? LF_VEL : k == K_SPROB ? LF_PROB : k - K_SL0; }
+static void step_range(int k, int *lo, int *hi)   /* the values a lock can have (the knob has one more place under: Track) */
+{
+    const int f = step_field(k);
+    if (f == LF_VEL) {
+        *lo = 1;
+        *hi = 100;
+    } else if (f == LF_PROB) {
+        *lo = 0;
+        *hi = 100;
+    } else {
+        *lo = en_param_info(P_TRK(ui.track, f))->lo;
+        *hi = en_param_info(P_TRK(ui.track, f))->hi;
+    }
+}
+static int step_view(int v) { return v == V_STEP || v == V_STEP2 || v == V_STEP3; }
+
 /* the menu, read only through these: a page's name, its knobs and their words, and where it is in the tree. (The sound editor to come can
  * give them other pages.) */
 static int view_parent(int v) { return v < V_NHAND ? VIEW_PARENT[v] : MENU_GEN[v - V_NHAND].parent; }
@@ -170,6 +231,11 @@ static const char *view_label(int v, int i)
     if (k >= K_TSND0 && k <= K_TSND7) {          /* the drum's sound: what its machine calls each */
         const int m = proj.par[P_TRK(ui.track, DP_MACH)];
         return MACH_LABEL[m < DM_N ? m : 0][k - K_TSND0];
+    }
+    if (is_step_knob(k)) {                       /* a step's own: what the effective machine calls the field */
+        const int f = step_field(k), m = step_machine();
+        if (f >= DP_PITCH && f <= DP_TONE)
+            return MACH_LABEL[m < DM_N ? m : 0][f - DP_PITCH];
     }
     return v < V_NHAND ? KNOB_LABEL[v][i] : MENU_GEN[v - V_NHAND].label[i];
 }
@@ -222,7 +288,7 @@ static int list_row(int v)                        /* the row a page below a list
         n += view_parent(w) == view_parent(v) && !view_cont(w);
     return n < 0 ? 0 : n;
 }
-static int kit_view(int v) { return v == V_KIT || v == V_DRUM || view_parent(v) == V_DRUM; }   /* the pages of a drum track: its sequencer */
+static int kit_view(int v) { return v == V_KIT || v == V_DRUM || view_parent(v) == V_DRUM || step_view(v); }   /* the pages of a drum track: its sequencer */
 
 /* the screen reader (announce.c; speak() below): a message went to it this frame, so speak() leaves what it
  * changed be; and the transport as last said (PLAY says its own: the engine takes it a block later) */
@@ -310,6 +376,12 @@ static int kres(int k)
         const int m = proj.par[P_TRK(ui.track, DP_MACH)];
         return MACH_LABEL[m < DM_N ? m : 0][k - K_TSND0][0] ? P_TRK(ui.track, DP_PITCH + k - K_TSND0) : K_NONE;
     }
+    if (is_step_knob(k)) {                       /* a held step's: the fields the effective machine has */
+        const int f = step_field(k), m = step_machine();
+        if (f >= DP_PITCH && f <= DP_TONE && !MACH_LABEL[m < DM_N ? m : 0][f - DP_PITCH][0])
+            return K_NONE;
+        return k;
+    }
     if (k == K_TFILT || k == K_TCRUSH)
         return P_DFX + 2 * ui.track + (k == K_TCRUSH);
     if (k == K_TREVERB || k == K_TECHO || k == K_TNOTE)
@@ -373,6 +445,12 @@ static int knob_get(int k)
     k = kres(k);
     if (k < P_NPARAMS)
         return proj.par[k];
+    if (is_step_knob(k)) {                       /* the lock of the first step held; under its lowest, Track */
+        int lo, hi;
+        const int v = step_lock_get(step_field(k));
+        step_range(k, &lo, &hi);
+        return v == LOCK_NONE ? lo - 1 : v;
+    }
     if (k == K_TRACK)
         return ui.track;
     if (k == K_VTYPE)
@@ -394,6 +472,11 @@ static int knob_get(int k)
 static void knob_range(int k, int *lo, int *hi)
 {
     k = kres(k);
+    if (is_step_knob(k)) {
+        step_range(k, lo, hi);
+        (*lo)--;
+        return;
+    }
     if (is_voice_knob(k)) {
         *lo = 0;
         *hi = voice_kind(k) == VK_DRUM ? dfilt_count() : voices_count(voice_kind(k)) - 1;
@@ -430,6 +513,27 @@ static void knob_text(int k, char *b)
     k = kres(k);
     if (k < P_NPARAMS) {
         en_param_text(k, v, b);
+    } else if (is_step_knob(k)) {
+        int lo, hi;
+        const int f = step_field(k);
+        step_range(k, &lo, &hi);
+        if (v < lo) {
+            const char *n = "Track";
+            while ((*b++ = *n++))
+                ;
+        } else if (f == LF_VEL || f == LF_PROB) {
+            itoa_u((uint32_t)v, b);
+            while (*b)
+                b++;
+            *b++ = '%';
+            *b = 0;
+        } else if (f == DP_MACH) {
+            const char *n = en_machine_name(v);
+            while ((*b++ = *n++))
+                ;
+        } else {
+            en_param_text(P_TRK(ui.track, f), v, b);
+        }
     } else if (k == K_TRACK) {
         const char *n = en_machine_name(proj.par[P_TRK(ui.track, DP_MACH)]);
         *b++ = (char)('1' + ui.track);
@@ -479,6 +583,7 @@ static void knob_text(int k, char *b)
 #define UNDO_N 128
 #define UNDO_START 0x8000u                       /* an entry that starts a step */
 #define UNDO_POOL 0x3FFu                         /* the scale, not a setting */
+#define UNDO_LOCK 0x1000                         /* a step lock: this plus its key (the settings' ids are below it) */
 #define UNDO_GAP 700u
 static struct {
     uint16_t id;
@@ -511,7 +616,7 @@ static void undo_note(int id, int from, int to)
         start = undo_fresh;
         undo_fresh = 0;
     } else {
-        start = !undo_cnt || !undo_t || now - undo_t > UNDO_GAP || id == (int)UNDO_POOL || (int)(undo_e[undo_cnt - 1].id & 0x3FFu) != id;
+        start = !undo_cnt || !undo_t || now - undo_t > UNDO_GAP || id == (int)UNDO_POOL || (int)(undo_e[undo_cnt - 1].id & 0x7FFFu) != id;
     }
     undo_t = now;
     if (undo_cnt == UNDO_N) {                    /* full: the oldest step goes */
@@ -531,7 +636,10 @@ static void undo_note(int id, int from, int to)
 static void knob_set(int k, int v);
 static void undo_apply(int id, int v)
 {
-    if (id == (int)UNDO_POOL) {
+    if (id >= UNDO_LOCK) {                       /* a step lock (the key under it) */
+        project_lock_set(id - UNDO_LOCK, v);
+        mark_dirty();
+    } else if (id == (int)UNDO_POOL) {
         proj.pool = (uint16_t)v;
         en_pool(proj.pool);
         mark_dirty();
@@ -553,7 +661,7 @@ static void undo_step(int dir)                   /* -1 undo, 1 redo */
             e--;
         undo_off = 1;
         for (n = undo_cur - 1; n >= e; n--)
-            undo_apply(undo_e[n].id & 0x3FFu, undo_e[n].from);
+            undo_apply(undo_e[n].id & 0x7FFFu, undo_e[n].from);
         undo_off = 0;
         n = undo_cur - e;
         undo_cur = (uint8_t)e;
@@ -565,7 +673,7 @@ static void undo_step(int dir)                   /* -1 undo, 1 redo */
         e = undo_cur;
         undo_off = 1;
         do {
-            undo_apply(undo_e[e].id & 0x3FFu, undo_e[e].to);
+            undo_apply(undo_e[e].id & 0x7FFFu, undo_e[e].to);
             e++;
             n++;
         } while (e < undo_cnt && !(undo_e[e].id & UNDO_START));
@@ -583,6 +691,7 @@ static void undo_step(int dir)                   /* -1 undo, 1 redo */
     say(dir < 0 ? "UNDO" : "REDO", t);
 }
 
+static void step_lock_put(int k, int v);
 static void knob_set(int k, int v)
 {
     int lo, hi;
@@ -597,6 +706,10 @@ static void knob_set(int k, int v)
             voice_cur(k, &known);
         if (known)
             return;
+    }
+    if (is_step_knob(k)) {
+        step_lock_put(k, v);
+        return;
     }
     if (k == K_SPK) {                            /* Audio out, the other way round (USB only counts while a computer has the FM-1) */
         knob_set(P_AOUT, !v);
@@ -677,6 +790,33 @@ static void turn(int role, int k, int32_t e)
     if (!e || k == K_NONE || k == K_CPU)
         return;
     k = kres(k);
+    if (is_step_knob(k)) {                       /* a step's lock: Track, then the values; the decay (Auto, then 10 ms up) in steps that grow */
+        const int f = step_field(k);
+        knob_range(k, &lo, &hi);
+        v = knob_get(k);
+        d = accel(role, e, hi - lo);
+        if (v <= lo) {                           /* from Track (the knob's lowest place): the lock starts at what the track has (a click away from it) */
+            const int own = f == LF_VEL ? 80 : f == LF_PROB ? 100 : proj.par[P_TRK(ui.track, f)];
+            knob_set(k, f == DP_DECAY ? own : own + (d > 0 ? 1 : -1));
+            return;
+        }
+        if (f == DP_DECAY) {
+            if (v <= -1) {
+                knob_set(k, d > 0 ? (v == lo ? -1 : 10 * d) : lo);
+            } else {
+                st = 1 + v / 16;
+                if (st > 5)
+                    st = (st + 2) / 5 * 5;
+                v = v + d * st;
+                if (st >= 5)
+                    v = (v + st / 2) / st * st;
+                knob_set(k, v < 10 ? -1 : v);
+            }
+        } else {
+            knob_set(k, v + d);
+        }
+        return;
+    }
     if (k == P_STDRUMS) {                        /* the tracks that stutter: a turn up takes all, down none (the editor picks tracks) */
         knob_set(k, e > 0 ? 63 : 0);
         return;
@@ -800,6 +940,61 @@ static void set_masks(int t, uint32_t hits, uint32_t acc)
     knob_set(P_TRK(t, DP_ALO), (int)(acc & 255u));
     knob_set(P_TRK(t, DP_AHI), (int)(acc >> 8 & 255u));
 }
+/* the step locks, written so that UNDO has them: a lock's old and new value under UNDO_LOCK + its key */
+static void lock_write(int key, int v)
+{
+    const int old = project_lock_get(key);
+    if (old == v)
+        return;
+    if (project_lock_set(key, v) < 0) {
+        warn("STEP LOCKS", "FULL");
+        return;
+    }
+    undo_note(UNDO_LOCK + key, old, v);
+    mark_dirty();
+}
+static void locks_clear_step(int t, int ks)       /* every lock of a step (key step ks): a step that is off has none */
+{
+    int i, n = 0;
+    uint16_t keys[LOCK_MAX];
+    for (i = 0; i < proj.nlock[proj.piece]; i++) {
+        const int key = proj.lock[proj.piece][i].key;
+        if (key >> 9 == t && (key >> 5 & 15) == ks)
+            keys[n++] = (uint16_t)key;
+    }
+    for (i = 0; i < n; i++)
+        lock_write(keys[i], LOCK_NONE);
+}
+static void locks_clear_all(void)                 /* the piece's locks, all */
+{
+    int i, n = proj.nlock[proj.piece];
+    uint16_t keys[LOCK_MAX];
+    for (i = 0; i < n; i++)
+        keys[i] = proj.lock[proj.piece][i].key;
+    for (i = 0; i < n; i++)
+        lock_write(keys[i], LOCK_NONE);
+}
+static void locks_to_slots(void)                  /* the patterns go from generated to drawn: a lock that followed its hit stays on the step the hit is on */
+{
+    lock_t l[LOCK_MAX];
+    int i, n = proj.nlock[proj.piece];
+    if (!proj.par[P_LKFOLLOW])
+        return;
+    memcpy(l, proj.lock[proj.piece], (uint32_t)n * sizeof l[0]);
+    for (i = 0; i < n; i++)
+        lock_write(l[i].key, LOCK_NONE);
+    for (i = 0; i < n; i++) {
+        const int t = l[i].key >> 9, hit = l[i].key >> 5 & 15, f = l[i].key & 31;
+        int s;
+        for (s = 0; s < 16; s++)
+            if (en_drum_hit[t][s] == hit) {
+                lock_write(LOCK_KEY(t, s, f), l[i].v);
+                break;
+            }
+    }
+    knob_set(P_LKFOLLOW, 0);
+}
+
 static void step_press(int s)
 {
     const int t = ui.track, n = proj.par[P_TRK(t, DP_STEPS)];
@@ -809,6 +1004,7 @@ static void step_press(int s)
     undo_begin();
     if (proj.par[P_HITS] > 0 && !proj.par[P_DMODE]) {   /* generated: what plays now becomes the drawn patterns */
         int d;
+        locks_to_slots();
         for (d = 0; d < EN_NDRUM; d++) {
             const uint32_t all = (1u << proj.par[P_TRK(d, DP_STEPS)]) - 1u;
             set_masks(d, en_drum_pat[d] & all, en_drum_acc[d] & all);
@@ -823,9 +1019,40 @@ static void step_press(int s)
     else if (!(acc >> s & 1u))
         acc |= 1u << s;
     else
-        hits &= ~(1u << s), acc &= ~(1u << s);
+        hits &= ~(1u << s), acc &= ~(1u << s), locks_clear_step(t, s);
     set_masks(t, hits, acc);
     undo_end();
+}
+
+/* a knob of the Step pages: the lock on that field for every step held. Below its lowest value (Track): no lock. With drawn patterns a lock on a step
+ * that is off turns it on, as a lock trig does; with generated ones the lock waits for a hit to land there (or, Lock follow, is on the hit) */
+static void step_lock_put(int k, int v)
+{
+    int lo, hi, s;
+    const int f = step_field(k), t = ui.track;
+    const uint32_t now = plat_ms(), sig = (uint32_t)f | (uint32_t)ui.step_held << 8 | (uint32_t)t << 24;
+    static uint32_t grp_t, grp_sig;               /* a sweep of one knob over the same steps is one undo step (as a setting's is) */
+    step_range(k, &lo, &hi);
+    undo_begin();
+    if (undo_cnt && undo_cur == undo_cnt && now - grp_t < UNDO_GAP && sig == grp_sig)
+        undo_fresh = 0;
+    grp_t = now;
+    grp_sig = sig;
+    for (s = 0; s < 16; s++)
+        if (ui.step_held >> s & 1u) {
+            const int ks = lock_slot(t, s);
+            if (ks < 0)
+                continue;
+            if (v >= lo && !step_generated()) {
+                const uint32_t hits = (uint32_t)(proj.par[P_TRK(t, DP_HHI)] << 8 | proj.par[P_TRK(t, DP_HLO)]),
+                               acc = (uint32_t)(proj.par[P_TRK(t, DP_AHI)] << 8 | proj.par[P_TRK(t, DP_ALO)]);
+                if (!(hits >> s & 1u) && s < proj.par[P_TRK(t, DP_STEPS)])
+                    set_masks(t, hits | 1u << s, acc);
+            }
+            lock_write(LOCK_KEY(t, ks, f), v < lo ? LOCK_NONE : v);
+        }
+    undo_end();
+    ui.step_used |= ui.step_held;
 }
 
 /* CLEAR THE PIECE: every layer silent (the pad's, bells' and bass's level 0) and every drum track on no machine. The scale, the tempo, the
@@ -840,6 +1067,7 @@ static void clear_piece(void)
     knob_set(P_BASS, 0);
     for (t = 0; t < EN_NDRUM; t++)
         knob_set(P_TRK(t, DP_MACH), 0);
+    locks_clear_all();
     undo_end();
     say("CLEARED", piece_name(proj.piece));
 }
@@ -1005,6 +1233,46 @@ static void help_tick(uint32_t btn, uint32_t keys)
         }
 }
 
+/* the step keys: let go quickly, a tap; held, the Step pages (hold_open), which close when the last is let go. rel: the keys let go this pass */
+static void step_hold(uint32_t rel)
+{
+    const uint32_t now = plat_ms();
+    int s;
+    for (s = 0; s < 16; s++) {                   /* let go */
+        static const uint8_t WHITE[16] = PLAT_WHITE_KEYS;
+        if (!(rel >> WHITE[s] & 1u) || !(ui.step_held >> s & 1u))
+            continue;
+        ui.step_held &= (uint16_t)~(1u << s);
+        if (!(ui.step_used >> s & 1u) && now - ui.step_t[s] < STEP_HOLD && step_mode())
+            step_press(s);
+        ui.step_used &= (uint16_t)~(1u << s);
+    }
+    if (ui.step_open && (!ui.step_held || !step_mode())) {      /* the last let go: back to the page it came from */
+        ui.step_open = 0;
+        if (step_view(ui.view))
+            set_view(ui.step_ret);
+    }
+    if (ui.step_held && !ui.step_open && step_mode()) {           /* held long enough: the Step page, if a lock can sit there */
+        int open = 0, any = 0;
+        for (s = 0; s < 16; s++)
+            if ((ui.step_held >> s & 1u) && !(ui.step_used >> s & 1u) && now - ui.step_t[s] >= STEP_HOLD) {
+                open = 1;
+                any |= lock_slot(ui.track, s) >= 0;
+            }
+        if (open && !any) {                      /* (Lock follow, generated) a rest has no hit to lock */
+            warn("NO HIT HERE", 0);
+            ui.step_used |= ui.step_held;
+        } else if (open) {
+            ui.step_open = 1;
+            ui.step_ret = ui.view;
+            ui.step_used |= ui.step_held;
+            set_view(V_STEP);
+        }
+    }
+    if (ui.step_open && !step_view(ui.view))                      /* gone to another page while holding */
+        ui.step_open = 0;
+}
+
 static void input(void)
 {
     uint32_t btn = plat_buttons(), keys = plat_keys(), ch, i;
@@ -1114,11 +1382,16 @@ static void input(void)
                 }
                 ui.btn_used |= 1u << B_SEL;
             } else if (step_mode() && white_step((int)i) >= 0) {   /* the Kit and Drum pages: the white keys are the steps */
-                step_press(white_step((int)i));
+                const int st = white_step((int)i);                /* held: the Step pages; a tap (let go within STEP_HOLD) cycles it (below) */
+                if (st < en_drum_len[ui.track])
+                    ui.step_held |= (uint16_t)(1u << st), ui.step_t[st] = plat_ms();
+                if (ui.step_open)                                /* held on top of the page: its steps join those set together */
+                    ui.step_used |= (uint16_t)(1u << st);
             } else {
                 toggle_note((int)((5u + i) % 12u));  /* key 0 is F3 */
             }
         }
+    step_hold(ch & ~keys);
     if (btn || keys || ch)
         ui.act_t = plat_ms();
     midi_in();
@@ -1585,7 +1858,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_ENV: L("THE PAD"); L("LEVEL, SWELL, BRIGHT,"); L("COLOUR. SEL+OCT: VOICES"); break;
     case B_ARP: L("THE BELLS"); L("LEVEL, DENSITY, TONE,"); L("OCTAVE. SEL+OCT: VOICES"); break;
     case B_LFO: L("THE BASS"); L("LEVEL, OCTAVE, GLIDE, FIFTH"); L("SEL+OCT: VOICES"); break;
-    case B_SEQ: L("THE DRUMS"); L("LEVEL, HITS (0: DRAWN), SWING,"); L("VARY. SEL+OCT: ALL THE PAGES"); L("SEL: NEW. KIT KEYS: STEPS"); break;
+    case B_SEQ: L("THE DRUMS"); L("LEVEL, HITS (0: DRAWN), SWING,"); L("VARY. SEL+OCT: ALL THE PAGES"); L("KIT KEYS: STEPS. HOLD ONE: ITS OWN SOUND"); break;
     case B_FX: L("THE FX"); L("DELAY, DELAY TIME, REVERB,"); L("SIZE"); L("KEEP HOLDING: NEW PATTERNS"); break;
     case B_GLO: L("SETUP"); L("ROOT, TUNE, SPEAKER, LIGHTS"); L("SEL + GLO HELD: STUTTER"); L("+ LAYER BUTTON OR BLACK KEY: SOLO"); break;
     case B_EDIT: L("THE NEXT CHORD, ON THE BAR"); L("+ F3: UNDO. + G3: REDO"); L("+ A BLACK KEY: MUTE A TRACK"); L("+ ENV, ARP, LFO, SEQ: MUTE"); break;
@@ -1637,6 +1910,10 @@ static void draw_kit(void)
             }
             else
                 cv_rect(x + 2, y + 8, 3, 3, cur ? K_DIM : K_LINE);
+            if (en_drum_lockm[d] >> s & 1u)                      /* a step with a lock of its own: a dot over it */
+                cv_rect(x + 1, y - 1, 4, 3, K_ACC);
+            if (sel && (ui.step_held >> s & 1u))                  /* a step held: under it */
+                cv_rect(x, y + 16, 6, 2, K_TEXT);
         }
         lv = (int32_t)proj.par[P_TRK(d, DP_LEVEL)] * 20 / 200;
         if (mut) {
@@ -1646,6 +1923,37 @@ static void draw_kit(void)
         cv_rect(216, y + 8, 20, 3, K_LINE);
         if (lv > 0)
             cv_rect(216, y + 8, lv, 3, sel ? K_ACC : K_DIM);
+    }
+    if (ui.step_open) {                          /* the Step page: which step (and how many more), and how many locks it has */
+        char t[20], u[16];
+        int s = step_first(), n = 0, c = 0, l = 0, i;
+        const int ks = lock_slot(ui.track, s);
+        for (i = 0; i < 16; i++)
+            n += ui.step_held >> i & 1u;
+        for (i = 0; i < proj.nlock[proj.piece]; i++) {
+            const int key = proj.lock[proj.piece][i].key;
+            c += (key >> 9) == ui.track && (key >> 5 & 15) == ks;
+        }
+        t[l++] = 'T', t[l++] = (char)('1' + ui.track), t[l++] = ' ';
+        memcpy(t + l, "STEP ", 5), l += 5;
+        itoa_u((uint32_t)(s + 1), t + l);
+        while (t[l])
+            l++;
+        if (n > 1) {
+            t[l++] = ' ', t[l++] = '+';
+            itoa_u((uint32_t)(n - 1), t + l);
+        }
+        cv_text(10, 125, &FONT_S, t, K_ACC);
+        if (c) {
+            itoa_u((uint32_t)c, u);
+            l = 0;
+            while (u[l])
+                l++;
+            memcpy(u + l, c == 1 ? " lock" : " locks", 7);
+        } else {
+            memcpy(u, "no locks", 9);
+        }
+        cv_text(232 - text_w(&FONT_S, u), 125, &FONT_S, u, c ? K_TEXT : K_DIM);
     }
 }
 
@@ -1845,9 +2153,9 @@ static void draw_main(void)
     }
     for (i = 0; i < EN_NDRUM; i++) {
         h = hash(h, en_drum_pos[i] | (uint32_t)q16(en_drum_glow[i]) << 8 | en_drum_pat[i] << 13 | (uint32_t)en_pulse_rest << 31);
-        h = hash(h, en_drum_len[i] | (uint32_t)proj.par[P_TRK(i, DP_MACH)] << 8);
+        h = hash(h, en_drum_len[i] | (uint32_t)proj.par[P_TRK(i, DP_MACH)] << 8 | (uint32_t)en_drum_lockm[i] << 16);
     }
-    h = hash(h, ui.lcur);
+    h = hash(h, ui.lcur | (uint32_t)ui.step_held << 8 | (uint32_t)ui.step_open << 24);
     if (ui.scope_live || en_playing)             /* a moving trace: a picture each time (20 a second) */
         h = hash(h, ui.frame);
     h = hash(h, (uint32_t)(en_drift * 40.0f) | (uint32_t)q16(en_pad_level) << 8 | (uint32_t)q16(en_bass_level) << 13);
@@ -1924,7 +2232,7 @@ static void draw_knobs(void)
     int now_touch = plat_ms() < ui.touch_until;
     for (i = 0; i < 4; i++)
         h = hash(h, (uint32_t)knob_get(view_knob(ui.view, i)));
-    h = hash(h, (uint32_t)now_touch);
+    h = hash(h, (uint32_t)now_touch | (uint32_t)ui.step_held << 1 | (uint32_t)ui.track << 20);
     if (h == ui.sig[2])
         return;
     ui.sig[2] = h;
@@ -1994,6 +2302,8 @@ static void leds(void)
             uint32_t lit = pat >> i & 1u;
             if (en_playing && i == en_drum_pos[ui.track] && i < len)
                 lit ^= 1u;
+            if (ui.step_held >> i & 1u)           /* a step held: its key stays lit */
+                lit = 1;
             k = (k & ~(1u << WHITE[i])) | lit << WHITE[i];
         }
     }

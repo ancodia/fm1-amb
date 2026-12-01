@@ -1,0 +1,41 @@
+# step locks are saved with the project and come back: a pitch lock (track 1, step 4: key 129), a velocity (step 8: 8*32+24 = 280), per piece
+wait 300
+expect nlocks 0
+lock 129 47
+lock 280 20
+expect lock129 47
+expect nlocks 2
+wait 50
+expect lockm0 272
+tap SAVE
+wait 200
+reboot
+wait 300
+expect nlocks 2
+expect lock129 47
+expect lock280 20
+# another piece has its own, and the first still has its own on the way back
+turn PRESET 2
+expect nlocks 0
+wait 50
+expect lockm0 0
+lock 33 55
+expect nlocks 1
+turn PRESET -2
+expect piece 0
+expect lock129 47
+expect lock33 -32768
+tap SAVE
+wait 200
+reboot
+wait 300
+expect lock129 47
+expect nlocks 2
+# taking them away saves too: they do not come back
+lock 129 none
+lock 280 none
+tap SAVE
+wait 200
+reboot
+wait 300
+expect nlocks 0

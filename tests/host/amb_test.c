@@ -994,6 +994,131 @@ int main(int argc, char **argv)
         run(10.0f);
     }
 
+    /* step locks: a step of a drawn pattern plays with its own pitch (and the MIDI note with it), velocity, chance, machine */
+    {
+        int k, c36, c43, c38, other, v36 = 0, v38 = 0, d;
+        for (k = 0; k < P_NPARAMS; k++)
+            en_set(k, en_param_info(k)->def);
+        for (d = 1; d < EN_NDRUM; d++)
+            en_set(P_TRK(d, DP_MACH), DM_OFF);
+        en_set(P_TRK(0, DP_MACH), DM_KICK);
+        en_set(P_TRK(0, DP_NOTE), 36);
+        en_set(P_TRK(0, DP_PITCH), 40);
+        en_set(P_TRK(0, DP_STEPS), 16);
+        en_set(P_TRK(0, DP_HLO), 0x11);
+        en_set(P_TRK(0, DP_HHI), 0x11);
+        en_set(P_TRK(0, DP_ALO), 0);
+        en_set(P_TRK(0, DP_AHI), 0);
+        en_set(P_HITS, 0);
+        en_set(P_TEMPO, 120);
+        en_set(P_DVARY, 0);
+        en_play(1);
+        run(24.0f);
+#define LOCK_COUNT()                                                                                               \
+    do {                                                                                                           \
+        c36 = c43 = c38 = other = 0;                                                                               \
+        v36 = v38 = 0;                                                                                             \
+        for (k = 0; k < cap_n; k++) {                                                                              \
+            if (cap_note[k] == 36)                                                                                 \
+                c36++, v36 += cap_vel[k];                                                                          \
+            else if (cap_note[k] == 43)                                                                            \
+                c43++;                                                                                             \
+            else if (cap_note[k] == 38)                                                                            \
+                c38++, v38 += cap_vel[k];                                                                          \
+            else                                                                                                   \
+                other++;                                                                                           \
+        }                                                                                                          \
+    } while (0)
+        cap_n = 0;
+        run(16.0f);
+        LOCK_COUNT();
+        CHECK(c36 >= 28 && !c43 && !c38 && !other, "locks: unlocked, a drawn kick plays 4 a bar on its note (%d, %d %d %d)", c36, c43, c38, other);
+        en_lock(LOCK_KEY(0, 4, DP_PITCH), 47);                    /* step 4: seven semitones up */
+        en_lock(LOCK_KEY(0, 8, DP_PITCH), 42);                    /* step 8: two up, and soft */
+        en_lock(LOCK_KEY(0, 8, LF_VEL), 20);
+        en_lock(LOCK_KEY(0, 12, LF_PROB), 0);                     /* step 12: never */
+        cap_n = 0;
+        run(16.0f);
+        LOCK_COUNT();
+        CHECK(c36 >= 6 && c43 >= 6 && c38 >= 6 && !other, "locks: a pitch lock moves its step's MIDI note only (%d, %d %d %d)", c36, c43, c38, other);
+        CHECK(c36 + c43 + c38 <= 3 * (c36 + 2) && c43 <= c36 + 2 && c38 <= c36 + 2, "locks: Probability 0 silences its step (%d %d %d)", c36, c43, c38);
+        CHECK(c38 && c36 && v38 * c36 * 2 < v36 * c38, "locks: a velocity lock sets the step's own (%d vs %d)", c38 ? v38 / c38 : 0, c36 ? v36 / c36 : 0);
+        en_lock(LOCK_KEY(0, 0, DP_MACH), DM_OFF);                 /* step 0: no machine, no hit */
+        cap_n = 0;
+        run(16.0f);
+        LOCK_COUNT();
+        CHECK(!c36 && c43 >= 6 && c38 >= 6, "locks: a machine lock to Off silences its step (%d, %d %d)", c36, c43, c38);
+        en_locks_clear();
+        cap_n = 0;
+        run(16.0f);
+        LOCK_COUNT();
+        CHECK(c36 >= 28 && !c43 && !c38 && !other, "locks: cleared, the track plays as it was (%d, %d %d %d)", c36, c43, c38, other);
+
+        /* generated: Hits 100 and 4 hits in 16 steps are the ring on 0, 4, 8, 12 (Vary 0: it holds still) */
+        en_set(P_HITS, 100);
+        en_set(P_TRK(0, DP_GHITS), 4);
+        en_set(P_TRK(0, DP_GTURN), 0);
+        run(4.0f);
+        cap_n = 0;
+        run(16.0f);
+        LOCK_COUNT();
+        CHECK(c36 >= 28 && !c43 && !other, "locks: the generated ring plays on the note (%d, %d %d)", c36, c43, c38);
+        en_lock(LOCK_KEY(0, 4, DP_PITCH), 47);                    /* on the slot of the second hit */
+        cap_n = 0;
+        run(16.0f);
+        LOCK_COUNT();
+        CHECK(c43 >= 6 && c36 >= 18 && !other, "locks: generated, a lock on a step plays on the hit that lands there (%d, %d)", c36, c43);
+        en_set(P_TRK(0, DP_GTURN), 2);                            /* the ring turned: the hits are on 2, 6, 10, 14 */
+        run(4.0f);
+        cap_n = 0;
+        run(16.0f);
+        LOCK_COUNT();
+        CHECK(!c43 && c36 >= 28, "locks: generated, Lock follow Steps: a turn leaves the lock on its empty step (%d, %d)", c36, c43);
+        en_locks_clear();
+        en_lock(LOCK_KEY(0, 1, DP_PITCH), 47);                    /* the second hit (number 1) */
+        en_set(P_LKFOLLOW, 1);
+        run(4.0f);
+        cap_n = 0;
+        run(16.0f);
+        LOCK_COUNT();
+        CHECK(c43 >= 6 && c36 >= 18 && !other, "locks: generated, Lock follow Hits: the lock went with its hit through the turn (%d, %d)", c36, c43);
+        CHECK(en_drum_lockm[0] == (1u << 6), "locks: the screen's mask follows the hit (%x)", (unsigned)en_drum_lockm[0]);
+
+        /* Variety: the generator's own pitch, level, chance and decay for each hit; the player's locks win */
+        en_locks_clear();
+        en_set(P_LKFOLLOW, 0);
+        en_set(P_DVARIETY, 100);
+        run(4.0f);
+        cap_n = 0;
+        run(32.0f);
+        {
+            int first = -1, kinds = 0;
+            for (k = 0; k < cap_n; k++)
+                if (cap_note[k] != first && (first < 0 || cap_note[k] != cap_note[0])) {
+                    kinds++;
+                    first = cap_note[k];
+                }
+            CHECK(cap_n > 0 && kinds > 0, "variety: hits play (%d)", cap_n);
+        }
+        LOCK_COUNT();
+        CHECK(other + c43 + c38 > 0, "variety 100: the generator moves the hits' pitch (%d on the note of %d)", c36, cap_n);
+        for (k = 0; k < 16; k += 2)
+            en_lock(LOCK_KEY(0, k, DP_PITCH), 40);                  /* every hit's slot pinned to the track's own pitch */
+        cap_n = 0;
+        run(16.0f);
+        LOCK_COUNT();
+        CHECK(c36 >= 8 && !c43 && !c38 && !other, "variety: a pitch the player locked is not moved (%d, %d %d %d)", c36, c43, c38, other);
+        en_locks_clear();
+        en_set(P_DVARIETY, 0);
+        run(4.0f);
+        cap_n = 0;
+        run(16.0f);
+        LOCK_COUNT();
+        CHECK(c36 >= 28 && !c43 && !c38 && !other, "variety 0: the hits play on the note as before (%d, %d %d %d)", c36, c43, c38, other);
+        en_play(0);
+        run(10.0f);
+    }
+
     /* stop: the tails die away */
     for (i = 0; i < P_NPARAMS; i++)
         en_set(i, en_param_info(i)->def);

@@ -1,0 +1,101 @@
+# step locks: hold a step key on the Kit page and the Step pages show that step's own sound; a tap still cycles the step
+wait 300
+press SEQ
+release SEQ
+press SEL
+tap OCT+
+release SEL
+wait 100
+expect view 8
+# drawn patterns (Hits 0), track 1 a kick of 16 steps, empty
+midi BF 63 01
+midi BF 62 01
+midi BF 06 00
+midi BF 26 01
+midi BF 63 01
+midi BF 62 52
+midi BF 06 00
+midi BF 26 00
+wait 100
+expect par129 1
+expect par145 17
+# a tap: the step is a hit, again an accent, again off
+tapkey w2
+wait 100
+expect par145 21
+tapkey w2
+tapkey w2
+wait 100
+expect par145 17
+# a hold: the Step page, not a tap
+tapkey w2
+key w2 down
+wait 400
+expect view 16
+shot step.png
+# the pitch knob (K2): the lock starts a click from the track's own pitch; the step gets its hit
+expect par131 36
+turn K2 1
+wait 100
+expect nlocks 1
+expect lock65 37
+turn K2 3
+wait 100
+expect lock65 40
+key w2 up
+wait 200
+expect view 8
+expect par145 21
+expect nlocks 1
+# the step's lock is on step 2 of track 1: key = 2*32 + 1 = 65 (pitch); the page is gone, and the hold was not a tap
+# the sweep (37, then 38..40) is one undo step: EDIT + F3 takes it back to no lock (the hit came from the tap before); EDIT + G3 puts it back
+press EDIT
+tapkey w0
+release EDIT
+wait 100
+expect nlocks 0
+expect par145 21
+press EDIT
+tapkey w1
+release EDIT
+wait 100
+expect nlocks 1
+expect lock65 40
+expect par145 21
+# a step with a lock, tapped round to off, loses it
+tapkey w2
+tapkey w2
+wait 100
+expect par145 17
+expect nlocks 0
+# held with a second step: a knob sets both (steps 2 and 5), and a lock beyond the hold is not made on a step the track does not have
+key w2 down
+key w5 down
+wait 400
+expect view 16
+turn K3 2
+wait 100
+expect nlocks 2
+key w2 up
+key w5 up
+wait 200
+expect view 8
+expect nlocks 2
+# Step 2 and 3: SELECT while held moves along them; Track at the lowest place takes the lock away
+key w2 down
+wait 400
+turn SELECT 1
+expect view 17
+turn SELECT 1
+expect view 18
+turn SELECT -2
+expect view 16
+turn K1 1
+wait 100
+expect nlocks 3
+turn K1 -3
+wait 100
+expect nlocks 2
+key w2 up
+wait 100
+expect view 8
