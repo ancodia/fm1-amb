@@ -46,13 +46,9 @@ significant first. A count or index is two bytes, 7 bits each.
 | `07` VOICES | `07 KIND START(2)` | `07 KIND TOTAL(2) START(2) N`, then N names, each `LENGTH CHARS...`: the voice library's entries of a kind (0 pad, 1 bells, 2 bass, 3 drums) from START, at most 24 a frame. The library is the eight pieces' voices, the same sound once, and for the drums the six machines' stock voices first |
 | `08` VOICE | `08 KIND ENTRY(2) TRACK` | `08 KIND ENTRY(2) TRACK`: entry ENTRY of the library into the layer (kind 3: into the drum TRACK 0..5; its level, place, choke and pattern stay). GET the settings after |
 | `09` NAME | `09 PIECE` or `09 PIECE LENGTH CHARS...` | `09 PIECE LENGTH CHARS...`: the name of piece PIECE 0..7, after setting it when LENGTH and CHARS (0 to 11 printable ASCII characters) were sent; LENGTH 0 gives the piece its own name again. The names are saved with the project. Error 3: no such piece, or a character that is not text |
-| `0A` USOUNDS | `0A KIND` | `0A KIND N`, then N x `ID MACHINE LENGTH CHARS...`: the player's own sounds of the kind (protocol 4), in id order. They are the first entries of the library: the Nth is entry N-1 in VOICES and VOICE |
-| `0C` USAVE | `0C KIND TRACK ID LENGTH CHARS...` | `0C KIND ID`: the layer's sound as it is now (kind 3: the drum TRACK's, with its tone and crush) is kept in the device under the name (0 to 11 printable characters). ID 7F: as a new sound; else over that one. Error 4: no room (32 of a kind, 96 in all), 5: the flash did not take it. The sound stops for a moment while the flash is written |
-| `0D` UDEL | `0D KIND ID` | `0D KIND ID` |
-| `0E` UNAME | `0E KIND ID LENGTH CHARS...` | `0E KIND ID` |
-| `7F` | | `7F CODE`: 1 unknown command, 2 frame too short, 3 no such setting (or no such kind, entry or sound), 4 no room, 5 flash failed |
-
-A user sound is kept by setting number (a drum's as track 1's), so one saved now still loads after a later firmware adds settings (they take their defaults), and a drum's goes on any track. It lives in eight sectors of the data area (0xC0000..0xC7FFF) that the update leaves alone.
+| `0F` LOCKS | `0F` | `0F N(2) (KEY(2) VALUE(3)) x N`: the step locks of the piece playing, by key. The device also sends this frame on its own when the panel changes a lock or the piece changes (protocol 5) |
+| `10` LOCKSET | `10 N(2) (KEY(2) VALUE(3)) x N`, 64 at most | `0F ...` (all the locks, as LOCKS): each lock is set as the panel would, kept and marked unsaved. A VALUE of -32768 takes a lock away. A key or value out of range is left out (protocol 5) |
+| `7F` | | `7F CODE`: 1 unknown command, 2 frame too short, 3 no such setting (or no such kind or entry) |
 
 The editor reads INFO for every setting once, so a newer firmware with more settings needs no new editor. To read or write a
 piece, pick it by program change, then GET or SET. SET does not save. SAVE on the panel does, and so does the autosave, but only while the garden is resting and the pad has faded: while it plays, what you set from the computer is kept only until power-off unless you press SAVE.
@@ -94,6 +90,30 @@ browser (and **Record** saves it as a WAV); it offers to switch to USB only so t
 The notes of a DAW playing the pad, bells, bass or drums directly (planned: each layer a source, generated or MIDI).
 
 ## The settings
+
+## Step locks
+
+A step of a drum track can play with a sound of its own: hold a step key on the panel (or right-click it in the editor) and set what differs from the track. A lock is a key and a value.
+
+`KEY = TRACK << 9 | STEP << 5 | FIELD`, TRACK 0..5, STEP 0..15.
+
+| FIELD | the lock | VALUE |
+|---|---|---|
+| 0 | machine | the machine (0 Off .. 6 Noise) |
+| 1 | pitch | as the track's `pitch` |
+| 2 | follow chord | 0 or 1 |
+| 3 | decay | ms; -1 auto |
+| 4 | sweep | as the track's `sweep` |
+| 5 | sweep time | as the track's `sweep t` |
+| 6 | colour | 0..100 |
+| 7 | shape | 0..100 |
+| 8 | tone | -1 auto, 0..100 |
+| 24 | velocity | 1..100: how hard the step hits (instead of a hit's or an accent's) |
+| 25 | chance | 0..100: how likely the step is to play |
+
+A locked pitch also moves the MIDI note the step sends on channel 10, by the same distance. The locks belong to the piece and are saved with the project. A step turned off has none.
+
+With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the step: any hit that lands there plays with the lock. With `Lock follow` 1 (Hits), STEP is the hit's number in the ring before it is turned (0 is the first hit), so a lock stays with its hit when the pattern turns. `Variety` gives each generated hit a pitch, level, chance and decay of its own; a lock of yours wins over it.
 
 | # | Setting | Group | Range | Default | CC | NRPN |
 |---|---|---|---|---|---|---|
@@ -380,9 +400,46 @@ The notes of a DAW playing the pad, bells, bass or drums directly (planned: each
 | 280 | Stutter rate | Glitch | 0..3 | 0 | - | 2/24 |
 | 281 | Stutter build | Glitch | 0..16 | 6 | - | 2/25 |
 | 282 | Stutter step | Glitch | 0..40 | 12 | - | 2/26 |
-| 283 | Drum wait | Global | -1..32 | -1 (Auto) | - | 2/27 |
-| 284 | Drum stagger | Global | -1..8 | -1 (Auto) | - | 2/28 |
+| 283 | Drum wait | Global | -1..32 | -1 | - | 2/27 |
+| 284 | Drum stagger | Global | -1..8 | -1 | - | 2/28 |
 | 285 | Stutter pad | Glitch | 0..1 | 0 | - | 2/29 |
 | 286 | Stutter bells | Glitch | 0..1 | 0 | - | 2/30 |
 | 287 | Stutter bass | Glitch | 0..1 | 0 | - | 2/31 |
 | 288 | Stutter drums | Glitch | 0..63 | 63 | - | 2/32 |
+| 289 | Vowel from | Drums | 0..5 | 0 | - | 2/33 |
+| 290 | Vowel to | Drums | 0..5 | 3 | - | 2/34 |
+| 291 | Vibrato | Drums | 0..40 | 0 | - | 2/35 |
+| 292 | Vib rate | Drums | -1..100 | -1 | - | 2/36 |
+| 293 | Bass wave | Drums | 0..3 | 0 | - | 2/37 |
+| 294 | Bass cut | Drums | 0..100 | 100 | - | 2/38 |
+| 295 | Bass res | Drums | 0..100 | 0 | - | 2/39 |
+| 296 | Bass filt env | Drums | 0..100 | 0 | - | 2/40 |
+| 297 | Bass drive | Drums | 0..100 | 0 | - | 2/41 |
+| 298 | Bell op3 rat | Drums | 0..100 | 50 | - | 2/42 |
+| 299 | Bell op3 lvl | Drums | 0..100 | 0 | - | 2/43 |
+| 300 | Bell noise | Drums | 0..100 | 0 | - | 2/44 |
+| 301 | T1 filter | Drums | -100..100 | 0 | - | 2/45 |
+| 302 | T1 crush | Drums | 0..100 | 0 | - | 2/46 |
+| 303 | T2 filter | Drums | -100..100 | 0 | - | 2/47 |
+| 304 | T2 crush | Drums | 0..100 | 0 | - | 2/48 |
+| 305 | T3 filter | Drums | -100..100 | 0 | - | 2/49 |
+| 306 | T3 crush | Drums | 0..100 | 0 | - | 2/50 |
+| 307 | T4 filter | Drums | -100..100 | 0 | - | 2/51 |
+| 308 | T4 crush | Drums | 0..100 | 0 | - | 2/52 |
+| 309 | T5 filter | Drums | -100..100 | 0 | - | 2/53 |
+| 310 | T5 crush | Drums | 0..100 | 0 | - | 2/54 |
+| 311 | T6 filter | Drums | -100..100 | 0 | - | 2/55 |
+| 312 | T6 crush | Drums | 0..100 | 0 | - | 2/56 |
+| 313 | Lock follow | Drums | 0..1 | 0 | - | 2/57 |
+| 314 | Variety | Drums | 0..100 | 0 | - | 2/58 |
+| 315 | Autoplay | Global | 0..1 | 1 | - | 2/59 |
+| 316 | Bass mode | Bass | 0..3 | 0 | - | 2/60 |
+| 317 | Bass rate | Bass | 0..3 | 1 | - | 2/61 |
+| 318 | Bass shape | Bass | 0..3 | 0 | - | 2/62 |
+| 319 | Bass range | Bass | 1..3 | 1 | - | 2/63 |
+| 320 | Bass density | Bass | 0..100 | 50 | - | 2/64 |
+| 321 | Bass gate | Bass | 5..100 | 60 | - | 2/65 |
+| 322 | Bass gate var | Bass | 0..100 | 0 | - | 2/66 |
+| 323 | Bass timing | Bass | 0..40 | 0 | - | 2/67 |
+| 324 | Bass vel var | Bass | 0..100 | 0 | - | 2/68 |
+| 325 | Bass wander | Bass | 0..100 | 0 | - | 2/69 |

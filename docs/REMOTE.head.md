@@ -46,6 +46,8 @@ significant first. A count or index is two bytes, 7 bits each.
 | `07` VOICES | `07 KIND START(2)` | `07 KIND TOTAL(2) START(2) N`, then N names, each `LENGTH CHARS...`: the voice library's entries of a kind (0 pad, 1 bells, 2 bass, 3 drums) from START, at most 24 a frame. The library is the eight pieces' voices, the same sound once, and for the drums the six machines' stock voices first |
 | `08` VOICE | `08 KIND ENTRY(2) TRACK` | `08 KIND ENTRY(2) TRACK`: entry ENTRY of the library into the layer (kind 3: into the drum TRACK 0..5; its level, place, choke and pattern stay). GET the settings after |
 | `09` NAME | `09 PIECE` or `09 PIECE LENGTH CHARS...` | `09 PIECE LENGTH CHARS...`: the name of piece PIECE 0..7, after setting it when LENGTH and CHARS (0 to 11 printable ASCII characters) were sent; LENGTH 0 gives the piece its own name again. The names are saved with the project. Error 3: no such piece, or a character that is not text |
+| `0F` LOCKS | `0F` | `0F N(2) (KEY(2) VALUE(3)) x N`: the step locks of the piece playing, by key. The device also sends this frame on its own when the panel changes a lock or the piece changes (protocol 5) |
+| `10` LOCKSET | `10 N(2) (KEY(2) VALUE(3)) x N`, 64 at most | `0F ...` (all the locks, as LOCKS): each lock is set as the panel would, kept and marked unsaved. A VALUE of -32768 takes a lock away. A key or value out of range is left out (protocol 5) |
 | `7F` | | `7F CODE`: 1 unknown command, 2 frame too short, 3 no such setting (or no such kind or entry) |
 
 The editor reads INFO for every setting once, so a newer firmware with more settings needs no new editor. To read or write a
@@ -88,3 +90,27 @@ browser (and **Record** saves it as a WAV); it offers to switch to USB only so t
 The notes of a DAW playing the pad, bells, bass or drums directly (planned: each layer a source, generated or MIDI).
 
 ## The settings
+
+## Step locks
+
+A step of a drum track can play with a sound of its own: hold a step key on the panel (or right-click it in the editor) and set what differs from the track. A lock is a key and a value.
+
+`KEY = TRACK << 9 | STEP << 5 | FIELD`, TRACK 0..5, STEP 0..15.
+
+| FIELD | the lock | VALUE |
+|---|---|---|
+| 0 | machine | the machine (0 Off .. 6 Noise) |
+| 1 | pitch | as the track's `pitch` |
+| 2 | follow chord | 0 or 1 |
+| 3 | decay | ms; -1 auto |
+| 4 | sweep | as the track's `sweep` |
+| 5 | sweep time | as the track's `sweep t` |
+| 6 | colour | 0..100 |
+| 7 | shape | 0..100 |
+| 8 | tone | -1 auto, 0..100 |
+| 24 | velocity | 1..100: how hard the step hits (instead of a hit's or an accent's) |
+| 25 | chance | 0..100: how likely the step is to play |
+
+A locked pitch also moves the MIDI note the step sends on channel 10, by the same distance. The locks belong to the piece and are saved with the project. A step turned off has none.
+
+With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the step: any hit that lands there plays with the lock. With `Lock follow` 1 (Hits), STEP is the hit's number in the ring before it is turned (0 is the first hit), so a lock stays with its hit when the pattern turns. `Variety` gives each generated hit a pitch, level, chance and decay of its own; a lock of yours wins over it.

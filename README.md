@@ -46,7 +46,7 @@ installer can reach.
 | Hold **HOME**, turn **SELECT** | The tempo, from any page |
 | Hold **SAVE** 1.5 s, then press **SAVE** | Clear the piece (pad, bells and bass silent, no drum machines). Anything else cancels. Undoable |
 | Hold **OCT+ and OCT−** 5 s | Update mode |
-| Kit and Drum pages: the white keys | The 16 steps of the selected drum track (off, hit, accent) |
+| Kit and Drum pages: the white keys | The 16 steps of the selected drum track (a tap: off, hit, accent). **Hold** one: the Step pages, that step's own sound (machine, pitch, level, chance, decay ...) while you hold it |
 
 Undo keeps about 128 steps of what the panel and the editor change (a knob sweep is one step, as are a
 voice, new patterns, a scale key and a clear); MIDI control changes from a DAW are not kept, and a new
@@ -59,10 +59,10 @@ piece starts afresh.
 | Song | Key & Scale (key, scale, motion), Entry (fade in, drum wait, stagger), Chord weights (2), Rest chance |
 | Pad | Pad voice, Envelope, Choir (2), E-piano, Width & Range |
 | Bells | Bell voice, Strike, Humanize, Loop pan, pitch, index, decay, ratio, FM ratios (2) |
-| Bass | Bass voice, Shape + Send |
-| Drums | Kit (Track, Type, Voice, Hits), then Pattern, then Sound, Sound 2 and Mix (the track's, in the words of its machine); Groove |
+| Bass | Bass voice, Pattern (2: mode, rate, order, range, density, gate), Bass feel, Shape + Send |
+| Drums | Kit (Track, Type, Voice, Hits), then Pattern, then Sound, Sound 2 and Mix (the track's, in the words of its machine); Groove & locks (also Lock follow and Variety) |
 | FX | A list of effects: Delay, Reverb (2 pages), Tape, Echoplex, Glitch (2 pages) |
-| Setup | MIDI, MIDI in, Audio out |
+| Setup | MIDI, MIDI in, Audio & start (with Autoplay), Audio out |
 
 Every setting of the editor is on one page here, in the editor's own groups (a test checks that none is missing or twice). **FX** shows its effects as a list: turn SELECT to move the cursor, click SEL to go into the effect (Glitch is one of them), click twice to come back to the same row. The other pages leave FX with their buttons. On the **Kit** page, **Type**
 picks a kind of drum (Kick, Snare, Metal, FM, Tone, Noise, or All) and **Voice** then scrolls only the voices
@@ -74,6 +74,8 @@ of that kind.
   to a file. Rename the piece in the box beside the piece selector (up to 11 letters; saved with the project and
   shown on the FM-1). **Clear piece** is there too. It follows the piece you choose on the panel.
 - **Your own sounds:** save any layer's sound (or a drum track's) under a name from the editor; it joins the voice list on the panel and in the editor. New controls: pad vowels and vibrato, bass wave and filter, bell op 3 and strike noise, a drum track's tone and crush.
+- **Step locks:** hold a step to give it its own machine, pitch, level, chance and sound settings, saved with the piece, in generated patterns too (Lock follow, Variety); right-click a step in the editor (SysEx `LOCKS` / `LOCKSET`, protocol 5).
+- **Bass patterns:** the bass can be a drone, an arp, a pattern made from the seed, or a pulse, with rate, gate, timing, velocity and wander. **Autoplay** (Setup) chooses whether the FM-1 plays when it is switched on.
 - **Glitch:** a hold-to-stutter button (SEL + GLO) and Depth, Rate, Build-up and Velocity step, under FX on the panel; Glitch 2 picks the parts that stutter (pad, bells, bass, which drum tracks). A new piece's drums can be placed with Drum wait and Stagger (Song > Entry).
 - **Scope:** a faint trace of what is selected runs behind the screen: the layer on the Pad, Bells and Bass pages, the track on the drum pages, the whole mix on Song, FX and Setup.
 - **CLAP plug-in** (`plugin/`): every setting is a DAW parameter, and the editor is its fixed 960×640 window, over the

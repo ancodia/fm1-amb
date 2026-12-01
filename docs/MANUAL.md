@@ -161,7 +161,7 @@ AMB-1 grows four layers from one scale and one chord.
   them, 13, 17, 23 and 29 beats long. Each loop holds a few notes, so the loops slide against each
   other and the melody never quite repeats. Each loop has its own shade of bell, and now and then a
   note rings with its octave.
-- The **bass** plays the chord's root, low, soft and gliding, and sometimes leans on the fifth.
+- The **bass** plays the chord's root, low, soft and gliding, and sometimes leans on the fifth. It can also step: through the chord's tones (Arp), through a line made from the seed, or on the root alone (see Bass patterns below).
 - The **pulse** is a kit of up to six drum tracks, each a voice of a machine (kick, snare, metal, FM,
   tone or noise). Each piece starts with a kit of its own: the first is a soft thump tuned to the
   chord's root, a closed hi-hat and an open one. Each track plays its own Euclidean pattern, over its
@@ -286,6 +286,17 @@ steps through every page, one after the other.
 - **Glide** sets how slowly the bass slides to its next note, from a quick step to over a second.
 - **Fifth** sets how often the bass leans on the fifth, halfway through a chord.
 
+#### Bass patterns
+
+The bass is a drone by default: one note under each chord. SEL on the Bass page opens its menu, and the **Pattern** page there has **Mode**:
+
+- **Drone** is the bass above.
+- **Arp** steps through the chord's tones, from the root up. **Arp order** is up, down, up-down or random, and **Range** is how many octaves it covers. It starts again from the new root when the chord changes.
+- **Pattern** plays a line of 16 steps made from the seed: a Euclidean rhythm (**Density**: how many of the 16 steps play), the root on the one, and the fifth, third, octave, a step of the scale and the low root elsewhere. It follows the chord. New patterns (hold FX) make a new line, and **Vary** turns a note over now and then.
+- **Pulse** strikes the root on the same kind of rhythm, now and then an octave up.
+
+**Rate** is how often it steps: a quarter, an eighth, an eighth triplet (1/8T) or a sixteenth. **Gate** is how long each note lasts; at 100 the notes run together and **Glide** slides from one to the next. **Gate spread** varies the length. **Bass feel** makes the bass less exact: **Timing** (each note up to that many milliseconds late), **Velocity** (each note's level varies) and **Wander** (the chance a note strays: dropped, an octave off, or a neighbour in the scale). The drums' **Swing** moves the odd sixteenths. The bass's MIDI channel (3) sends each note with its length; played from MIDI in, the bass plays your notes, and guided, your note is the root the pattern is built on.
+
 ### SEQ: Drums
 
 ![The Drums page: LEVEL 40, HITS 35, SWING 50%, HATS 50](img/screen-pulse.png "The Pulse page")
@@ -340,6 +351,18 @@ The first press, while the patterns are generated, takes the patterns that are p
 drawn ones (for every track) and sets **Hits** to 0: the display says **Custom**, and what you draw is
 played as drawn. Raise Hits to go back to generated patterns, or hold FX for new ones. The drawn
 patterns are saved with the piece.
+
+#### Step locks
+
+A step can play with a sound of its own. **Hold a step key** for a third of a second and the **Step** pages open, for as long as you hold it. A quick press is still a tap (off, hit, accent).
+
+- **Step**: Machine, the pitch (the machine's own word for it), Level and Chance. **Step 2**: Decay, Colour, Shape and Sweep. **Step 3**: Sweep speed and Tone. SELECT moves between them while you hold. Only what the step's machine has is shown.
+- A knob at its lowest place says **Track**: the step plays as the track does. Turn it up and the lock starts a click from the track's own value. Turn it back down to Track to take the lock away.
+- Hold several steps and a knob sets them all. With drawn patterns, a lock on a step that is off turns it on, as a lock trig does. A step turned off by tapping loses its locks.
+- **Level** is how hard that step hits (instead of a hit's or an accent's). **Chance** is how likely it is to play. A locked pitch also moves the MIDI note the step sends.
+- A step with a lock has a dot over it on the Kit page. Locks are saved with the piece, UNDO and REDO cover them, and the editor shows them (right-click a step).
+- With generated patterns, holding a step does not turn them into drawn ones. **Locks follow** (the Step locks page under Drums) says where a lock sits: on **Steps**, the lock is on the step and plays on any hit that lands there; on **Hits**, it is on the hit and goes with it when the pattern turns. A rest has no hit to lock then ("NO HIT HERE"). Tapping a step with Hits above 0 draws the patterns, and the locks go to the steps their hits were on.
+- **Variety** (the same page) lets the generator give each hit its own pitch (steps of the scale), level, chance and decay, from the seed, so the same seed plays the same. It changes bar by bar with **Vary**. A lock of yours always wins. 0 plays the hits alike.
 
 #### Voices for the pad, bells and bass
 
@@ -456,6 +479,7 @@ The effects are a list on the screen. The Delay page's **Time** sets the tape lo
 - **Speaker** turns the FM-1's own speaker and headphones on or off. Off means the sound goes over
   USB only, and only while a computer has the FM-1; unplugged, the speaker plays again, so the FM-1
   is never left silent. (MIDI out is set from the editor.)
+- **Autoplay** (the Audio & start page, in the menu) is whether the FM-1 starts playing when it is switched on. On is how it has always been; Off waits for PLAY. It is the player's, not a piece's.
 - **Lights** has three settings. With On, the keys light the scale, and the unlit buttons glow
   dimly so you can find them on the black FM-1. With Keys, only the keys light. Off turns the
   lights off.
