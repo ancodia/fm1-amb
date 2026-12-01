@@ -2800,14 +2800,19 @@ static void speak_dump(void)
 }
 #endif
 
+/* Autoplay (a setting: on, the default, the FM-1 grows as soon as it is switched on) is for the power-up only: the screen starting again
+ * after a restore keeps what it had (app_init says a power-up is coming) */
+static uint8_t power_up = 1;
 void ui_init(void)
 {
+    const int go = en_playing || !power_up || proj.par[P_AUTOPLAY];
+    power_up = 0;
     memset(&ui, 0, sizeof ui);
     ui.touched = -1;
     lcd_fill(0, 0, 240, 240, K_BG);
-    if (!en_playing)
+    if (go && !en_playing)
         en_play(1);                              /* it grows from the start */
-    sp_tp.playing = 1;
+    sp_tp.playing = (uint8_t)go;
     sp_tp.play_t = plat_ms();
 }
 

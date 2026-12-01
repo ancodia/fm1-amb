@@ -2348,6 +2348,7 @@ void en_init(void)
     head2_v = 0.0f;
     echo_len = 0.0f;
     q_r = q_w = 0;
+    en_playing = 0;                              /* (a start from nothing: the simulator's reboot keeps RAM) */
     for (i = 0; i < NMOD; i++) {
         mod[i].v = mod[i].tgt = 0.0f;
         mod[i].left = 0;

@@ -16,6 +16,7 @@ void en_midi_out(uint32_t st, uint32_t d1, uint32_t d2) { plat_midi_out(st >> 4 
 void app_init(void)
 {
     en_init();
+    power_up = 1;                        /* (ui_init: Autoplay decides whether it plays) */
     project_load();                      /* defaults when nothing (or another format) is saved */
     project_apply();
 }
