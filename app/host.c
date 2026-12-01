@@ -90,6 +90,8 @@ int app_expect(const char *what, int *got)
         for (i = 0; i < EN_SCOPE_N; i++)
             g = (b[i] < 0 ? -b[i] : b[i]) > g ? (b[i] < 0 ? -b[i] : b[i]) : g;
     }
+    else if (!strcmp(what, "backdrop_n"))        /* the backdrop's clock: ticks while it moves, stands while it is still or off */
+        g = (int)mdl_n;
     else if (!strcmp(what, "menu_dups"))
         g = menu_audit(0);
     else if (!strcmp(what, "menu_missing"))

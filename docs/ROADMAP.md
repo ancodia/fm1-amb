@@ -3,6 +3,7 @@
 Branch `remote-control`. Everything in "Done" is built and tested on the host; "Tried on the FM-1" notes what has run on real hardware.
 
 ## Done
+- **The mandala and the dregan.dev look**: the screen, the web editor, the CLAP plug-in and the Android app share a deep-purple ground, a peach accent and a slowly evolving mandala (a port of the site's `mandala-bar.js`) behind everything; the layer colours moved onto its cyan-to-gold arc; the **Backdrop** setting (Moving, Still, Off; `web/editor/mandala.js`, `app/ui.c`). Screenshots of all of it come from `tools/gen_screenshots.sh`. Not yet tried on the FM-1 (the screen redraw costs about a tenth of the CPU while it moves: read `plat_render_peak_us` on Setup).
 - **Remote control**: CC, NRPN and SysEx over USB MIDI, the web editor (layers, cards, mixer), docs in `docs/REMOTE.md`. Tried on the FM-1: the first version.
 - **Dark screen, per-layer mutes, editor redesign.** Not yet tried on the FM-1.
 - **Drum kit**: six tracks, each a machine (kick, snare, metal, FM, tone, noise) with its own sound settings; generated or drawn patterns (1-16 steps a track, accents); six starting kits; a step-grid editor. Not yet tried on the FM-1 (CPU with six tracks is unmeasured).

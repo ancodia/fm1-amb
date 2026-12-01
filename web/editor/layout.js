@@ -54,6 +54,7 @@ export const FMT = {
   wave: (v) => ["Sine", "Triangle", "Saw", "Square"][v] ?? v,
   hz10: (v) => (v < 0 ? "Auto" : n1(v / 10, 1) + " Hz"),
   strate: (v) => ["Auto", "1/2", "1/3", "1/4"][v] ?? v,
+  backdrop: (v) => ["Moving", "Still", "Off"][v] ?? v,
   bmode: (v) => ["Drone", "Arp", "Pattern", "Pulse"][v] ?? v,
   brate: (v) => ["1/4", "1/8", "1/8T", "1/16"][v] ?? v,
   bshape: (v) => ["Up", "Down", "Up-down", "Random"][v] ?? v,
@@ -61,7 +62,7 @@ export const FMT = {
   steps: (v) => (v === 0 ? "At once" : v + (v === 1 ? " step" : " steps")),
 };
 // The settings whose choice is a short list, drawn as a select (not a slider): [fmt, values]
-export const CHOICE = { vowel: ["oo", "oh", "ah", "eh", "ee", "ih"], wave: ["Sine", "Triangle", "Saw", "Square"], strate: ["Auto", "1/2", "1/3", "1/4"], playin: ["Off", "Play", "Guide"], bmode: ["Drone", "Arp", "Pattern", "Pulse"], brate: ["1/4", "1/8", "1/8T", "1/16"], bshape: ["Up", "Down", "Up-down", "Random"], lkfollow: ["Steps", "Hits"], drumin: ["Off", "Play"], mode: MODES, root: NOTES, etime: ETIMES, chokes: ["None", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
+export const CHOICE = { vowel: ["oo", "oh", "ah", "eh", "ee", "ih"], wave: ["Sine", "Triangle", "Saw", "Square"], strate: ["Auto", "1/2", "1/3", "1/4"], playin: ["Off", "Play", "Guide"], backdrop: ["Moving", "Still", "Off"], bmode: ["Drone", "Arp", "Pattern", "Pulse"], brate: ["1/4", "1/8", "1/8T", "1/16"], bshape: ["Up", "Down", "Up-down", "Random"], lkfollow: ["Steps", "Hits"], drumin: ["Off", "Play"], mode: MODES, root: NOTES, etime: ETIMES, chokes: ["None", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
 // "Auto" (follow Size) is the setting's lowest value
 export const AUTO = new Set(["Echo fb", "Plate dec"]);
 
@@ -252,8 +253,9 @@ export const LAYERS = [
       c("Bells in", "Bells in", "playin", "Play: each note strikes a bell. Guide: held notes are the notes the bells choose from. Off: ignored."),
       c("Bass in", "Bass in", "playin", "Play: the bass plays your notes. Guide: your note is its root. Off: ignored."),
       c("Drums in", "Drums in", "drumin", "Play: a note matching a track's Note plays that track at your velocity. Off: ignored.")] },
-    { t: "Start-up", h: "", c: [
-      c("Autoplay", "Autoplay", "onoff", "Starts playing when the FM-1 is switched on. Off waits for PLAY.", { toggle: true })] },
+    { t: "Start-up & screen", h: "", c: [
+      c("Autoplay", "Autoplay", "onoff", "Starts playing when the FM-1 is switched on. Off waits for PLAY.", { toggle: true }),
+      c("Backdrop", "Backdrop", "backdrop", "The mandala behind the screen, here and on the FM-1. Moving drifts slowly; Still holds one picture (nothing redraws while idle); Off is a plain background.", { choice: true })] },
     { t: "Audio out", h: "The sound always goes over USB-C as a USB audio input.", c: [
       c("Audio out", "Output", "onoff", "USB only turns the speaker and headphones off while a computer is connected. Unplugged, the speaker plays again.", { toggle: true, names: ["Speaker + USB", "USB only"] }),
       c("USB audio", "USB audio", "onoff", "Stereo is the mix. Stems is 11 dry channels: pad, bells, bass and the six drum tracks. The FM-1 reconnects over USB when this changes.", { toggle: true, names: ["Stereo", "Stems (11 ch)"] })] },

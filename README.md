@@ -8,6 +8,10 @@ and a scale, take notes out, put them back, and let it grow.
 
 ![AMB-1's screen: the garden](docs/img/screen-garden.png) ![Voices](docs/img/screen-voices.png) ![Frozen](docs/img/screen-frozen.png)
 
+A deep-purple screen with a peach accent, and a slowly evolving mandala turning behind every page (the Backdrop setting turns it still or off). The editor wears the same look, in the browser, in the CLAP plug-in and in the Android app:
+
+![The editor on the Pad layer](docs/img/editor-pad.png)
+
 - **Try it in your browser** (no FM-1 needed): <https://charlesvestal.github.io/fm1-amb/emu/>
 - **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://charlesvestal.github.io/fm1-amb/install/>
 - **Read the manual**: <https://charlesvestal.github.io/fm1-amb/manual/> (source: [docs/MANUAL.md](docs/MANUAL.md))
@@ -102,6 +106,8 @@ sh tests/run_tests.sh                                  # the instrument, the app
 ./build.sh                                             # app/build/amb.fwsc
 python3 base/tools/fm1_install.py app/build/amb.fwsc   # install it over USB
 ```
+
+`tools/gen_screenshots.sh` remakes the docs' screenshots (the FM-1's screen from the simulator, the editor from headless Chromium; see [BUILDING.md](BUILDING.md)).
 
 `app/build/host/amb_host SCRIPT OUTDIR` runs the whole app on a computer from a script
 (`tests/scenarios/*.amb`), with audio and screenshots coming out. `./build.sh --web` builds the same code for the

@@ -443,3 +443,4 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 323 | Bass timing | Bass | 0..40 | 0 | - | 2/67 |
 | 324 | Bass vel var | Bass | 0..100 | 0 | - | 2/68 |
 | 325 | Bass wander | Bass | 0..100 | 0 | - | 2/69 |
+| 326 | Backdrop | Global | 0..2 | 0 | - | 2/70 |

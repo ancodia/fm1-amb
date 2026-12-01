@@ -91,7 +91,7 @@ class MainActivity : Activity() {
         web = WebView(this)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
-        web.setBackgroundColor(0xFF131616.toInt())
+        web.setBackgroundColor(0xFF1A1226.toInt())
         web.addJavascriptInterface(Bridge(), "AmbNative")
         web.addJavascriptInterface(Audio(), "AmbAudio")
         web.webViewClient = object : WebViewClient() {

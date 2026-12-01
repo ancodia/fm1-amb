@@ -96,7 +96,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"T4 filter", -100, 100, 0}, {"T4 crush", 0, 100, 0}, {"T5 filter", -100, 100, 0}, {"T5 crush", 0, 100, 0}, {"T6 filter", -100, 100, 0}, {"T6 crush", 0, 100, 0},
     {"Lock follow", 0, 1, 0}, {"Variety", 0, 100, 0}, {"Autoplay", 0, 1, 1},
     {"Bass mode", 0, 3, 0}, {"Bass rate", 0, 3, 1}, {"Bass shape", 0, 3, 0}, {"Bass range", 1, 3, 1}, {"Bass density", 0, 100, 50},
-    {"Bass gate", 5, 100, 60}, {"Bass gate var", 0, 100, 0}, {"Bass timing", 0, 40, 0}, {"Bass vel var", 0, 100, 0}, {"Bass wander", 0, 100, 0},
+    {"Bass gate", 5, 100, 60}, {"Bass gate var", 0, 100, 0}, {"Bass timing", 0, 40, 0}, {"Bass vel var", 0, 100, 0}, {"Bass wander", 0, 100, 0}, {"Backdrop", 0, 2, 0},
 };
 static const char *const MACHINE_NAME[DM_N] = {"Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"};
 const char *en_machine_name(int m) { return MACHINE_NAME[(unsigned)m < DM_N ? m : 0]; }
@@ -212,6 +212,8 @@ void en_param_text(int i, int v, char *b)
         s = "Auto";
     else if (i == P_AUTOPLAY)
         s = ONOFF[v ? 1 : 0];
+    else if (i == P_BACKDROP)
+        s = v == 2 ? "Off" : v == 1 ? "Still" : "Moving";
     else if (i == P_LKFOLLOW)
         s = v ? "Hits" : "Steps";
     else if (i == P_BMODE)

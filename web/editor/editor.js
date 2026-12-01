@@ -2,6 +2,7 @@
 // The editor's page: the layers and cards from layout.js, drawn from the device's own table; a change goes out as SysEx SET;
 // what the panel changes comes back and moves the controls. Pieces to and from JSON.
 import * as P from "./proto.js";
+import { startMandala, setBackdrop } from "./mandala.js";
 import { Sim, Native, App, connect, readTable, readValues } from "./device.js";
 import { Listener, NativeListener, STEM_CHANNELS } from "./listen.js";
 import { LAYERS, LOOPS, MUTES, LEVELS, FMT, CHOICE, others, KIT_NAMES } from "./layout.js";
@@ -72,6 +73,7 @@ function setValue(i, v, fromUser) {
   vals[i] = v;
   for (const f of refresh.get(i) || []) f(v);
   if (fromUser) { pending.set(i, v); if (!timer) timer = setTimeout(flush, 30); }
+  if (p.name === "Backdrop") setBackdrop(v);
   if (p.name === "USB audio") { listenUi(); if (fromUser) usbReenumerates(); }
 }
 const val = (name) => vals[by.get(name).i];
@@ -302,6 +304,7 @@ async function open(d) {
     table = await readTable(d, (k, n) => status(`Reading the settings… ${k}/${n}`));
     vals = await readValues(d, table.params.length, table.version);
     by = new Map(table.params.map((p) => [p.name, p]));
+    setBackdrop(vals[by.get("Backdrop")?.i] ?? 0);
     for (const p of table.params) p.fmt = "raw";
     d.table = table; d.ctlch = vals[by.get("Ctl chan")?.i] ?? 16;
     d.onEcho((i, v) => {
@@ -386,11 +389,11 @@ function inputList(list, id) {                    // the audio inputs, the chose
 // this and not some picture that happens to be in the same folder
 async function recordingTags(name) {
   const c = document.createElement("canvas"); c.width = c.height = 300;
-  const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 300, 300); g.addColorStop(0, "#16201f"); g.addColorStop(1, "#0b0f0f");
-  x.fillStyle = g; x.fillRect(0, 0, 300, 300); x.strokeStyle = "#7fd0c4"; x.lineWidth = 2;
+  const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 300, 300); g.addColorStop(0, "#251a33"); g.addColorStop(1, "#1a1226");
+  x.fillStyle = g; x.fillRect(0, 0, 300, 300); x.strokeStyle = "#f08f6a"; x.lineWidth = 2;
   [40, 80, 120].forEach((r, k) => { x.globalAlpha = 1 - k * 0.28; x.beginPath(); x.arc(150, 130, r, 0, 7); x.stroke(); }); x.globalAlpha = 1;
-  x.fillStyle = "#e8eeee"; x.textAlign = "center"; x.font = "600 26px sans-serif"; x.fillText(name.slice(0, 24), 150, 270);
-  x.fillStyle = "#7fd0c4"; x.font = "14px sans-serif"; x.fillText("AMB-1", 150, 288);
+  x.fillStyle = "#f3eefa"; x.textAlign = "center"; x.font = "600 26px sans-serif"; x.fillText(name.slice(0, 24), 150, 270);
+  x.fillStyle = "#f08f6a"; x.font = "14px sans-serif"; x.fillText("AMB-1", 150, 288);
   const blob = await new Promise((res) => c.toBlob(res, "image/png"));
   return { title: name, artist: "AMB-1", date: new Date().toISOString().slice(0, 10), software: "AMB-1 editor", cover: blob ? new Uint8Array(await blob.arrayBuffer()) : null };
 }
@@ -508,3 +511,4 @@ if (qs.has("sim")) {
   const tryOpen = async () => { if (table) return; await open(new Native()); if (!table) setTimeout(tryOpen, 2000); };
   tryOpen();
 }
+startMandala(document.querySelector(".mandala"));

@@ -116,25 +116,29 @@ static const char *const KNOB_HINT[V_NHAND][4] = {
     {0, 0, 0, 0},
 };
 
-/* the screen's colours: dark, for a dim room and a glance that does not glare. Near-black paper, light ink; the layers keep
- * the hues of the cover of Ambient 1: Music for Airports (1978): the pad's greens, the bells' river, the bass in ochre,
- * the pulse in sand. Each layer has a dark tint for the shapes at rest, and the layer's own colour for the ones that sound. */
-#define K_BG RGB(13, 15, 16)
-#define K_PANEL RGB(27, 31, 31)
-#define K_LINE RGB(48, 56, 52)
-#define K_DIM RGB(128, 134, 118)
-#define K_TEXT RGB(222, 224, 206)
-#define K_ACC RGB(94, 182, 176)          /* the accent: the page, the knob being turned, a message's word */
-#define K_BELL RGB(96, 176, 170)
-#define K_BELL_T RGB(26, 50, 48)
-#define K_PAD RGB(142, 184, 84)
-#define K_PAD_T RGB(34, 46, 24)
-#define K_PULSE RGB(214, 190, 132)
-#define K_PULSE_T RGB(52, 46, 30)
-#define K_BASS RGB(196, 168, 74)
-#define K_BASS_T RGB(48, 42, 20)
-#define K_FROST RGB(96, 172, 204)
-#define K_FROST_T RGB(24, 44, 52)
+/* the screen's colours: dark, for a dim room and a glance that does not glare. Deep purple paper, light ink, a peach accent (the
+ * dregan.dev palette); the layers sit on the same cyan-to-gold arc as the backdrop's mandala (no greens): the bells cyan, the space
+ * blue, the pad magenta, the bass amber, the pulse sand. Each layer has a dark tint for the shapes at rest, and the layer's own
+ * colour for the ones that sound. */
+#define BG_R 26                          /* the ground, as 8-bit channels (the backdrop blends toward it) */
+#define BG_G 18
+#define BG_B 38
+#define K_BG RGB(BG_R, BG_G, BG_B)
+#define K_PANEL RGB(37, 26, 51)
+#define K_LINE RGB(58, 47, 77)
+#define K_DIM RGB(166, 150, 189)
+#define K_TEXT RGB(243, 238, 250)
+#define K_ACC RGB(240, 143, 106)         /* the accent: the page, the knob being turned, a message's word */
+#define K_BELL RGB(79, 198, 214)
+#define K_BELL_T RGB(37, 54, 73)
+#define K_PAD RGB(216, 120, 200)
+#define K_PAD_T RGB(64, 38, 70)
+#define K_PULSE RGB(232, 208, 128)
+#define K_PULSE_T RGB(67, 56, 56)
+#define K_BASS RGB(232, 160, 74)
+#define K_BASS_T RGB(67, 46, 45)
+#define K_FROST RGB(90, 154, 232)
+#define K_FROST_T RGB(39, 45, 77)
 
 static struct {
     uint8_t view;
@@ -1598,6 +1602,186 @@ static uint16_t mix(uint16_t a, uint16_t b, int t)   /* t 0..16: a -> b */
 }
 static int q16(float x) { return x <= 0.0f ? 0 : x >= 1.0f ? 16 : (int)(x * 16.0f + 0.5f); }
 
+/* a panel over the backdrop: the colour at a/16 over what is there (cv_round's shape) */
+#define PANEL_A 13
+static void rect_a(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, uint32_t a)
+{
+    int32_t i, j;
+    for (j = y; j < y + h; j++)
+        for (i = x; i < x + w; i++)
+            px_blend(i, j, c, a);
+}
+static void round_a(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c, uint32_t a)
+{
+    static const uint8_t IN[7][6] = {{0}, {1}, {1, 0}, {2, 1, 0}, {2, 1, 0, 0}, {3, 2, 1, 0, 0}, {4, 2, 1, 1, 0, 0}};
+    int32_t j;
+    if (r > 6)
+        r = 6;
+    if (r > h / 2)
+        r = h / 2;
+    rect_a(x, y + r, w, h - 2 * r, c, a);
+    for (j = 0; j < r; j++) {
+        int32_t d = IN[r][j];
+        rect_a(x + d, y + j, w - 2 * d, 1, c, a);
+        rect_a(x + d, y + h - 1 - j, w - 2 * d, 1, c, a);
+    }
+}
+
+/* ---- the backdrop: the dregan.dev mandala behind every screen ----------------------------------------------------------
+ * A port of mandala-bar.js (the site's music page): 42 nested rings, each 0.86 of the one outside, turned a little more than
+ * the last; the inner ones sharp hexagons, the outer ones petals that breathe; the colour drifts across a green-free arc.
+ * It is not drawn as paths but found for each pixel (no frame buffer to spare): from a pixel's angle and distance, which ring
+ * band it is in, and how near the band's edges (the rings' lines). A quadratic petal is the hexagon's side with a bulge
+ * 2u(1-u) times how far the control point is out. Done a 2 by 2 block at a time, once every 96 ms, with the three bands of
+ * the screen in one frame (the main one only ever draws every third frame). Backdrop: 0 moving, 1 still, 2 off. */
+#define MDL_RINGS 42
+#define MDL_BLK 2                                /* a sample covers this many pixels each way */
+#define MDL_GAIN 0.42f                           /* how much of the site's colour: the text is on top of it */
+static const float MDL_HEX[17] = {1.000000f, 0.965606f, 0.937379f, 0.914561f, 0.896575f, 0.882992f, 0.873498f, 0.867884f, 0.866025f, 0.867884f, 0.873498f, 0.882992f, 0.896575f, 0.914561f, 0.937379f, 0.965606f, 1.000000f};
+static float mdl_t = 20.0f;                      /* seconds of drift (kept while still, so it resumes where it was) */
+static uint32_t mdl_n, mdl_ms, mdl_prep_n = 0xFFFFFFFFu;
+static float mdl_cx, mdl_cy, mdl_r0, mdl_rot[MDL_RINGS], mdl_rad[MDL_RINGS];
+static int16_t mdl_k[MDL_RINGS][6];              /* Q12: how far each vertex's petal control point is out past the straight side */
+static uint16_t mdl_fill[MDL_RINGS], mdl_line[MDL_RINGS];
+
+/* hue (degrees), saturation and lightness (0..1) over K_BG at alpha a: an RGB565 colour */
+static uint16_t mdl_col(float hue, float s, float l, float a)
+{
+    float c = (1.0f - fm_fabsf(2.0f * l - 1.0f)) * s, h6 = hue * (1.0f / 60.0f), m = l - c * 0.5f, x, rgb[3];
+    int hi = (int)h6 % 6, k;
+    x = c * (1.0f - fm_fabsf(h6 - 2.0f * fm_floorf(h6 * 0.5f) - 1.0f));
+    rgb[0] = hi == 0 || hi == 5 ? c : hi == 1 || hi == 4 ? x : 0.0f;
+    rgb[1] = hi == 1 || hi == 2 ? c : hi == 0 || hi == 3 ? x : 0.0f;
+    rgb[2] = hi == 3 || hi == 4 ? c : hi == 2 || hi == 5 ? x : 0.0f;
+    for (k = 0; k < 3; k++) {
+        static const uint8_t BGC[3] = {BG_R, BG_G, BG_B};
+        float v = (rgb[k] + m) * 255.0f;
+        rgb[k] = (float)BGC[k] + (v - (float)BGC[k]) * a;
+    }
+    return RGB((int)rgb[0], (int)rgb[1], (int)rgb[2]);
+}
+
+/* the rings for time t: each one's size, turn, petals and colours (42 of them a tick) */
+static void mdl_prep(float t)
+{
+    const float sharp = 0.8660254f, petal = 1.45f, twist = 0.15f + 0.1f * fm_sinf(t * 0.2f);
+    float r = 480.0f;
+    int i, v;
+    mdl_cx = 120.0f + 48.0f * fm_sinf(t * 0.13f);
+    mdl_cy = 120.0f + 48.0f * fm_cosf(t * 0.09f);
+    mdl_r0 = r;
+    for (i = 0; i < MDL_RINGS; i++) {
+        float frac = 1.0f - (float)i / (float)(MDL_RINGS - 1), fe = frac * frac, cf = sharp + fe * (petal - sharp);
+        float rot = (float)i * twist + t * 0.05f, hp = (float)i * 0.20f + t * 0.15f;
+        float hue = 185.0f + (1.0f - fm_cosf(hp)) * 0.5f * 240.0f, fade = 1.0f - frac * 0.85f;
+        if (hue >= 360.0f)
+            hue -= 360.0f;
+        mdl_rad[i] = r;
+        r *= 0.86f;
+        rot *= 1.0f / FM_TWO_PI;
+        mdl_rot[i] = rot - fm_floorf(rot);
+        for (v = 0; v < 6; v++) {
+            float e = cf * (1.0f + fe * 0.35f * fm_sinf(t * 1.2f + (float)i * 0.5f + (float)v * 1.7f)) - sharp;
+            mdl_k[i][v] = (int16_t)(e * 4096.0f);
+        }
+        mdl_fill[i] = mdl_col(hue, 0.85f, 0.55f, 0.22f * fade * MDL_GAIN * 1.6f);
+        mdl_line[i] = mdl_col(hue, 0.90f, 0.60f, fade * MDL_GAIN);
+    }
+}
+
+/* ring i's edge at angle tt (turns): the hexagon's side out to the vertices, and the petal's bulge */
+static float mdl_rho(int i, float tt)
+{
+    float a = (tt - mdl_rot[i] + 1.0f) * 6.0f, fl = fm_floorf(a), u = a - fl, g = u * 16.0f, fr;
+    int v = (int)fl, k = (int)g;
+    if (v >= 6)
+        v -= 6;
+    fr = g - (float)k;
+    return mdl_rad[i] * (MDL_HEX[k] + (MDL_HEX[k + 1] - MDL_HEX[k]) * fr + 2.0f * u * (1.0f - u) * ((float)mdl_k[i][v] * (1.0f / 4096.0f)));
+}
+
+/* the colour at a point (dx, dy from the pattern's centre) */
+static uint16_t mdl_at(float dx, float dy)
+{
+    float r2 = dx * dx + dy * dy, r, tt, f, ro, ri;
+    int i, n;
+    if (r2 < 4.0f)
+        return mdl_fill[MDL_RINGS - 2];
+    r = fm_sqrtf(r2);
+    tt = turns(dy, dx);
+    f = fm_log2f(mdl_r0 / r) * 4.596f;           /* about which ring (log of 0.86 per ring) */
+    i = f <= 0.0f ? 0 : (int)f;
+    if (i > MDL_RINGS - 2)
+        i = MDL_RINGS - 2;
+    ro = mdl_rho(i, tt);
+    ri = mdl_rho(i + 1, tt);
+    for (n = 0; n < 3; n++) {                    /* the estimate is a ring out at most: settle on the band the point is in */
+        if (r > ro) {
+            if (!i)
+                return K_BG;
+            i--;
+            ri = ro;
+            ro = mdl_rho(i, tt);
+        } else if (r <= ri) {
+            if (i >= MDL_RINGS - 2)
+                return mdl_fill[i];
+            i++;
+            ro = ri;
+            ri = mdl_rho(i + 1, tt);
+        } else {
+            break;
+        }
+    }
+    {   /* its band's tint, and the line of the nearer edge */
+        float d0 = ro - r, d1 = r - ri, d = d0 < d1 ? d0 : d1, cov = 1.0f - d * 0.55f;
+        if (cov <= 0.0f)
+            return mdl_fill[i];
+        return mix(mdl_fill[i], mdl_line[d0 < d1 ? i : i + 1], (int)(cov * 16.0f + 0.5f));
+    }
+}
+
+/* every third frame: the clock (it stands still when Backdrop is Still or Off), and the rings for it */
+static void mdl_step(void)
+{
+    const uint32_t now = plat_ms();
+    if (proj.par[P_BACKDROP] == 0) {
+        if (now - mdl_ms >= 80u) {
+            mdl_t += (float)(now - mdl_ms) * 0.001f;
+            mdl_ms = now;
+            mdl_n++;
+        }
+    } else {
+        mdl_ms = now;
+    }
+    if (proj.par[P_BACKDROP] != 2 && mdl_prep_n != mdl_n) {
+        mdl_prep_n = mdl_n;
+        mdl_prep(mdl_t);
+    }
+}
+
+/* a band's canvas (rows y0 .. y0+h-1 of the screen) cleared to the backdrop */
+static void cv_backdrop(uint32_t w, uint32_t h, int32_t y0)
+{
+    uint32_t x, y;
+    cv_begin(w, h, K_BG);
+    if (proj.par[P_BACKDROP] == 2)
+        return;
+    if (mdl_prep_n == 0xFFFFFFFFu) {             /* (nothing drawn yet: the first frame is a still one) */
+        mdl_prep_n = mdl_n;
+        mdl_prep(mdl_t);
+    }
+    for (y = 0; y < h; y += MDL_BLK) {
+        const float dy = (float)(y0 + (int32_t)y) + (float)MDL_BLK * 0.5f - mdl_cy;
+        for (x = 0; x < w; x += MDL_BLK) {
+            const uint16_t c = swap16(mdl_at((float)x + (float)MDL_BLK * 0.5f - mdl_cx, dy));
+            uint32_t j, i;
+            for (j = 0; j < MDL_BLK && y + j < h; j++)
+                for (i = 0; i < MDL_BLK && x + i < w; i++)
+                    cv_px[(y + j) * w + x + i] = c;
+        }
+    }
+}
+
 static void tag(int32_t *x, const char *s, uint16_t bg, uint16_t fg)
 {
     int32_t w = text_w(&FONT_XS, s) + 10;
@@ -1652,6 +1836,7 @@ static void draw_header(void)
                            en_playing | ui.dirty << 4 | (uint32_t)msg << 5 | (uint32_t)en_ext << 6 | (uint32_t)proj.par[P_MODE] << 8),
                       (uint32_t)proj.par[P_TEMPO] | (ui.view == V_SETUP ? plat_cpu_pct() << 8 : 0u) | (uint32_t)(en_ext_bpm & 0x1FFu) << 14 |
                       (uint32_t)(batt() + 1) << 24 | (uint32_t)app_spk_mute << 23 | (uint32_t)(en_own != 0) << 22);
+    h = hash(h, mdl_n << 2 | (uint32_t)proj.par[P_BACKDROP]);
     if (msg)
         h = hash(hash(h, (uint32_t)ui.msg[0][0] << 8 | ui.msg[0][1]), ui.msg_until);
     if (en_playing)
@@ -1659,7 +1844,7 @@ static void draw_header(void)
     if (h == ui.sig[0])
         return;
     ui.sig[0] = h;
-    cv_begin(240, HDR_H, K_BG);
+    cv_backdrop(240, HDR_H, 0);
     if (msg) {
         int32_t x = cv_text(10, 6, &FONT_B, ui.msg[0], K_TEXT);
         cv_text(x + 8, 6, &FONT_B, ui.msg[1], K_ACC);
@@ -1877,7 +2062,7 @@ static void draw_help(void)
 {
     const char *l[HELP_LINES];
     int n = help_lines(ui.help - 1, l), k;
-    cv_round(16, 14, 208, 116, 6, K_PANEL);
+    round_a(16, 14, 208, 116, 6, K_PANEL, 15);
     cv_round(16, 14, 208, 26, 6, K_TEXT);
     cv_rect(16, 34, 208, 6, K_TEXT);
     text_c(120, 18, &FONT_B, BTN_LABEL[ui.help - 1], K_BG);
@@ -1897,7 +2082,7 @@ static void draw_kit(void)
         int32_t x, s, lv;
         const int mut = proj.par[P_DMUTE + d];
         if (sel)
-            cv_round(2, y - 1, 236, 19, 5, K_PANEL);
+            round_a(2, y - 1, 236, 19, 5, K_PANEL, PANEL_A);
         cv_text(10, y + 1, &FONT_S, n, sel ? K_ACC : ink);
         cv_text(26, y + 1, &FONT_S, on ? en_machine_name(proj.par[P_TRK(d, DP_MACH)]) : "off", ink);
         if (!on)
@@ -2000,7 +2185,7 @@ static void draw_voice_list(int k)
                 continue;
         }
         if (r == 0) {
-            cv_round(4, y - 2, 232, 22, 6, K_PANEL);
+            round_a(4, y - 2, 232, 22, 6, K_PANEL, PANEL_A);
             cv_text(12, y, &FONT_B, t, K_ACC);
         } else {
             cv_text(14, y + 1, &FONT_S, t, K_DIM);
@@ -2112,7 +2297,7 @@ static void draw_fx_list(void)                   /* FX: the effects as rows, the
         const char *nm = view_name(list_nth(ui.view, r));
         if (r == ui.lcur) {
             int j;
-            cv_round(8, y, 224, 23, 6, K_PANEL);
+            round_a(8, y, 224, 23, 6, K_PANEL, PANEL_A);
             cv_text(18, y + 3, &FONT_B, nm, K_ACC);
             for (j = 0; j < 5; j++)               /* a chevron: the row opens */
                 cv_rect(212 + j, y + 6 + j, 1, 11 - 2 * j, K_ACC);
@@ -2129,10 +2314,10 @@ static void draw_main(void)
     if (ui.frame % 3u)                           /* the garden moves slowly: 20 frames a second is plenty */
         return;
     if (ui.help) {
-        h = hash(0x48454C50u, ui.help);
+        h = hash(hash(0x48454C50u, ui.help), mdl_n << 2 | (uint32_t)proj.par[P_BACKDROP]);
         if (h != ui.sig[1]) {
             ui.sig[1] = h;
-            cv_begin(240, MAIN_H, K_BG);
+            cv_backdrop(240, MAIN_H, MAIN_Y);
             draw_help();
             cv_blit(0, MAIN_Y);
         }
@@ -2156,6 +2341,7 @@ static void draw_main(void)
         h = hash(h, en_drum_len[i] | (uint32_t)proj.par[P_TRK(i, DP_MACH)] << 8 | (uint32_t)en_drum_lockm[i] << 16);
     }
     h = hash(h, ui.lcur | (uint32_t)ui.step_held << 8 | (uint32_t)ui.step_open << 24);
+    h = hash(h, mdl_n << 2 | (uint32_t)proj.par[P_BACKDROP]);
     if (ui.scope_live || en_playing)             /* a moving trace: a picture each time (20 a second) */
         h = hash(h, ui.frame);
     h = hash(h, (uint32_t)(en_drift * 40.0f) | (uint32_t)q16(en_pad_level) << 8 | (uint32_t)q16(en_bass_level) << 13);
@@ -2172,7 +2358,7 @@ static void draw_main(void)
     if (h == ui.sig[1])
         return;
     ui.sig[1] = h;
-    cv_begin(240, MAIN_H, K_BG);
+    cv_backdrop(240, MAIN_H, MAIN_Y);
     draw_scope();
     {
         const int tk = ui.touched >= 0 && plat_ms() < ui.touch_until ? ui.touched : -1;
@@ -2233,10 +2419,11 @@ static void draw_knobs(void)
     for (i = 0; i < 4; i++)
         h = hash(h, (uint32_t)knob_get(view_knob(ui.view, i)));
     h = hash(h, (uint32_t)now_touch | (uint32_t)ui.step_held << 1 | (uint32_t)ui.track << 20);
+    h = hash(h, mdl_n << 2 | (uint32_t)proj.par[P_BACKDROP]);
     if (h == ui.sig[2])
         return;
     ui.sig[2] = h;
-    cv_begin(240, KNB_H, K_BG);
+    cv_backdrop(240, KNB_H, KNB_Y);
     {   /* the rule; at its right end, where you are: the page, then the dots */
         char t[20];
         int k, n = 0, at = 0;
@@ -2264,7 +2451,7 @@ static void draw_knobs(void)
         if (i)
             cv_rect(x, 16, 1, 46, K_LINE);
         if (hot)
-            cv_round(x + 3, 11, 54, 57, 6, K_PANEL);
+            round_a(x + 3, 11, 54, 57, 6, K_PANEL, PANEL_A);
         knob_range(k, &lo, &hi);
         v = knob_get(k);
         caps(t, view_label(ui.view, i), sizeof t);
@@ -2863,6 +3050,8 @@ void ui_frame(void)
     speak();
     ann_tick(plat_ms());
     ui.frame++;
+    if (!(ui.frame % 3u))
+        mdl_step();                              /* (the next frame draws the main band: all three move together) */
 }
 
 void ui_input_only(void) { input(); }

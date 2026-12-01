@@ -1,0 +1,35 @@
+# Backdrop (setting 326, global): the mandala behind every screen. 0 moving (the default), 1 still, 2 off.
+wait 1500
+expect par326 0
+wait 1000
+expect backdrop_n >10
+shot backdrop_moving_a.png
+# moving: the clock runs
+wait 2000
+shot backdrop_moving_b.png
+tap ENV
+wait 300
+shot backdrop_pad.png
+tap FX
+wait 300
+shot backdrop_fx.png
+# still: the clock stands (and nothing redraws for it)
+sysex F0 7D 41 04 00 01 02 46 40 00 01 F7
+wait 300
+expect par326 1
+wait 3000
+shot backdrop_still.png
+sysex F0 7D 41 04 00 01 02 46 40 00 02 F7
+wait 300
+expect par326 2
+shot backdrop_off.png
+# saved with the device, not the piece: it survives a restart and a piece change
+tap SAVE
+reboot
+wait 500
+expect par326 2
+turn PRESET 2
+expect par326 2
+sysex F0 7D 41 04 00 01 02 46 40 00 00 F7
+wait 300
+expect par326 0

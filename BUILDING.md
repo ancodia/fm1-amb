@@ -61,6 +61,12 @@ builds in Node; and the whole app in the simulator (`tests/scenarios/*.amb`: the
 help cards, the screen reader, an AMB-1 0.9 project carried over), with audio and screenshots in
 `app/build/scenarios/`.
 
+Screenshots: the simulator writes one wherever a scenario says `shot FILE.png`, and `tools/gen_screenshots.sh` makes
+every image of the docs from the code: the FM-1's screens (the scenarios, through `amb_host`) and the editor (headless
+Chromium on `web/editor` with `?sim`, a simulated device, at a desktop and a phone size). The CLAP plug-in and the
+Android app show the same editor files in a web view, so those pictures are theirs too; what is only theirs (the
+DAW's window, Android's bars) is looked at by hand. Needs `PYTHON` with Pillow, and Chromium for the editor.
+
 `app/build/host/amb_host SCRIPT OUTDIR` runs one script. The commands are listed at the top of
 `base/host/plat_host.c`, and AMB-1's own checks and commands at the top of `app/host.c`.
 

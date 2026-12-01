@@ -479,6 +479,7 @@ The effects are a list on the screen. The Delay page's **Time** sets the tape lo
 - **Speaker** turns the FM-1's own speaker and headphones on or off. Off means the sound goes over
   USB only, and only while a computer has the FM-1; unplugged, the speaker plays again, so the FM-1
   is never left silent. (MIDI out is set from the editor.)
+- **Backdrop** (the Audio & start page, in the menu) is the slowly turning mandala behind every screen: *Moving* (the default), *Still* (one picture, and the screen only redraws when something changes) or *Off* (a plain purple ground). It is the player's, not a piece's, and the editor's background follows it.
 - **Autoplay** (the Audio & start page, in the menu) is whether the FM-1 starts playing when it is switched on. On is how it has always been; Off waits for PLAY. It is the player's, not a piece's.
 - **Lights** has three settings. With On, the keys light the scale, and the unlit buttons glow
   dimly so you can find them on the black FM-1. With Keys, only the keys light. Off turns the

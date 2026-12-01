@@ -110,6 +110,7 @@ enum {
     P_BMODE, P_BRATE, P_BSHAPE, P_BRANGE, P_BDENS,    /* the bass: 0 drone, 1 arp, 2 pattern, 3 pulse; its rate (1/4, 1/8, 1/8T, 1/16), the arp's order (up, down, up-down, random), its octaves, the density of pattern and pulse (%) */
     P_BGATE, P_BGSPR,                                 /* the bass notes' length (% of the step, 100 legato) and how much it varies (%) */
     P_BHTIME, P_BHVEL, P_BWANDER,                     /* humanise: notes up to N ms late, levels varied (%), the chance a note strays (skipped, an octave off, a neighbour) (%) */
+    P_BACKDROP,                                       /* the screen's mandala behind everything: 0 moving, 1 still, 2 off; global */
     P_NPARAMS
 };
 /* a drum track's settings (offsets from its first), and what each means by machine (editor: web/editor/kit.js) */
