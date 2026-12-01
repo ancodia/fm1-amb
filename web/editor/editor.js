@@ -359,7 +359,7 @@ function rail() {
 $("#connect").innerHTML = icon("plug", 18) + "Connect FM-1";
 for (const [id, ic, t] of [["save", "save", "Save piece"], ["loadb", "load", "Load piece"], ["reset", "reset", "Clear piece"]]) { $("#" + id).innerHTML = icon(ic, 16) + `<span class="t">${t}</span>`; $("#" + id).title = t; }
 $("#connect").onclick = async () => { try { const d = await connect(); showEmu(false); await open(d); } catch (e) { status(e.message, true); } };   // a real FM-1: no emulator beside it
-$("#sim").onclick = async () => { showEmu(true); pressOn(); const t = await (await fetch("params.json")).json(); const d = new Sim(t); window.sim = d; await open(d); startTwin({ mute: false, back: true }); };
+$("#sim").onclick = async () => { showEmu(true); const t = await (await fetch("params.json")).json(); const d = new Sim(t); window.sim = d; await open(d); await pressOn(); startTwin({ mute: false, back: true }); };
 
 // ---- the emulated FM-1 (emu/: the firmware itself in the browser; tools/build_pages.sh). A tile of the body on the hosted editor, the right half
 // (above the cards on a narrow window). The editor never waits for it: "Try without a device" opens the table-only Sim at once and the emulator is
@@ -374,10 +374,15 @@ function showEmu(on) {                                     // the tile is only f
   document.body.classList.toggle("emu", on); $("#emu").hidden = !on;
   if (on) { if (!wide()) foldEmu(true); return; }
   twin?.stop(); twin = null;
+  if (!emuLoaded) return;
   try { const d = $("#emuf").contentDocument, m = d.getElementById("mute"); if (d.getElementById("start").hidden && m.getAttribute("aria-pressed") !== "true") m.click(); } catch (_) {}
 }
-function pressOn() {                                        // the click that connects also switches the emulator on (a user gesture reaches its frame)
-  try { const d = $("#emuf").contentDocument; if (emuAcc && d && !d.getElementById("start").hidden) d.getElementById("go").click(); } catch (_) {}
+let emuLoaded = null;
+function loadEmu() {                                        // the emulator's page loads once the tile is on screen: it sizes its controls' hit areas when it loads, and in a hidden frame (the body is hidden until a device is open) they come out 0x0 (not clickable)
+  return emuLoaded ||= new Promise((res) => { const fr = $("#emuf"); fr.addEventListener("load", () => res(), { once: true }); fr.src = "emu/"; });
+}
+async function pressOn() {                                  // the click that starts Try also switches the emulator on (the page's user activation reaches its frame)
+  try { await loadEmu(); const d = $("#emuf").contentDocument; if (emuAcc && d && !d.getElementById("start").hidden) d.getElementById("go").click(); } catch (_) {}
 }
 async function initEmulator() {
   if (qs.has("sim") || window.AmbNative || typeof window.ambSend === "function") return;
@@ -387,8 +392,7 @@ async function initEmulator() {
   fr.addEventListener("load", () => {                       // its page as its panel alone (same origin: its own heading and help hidden)
     try { const st = fr.contentDocument.createElement("style"); st.textContent = "body>header,.help,.speak,.turn,footer,#reset,#reset-why{display:none!important}html{overflow:hidden}body{margin:0}main{padding:0}"; fr.contentDocument.head.append(st); } catch (_) {}
   });
-  fr.src = "emu/";                                          // loaded and waiting, hidden: only Try without a device shows it and switches it on
-  emuRole("off until Switch on");
+  emuRole("off until Switch on");                           // its page loads when Try without a device shows the tile (loadEmu)
   setInterval(() => {
     if ($("#emu").hidden) return;                                       // its page's height, and a scale where the tile is narrower than its panel can be (560 px): the whole panel and its bar show
     try {
