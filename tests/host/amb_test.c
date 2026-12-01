@@ -1232,6 +1232,73 @@ int main(int argc, char **argv)
                 roots += bn_note[i] % 12 == en_chord_root % 12;
             CHECK(bn_n > 30 && roots >= bn_n * 8 / 10, "bass pulse: the chord's root (%d of %d)", roots, bn_n);
         }
+        /* Steps, Rotate, Accent and Leap: the line's own length, a turned rhythm, a stronger one, a line that keeps to the root */
+        en_set(P_BMODE, 3);
+        en_set(P_BDENS, 50);
+        en_set(P_BSTEPS, 12);
+        run(2.0f);
+        bn_n = b_on = b_off = 0;
+        run(16.0f);
+        {
+            int pos[12] = {0}, used = 0;
+            for (i = 0; i < bn_n; i++)
+                pos[(bn_clk[i] / 6) % 12]++;
+            for (k = 0; k < 12; k++)
+                used += pos[k] >= 3;
+            CHECK(used == 6, "bass pulse: Steps 12 at Density 50 plays 6 steps of 12 (%d)", used);
+        }
+        {
+            uint32_t m0 = 0, m3 = 0, r1, r2;
+            int pos[16];
+            en_set(P_BSTEPS, 16);
+            en_set(P_BDENS, 25);
+            en_set(P_BROT, 0);
+            run(2.0f);
+            bn_n = b_on = b_off = 0;
+            run(16.0f);
+            memset(pos, 0, sizeof pos);
+            for (i = 0; i < bn_n; i++)
+                pos[(bn_clk[i] / 6) % 16]++;
+            for (k = 0; k < 16; k++)
+                m0 |= (uint32_t)(pos[k] >= 3) << k;
+            en_set(P_BROT, 3);
+            run(2.0f);
+            bn_n = b_on = b_off = 0;
+            run(16.0f);
+            memset(pos, 0, sizeof pos);
+            for (i = 0; i < bn_n; i++)
+                pos[(bn_clk[i] / 6) % 16]++;
+            for (k = 0; k < 16; k++)
+                m3 |= (uint32_t)(pos[k] >= 3) << k;
+            r1 = ((m0 << 3) | (m0 >> 13)) & 0xFFFFu;
+            r2 = ((m0 >> 3) | (m0 << 13)) & 0xFFFFu;
+            CHECK(popcount(m0) == 4 && (m3 == r1 || m3 == r2) && m3 != m0, "bass pulse: Rotate 3 turns the rhythm (%04x -> %04x)", m0, m3);
+            en_set(P_BROT, 0);
+        }
+        en_set(P_BDENS, 100);
+        en_set(P_BACCENT, 100);
+        run(2.0f);
+        bn_n = b_on = b_off = 0;
+        run(8.0f);
+        {
+            int lo = 127, hi = 0;
+            for (i = 0; i < bn_n; i++)
+                lo = bn_vel[i] < lo ? bn_vel[i] : lo, hi = bn_vel[i] > hi ? bn_vel[i] : hi;
+            CHECK(bn_n > 30 && lo <= 42 && hi >= 118, "bass: Accent 100 leaves the line's first step alone loud (%d..%d)", lo, hi);
+        }
+        en_set(P_BACCENT, 8);
+        en_set(P_BMODE, 2);
+        en_set(P_BLEAP, 0);
+        run(2.0f);
+        bn_n = b_on = b_off = 0;
+        run(16.0f);
+        {
+            int roots = 0;
+            for (i = 0; i < bn_n; i++)
+                roots += bn_note[i] % 12 == en_chord_root % 12;
+            CHECK(bn_n > 30 && roots >= bn_n * 8 / 10, "bass pattern: Leap 0 keeps to the root (%d of %d)", roots, bn_n);
+        }
+        en_set(P_BLEAP, 50);
         en_set(P_BMODE, 0);                                   /* drone again: no more notes of its own */
         run(1.0f);
         bn_n = b_on = b_off = 0;

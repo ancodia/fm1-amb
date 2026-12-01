@@ -299,8 +299,10 @@ The bass is a drone by default: one note under each chord. SEL on the Bass page 
 
 - **Drone** is the bass above.
 - **Arp** steps through the chord's tones, from the root up. **Arp order** is up, down, up-down or random, and **Range** is how many octaves it covers. It starts again from the new root when the chord changes.
-- **Pattern** plays a line of 16 steps made from the seed: a Euclidean rhythm (**Density**: how many of the 16 steps play), the root on the one, and the fifth, third, octave, a step of the scale and the low root elsewhere. It follows the chord. New patterns (hold FX) make a new line, and **Vary** turns a note over now and then.
+- **Pattern** plays a line made from the seed (16 steps, or **Steps** of them): a Euclidean rhythm (**Density**: how many of the 16 steps play), the root on the one, and the fifth, third, octave, a step of the scale and the low root elsewhere. It follows the chord. New patterns (hold FX) make a new line, and **Vary** turns a note over now and then.
 - **Pulse** strikes the root on the same kind of rhythm, now and then an octave up.
+
+**Rhythm** (Pattern and Pulse) has **Density**, **Steps** (the line's length, 1 to 16: 3, 5 or 7 steps play against the bar), **Rotate** (turns the rhythm along the line), **Accent** (how much the line's first step stands out from the others) and **Leap** (0 keeps to the root, 100 leaps about: the fifth, octave, third, a scale step, the low root).
 
 **Rate** is how often it steps: a quarter, an eighth, an eighth triplet (1/8T) or a sixteenth. **Gate** is how long each note lasts; at 100 the notes run together and **Glide** slides from one to the next. **Gate spread** varies the length. **Bass feel** makes the bass less exact: **Timing** (each note up to that many milliseconds late), **Velocity** (each note's level varies) and **Wander** (the chance a note strays: dropped, an octave off, or a neighbour in the scale). The drums' **Swing** moves the odd sixteenths. The bass's MIDI channel (3) sends each note with its length; played from MIDI in, the bass plays your notes, and guided, your note is the root the pattern is built on.
 

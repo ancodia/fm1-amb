@@ -97,6 +97,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Lock follow", 0, 1, 0}, {"Variety", 0, 100, 0}, {"Autoplay", 0, 1, 1},
     {"Bass mode", 0, 3, 0}, {"Bass rate", 0, 3, 1}, {"Bass shape", 0, 3, 0}, {"Bass range", 1, 3, 1}, {"Bass density", 0, 100, 50},
     {"Bass gate", 5, 100, 60}, {"Bass gate var", 0, 100, 0}, {"Bass timing", 0, 40, 0}, {"Bass vel var", 0, 100, 0}, {"Bass wander", 0, 100, 0}, {"Backdrop", 0, 2, 0},
+    {"Bass steps", 1, 16, 16}, {"Bass rotate", 0, 15, 0}, {"Bass accent", 0, 100, 8}, {"Bass leap", 0, 100, 50},
 };
 static const char *const MACHINE_NAME[DM_N] = {"Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"};
 const char *en_machine_name(int m) { return MACHINE_NAME[(unsigned)m < DM_N ? m : 0]; }
@@ -939,6 +940,7 @@ static void bass_start(int note, float vel, int32_t glen);
 static void bass_end(void);
 static void bass_pattern_make(void);
 static int bass_role_pick(float u);
+static int bass_len(void);
 static float bass_f = 0.75f, bass_s = 0.45f, bass_h = 0.12f, bass_atk = 1.0f / (2.5f * EN_SR), bass_rel = 1.0f / (4.0f * EN_SR),
             bass_rv = 0.08f;                    /* P_BFUND.. */
 static float bass_vol, glide_k = 1.0f / (0.25f * EN_SR);      /* glide_k: 1 / the glide's time in samples */
@@ -1483,7 +1485,7 @@ static void drums_vary(void)
 {
     const float v = (float)par[P_DVARY] * 0.01f;
     if (par[P_BMODE] == 2 && v > 0.0f && dfrand() < v * 0.35f)      /* the bass line turns a note over now and then (never the one) */
-        bline[1 + dirand(15)] = (uint8_t)bass_role_pick(dfrand());
+        bline[1 + dirand(bass_len() > 1 ? bass_len() - 1 : 1)] = (uint8_t)bass_role_pick(dfrand());
     const int lim = v > 0.7f ? 2 : 1;
     int d;
     for (d = 0; d < EN_NDRUM; d++) {
@@ -2125,6 +2127,9 @@ static void apply(int p, int v)
             bass_pattern_make();
         break;
     case P_BDENS:
+    case P_BSTEPS:
+    case P_BROT:
+    case P_BLEAP:
     case P_DSEED: bass_pattern_make(); break;
     case P_LKFOLLOW: {
         int d;
@@ -2392,15 +2397,19 @@ void en_init(void)
 enum { BR_ROOT, BR_FIFTH, BR_OCT, BR_THIRD, BR_PASS, BR_LOW, BR_N };
 static const uint8_t BASS_PER[4] = {24, 12, 8, 6};    /* the Rate in clock pulses */
 static int bass_base(int pc) { return 36 + pc % 12 + 12 * par[P_BASSOCT]; }
-static int bass_role_pick(float u)               /* a role by weight: the root most, then the fifth, octave, third, a scale step, the low root */
+static int bass_role_pick(float u)               /* a role by weight: the root most, then the fifth, octave, third, a scale step, the low root.
+                                                  * Leap 50 is .30 .22 .15 .13 .10 .10; 0 keeps to the root, 100 leaves it only a tenth */
 {
-    return u < 0.30f ? BR_ROOT : u < 0.52f ? BR_FIFTH : u < 0.67f ? BR_OCT : u < 0.80f ? BR_THIRD : u < 0.90f ? BR_PASS : BR_LOW;
+    const float L = (float)par[P_BLEAP], root = L <= 50.0f ? 1.0f - 0.014f * L : 0.30f - 0.004f * (L - 50.0f), rest = (1.0f - root) * (1.0f / 0.70f);
+    return u < root ? BR_ROOT : u < root + rest * 0.22f ? BR_FIFTH : u < root + rest * 0.37f ? BR_OCT : u < root + rest * 0.50f ? BR_THIRD : u < root + rest * 0.60f ? BR_PASS : BR_LOW;
 }
+static int bass_len(void) { return par[P_BMODE] >= 2 ? par[P_BSTEPS] : 16; }   /* the line's steps: Pattern and Pulse (the arp has no line) */
 static void bass_pattern_make(void)              /* from the seed: the rhythm (Euclid, Density) and the notes; the root on the one */
 {
     uint32_t st = (uint32_t)(uint16_t)par[P_DSEED] * 2246822519u ^ 0xB5297A4Du;
-    int k = (16 * par[P_BDENS] + 50) / 100, i;
-    brhy = k > 0 ? en_euclid(k > 16 ? 16 : k, 16, 0) : 0u;
+    const int n = par[P_BSTEPS] < 1 ? 1 : par[P_BSTEPS];
+    int k = (n * par[P_BDENS] + 50) / 100, i;
+    brhy = k > 0 ? en_euclid(k > n ? n : k, n, par[P_BROT] % n) : 0u;
     for (i = 0; i < 16; i++)
         bline[i] = (uint8_t)(i == 0 ? BR_ROOT : bass_role_pick((float)(gen_next(&st) & 1023u) * (1.0f / 1024.0f)));
 }
@@ -2429,7 +2438,7 @@ static void bass_start(int note, float vel, int32_t glen)
 }
 static int bass_pick(int i, int *ok)             /* the note of event i (and whether there is one) */
 {
-    const int root = OWN_GUIDE(2) ? bass_pc : chord_pcs[0] % 12, b0 = bass_base(root), mode = par[P_BMODE], st = i & 15;
+    const int root = OWN_GUIDE(2) ? bass_pc : chord_pcs[0] % 12, b0 = bass_base(root), mode = par[P_BMODE], st = i % bass_len();
     *ok = 1;
     if (mode == 1) {                             /* arp: the chord's tones from the root up, over Range octaves */
         int ivl[4], n = chord_nt > 4 ? 4 : chord_nt, j, L, idx, cyc;
@@ -2452,7 +2461,7 @@ static int bass_pick(int i, int *ok)             /* the note of event i (and whe
         return b0;
     }
     if (mode == 3)                               /* pulse: the root, now and then up an octave */
-        return dfrand() < 0.12f ? b0 + 12 : b0;
+        return dfrand() < 0.0024f * (float)par[P_BLEAP] ? b0 + 12 : b0;
     switch (bline[st]) {                         /* pattern: the step's role over the chord of now */
     case BR_FIFTH: return chord_nt >= 3 ? b0 + (chord_pcs[2] - root + 12) % 12 : b0 + 7;
     case BR_OCT: return b0 + 12;
@@ -2482,8 +2491,8 @@ static void bass_event(int i)                    /* a step of the Rate: a note, 
     }
     note = note < 24 ? 24 : note > 100 ? 100 : note;
     vel = 1.0f - dfrand() * (float)par[P_BHVEL] * 0.01f;
-    if (i % 16)
-        vel *= 0.92f;                            /* the one of the bar a touch stronger */
+    if (i % bass_len())
+        vel *= 1.0f - 0.01f * (float)par[P_BACCENT];   /* the one of the line a touch stronger */
     wait = (int32_t)(dfrand() * (float)par[P_BHTIME] * 0.001f * EN_SR) + (off ? (int32_t)(swing * step_len) : 0);
     gl = par[P_BGATE] >= 100 ? 1.0f : (float)par[P_BGATE] * 0.01f * (1.0f + (float)par[P_BGSPR] * 0.005f * (dfrand() * 2.0f - 1.0f));
     glen = (int32_t)(plen * (gl > 1.0f ? 1.0f : gl < 0.02f ? 0.02f : gl)) + (par[P_BGATE] >= 100 ? (int32_t)(0.06f * EN_SR) : 0);   /* (a full Gate runs on into the next, late or not) */

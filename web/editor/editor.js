@@ -252,6 +252,7 @@ function card(L, k) {
     c.append(g);
   } else for (const d of k.c) c.append(control(d, color));
   if (k.loops) { c.classList.add("wide"); c.append(loopTable(color)); }
+  if (k.when) { reg(k.when.n, (v) => c.classList.toggle("off", !k.when.v.includes(v))); c.title = k.when.why; }
   if (k.only) reg("Pad tone", (v) => c.classList.toggle("off", (k.only === "voices") !== (v === 1)));
   if (k.only) c.title = k.only === "voices" ? "Used when the pad's Sound is Voices" : "Used when the pad's Sound is Rhodes";
   return c;

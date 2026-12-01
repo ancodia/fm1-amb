@@ -111,6 +111,7 @@ enum {
     P_BGATE, P_BGSPR,                                 /* the bass notes' length (% of the step, 100 legato) and how much it varies (%) */
     P_BHTIME, P_BHVEL, P_BWANDER,                     /* humanise: notes up to N ms late, levels varied (%), the chance a note strays (skipped, an octave off, a neighbour) (%) */
     P_BACKDROP,                                       /* the screen's mandala behind everything: 0 moving, 1 still, 2 off; global */
+    P_BSTEPS, P_BROT, P_BACCENT, P_BLEAP,             /* the bass pattern: its length in steps (1..16), the rhythm turned, how much the downbeat stands out (%), how far it leaps from the root (%) */
     P_NPARAMS
 };
 /* a drum track's settings (offsets from its first), and what each means by machine (editor: web/editor/kit.js) */

@@ -164,14 +164,20 @@ export const LAYERS = [
       c("Bass oct", "Octave", "oct", ""),
       c("Glide", "Glide", "raw", "How slowly it slides between notes."),
       c("Fifth", "Fifth %", "pct", "How often it plays the fifth instead of the root.")] },
-    { t: "Pattern", h: "The bass holds the root under each chord (Drone), or steps at a rate: through the chord's tones (Arp), through a line made from the seed (Pattern), or on the root alone (Pulse).", c: [
-      c("Bass mode", "Mode", "bmode", "Drone holds the root. Arp steps through the chord's tones. Pattern plays a line of 16 steps made from the seed (new patterns make a new line). Pulse strikes the root on a rhythm.", { choice: true }),
+    { t: "Sequence", h: "The bass holds the root under each chord (Drone), or steps at a rate: through the chord's tones (Arp), through a line made from the seed (Pattern), or on the root alone (Pulse).", c: [
+      c("Bass mode", "Mode", "bmode", "Drone holds the root. Arp steps through the chord's tones. Pattern plays a line made from the seed (new patterns make a new line). Pulse strikes the root on a rhythm.", { choice: true }),
       c("Bass rate", "Rate", "brate", "How often it steps. 1/8T is the eighth-note triplet.", { choice: true }),
-      c("Bass shape", "Arp order", "bshape", "The order the arp goes through the chord's tones.", { choice: true }),
-      c("Bass range", "Range", "raw", "How many octaves the arp covers."),
-      c("Bass density", "Density", "pct", "How many of the 16 steps play, for Pattern and Pulse."),
       c("Bass gate", "Gate", "pct", "How long each note lasts. 100 runs them together, and Glide slides from one to the next."),
       c("Bass gate var", "Gate spread", "pct", "How much the length of each note varies.")] },
+    { t: "Arp", h: "The order and reach of the arp.", when: { n: "Bass mode", v: [1], why: "Used when the bass Mode is Arp" }, c: [
+      c("Bass shape", "Order", "bshape", "The order the arp goes through the chord's tones.", { choice: true }),
+      c("Bass range", "Range", "raw", "How many octaves the arp covers.")] },
+    { t: "Rhythm", h: "Which steps of the line play, and which notes.", when: { n: "Bass mode", v: [2, 3], why: "Used when the bass Mode is Pattern or Pulse" }, c: [
+      c("Bass density", "Density", "pct", "How many of the steps play."),
+      c("Bass steps", "Steps", "raw", "The line's length. 3, 5 or 7 steps play against the bar."),
+      c("Bass rotate", "Rotate", "raw", "Turns the rhythm along the line."),
+      c("Bass accent", "Accent", "pct", "How much the first step of the line stands out from the others."),
+      c("Bass leap", "Leap", "pct", "0 keeps to the root. 100 leaps about: the fifth, the octave, the third, a scale step, the low root.")] },
     { t: "Bass feel", h: "Makes the sequenced bass less exact.", c: [
       c("Bass timing", "Timing", "ms", "Each note lands up to this late, at random."),
       c("Bass vel var", "Velocity", "pct", "Each note's level varies by up to this much."),
