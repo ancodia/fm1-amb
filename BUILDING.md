@@ -120,3 +120,11 @@ package was built.
 
 A local release build (`./build.sh --release X.Y`, package `app/build/amb-X.Y.fwsc`; its identity FM-1_7XXYYZZ is
 what the installer checks) is still how to try one on the FM-1 before tagging.
+
+## The editor on GitHub Pages
+
+`.github/workflows/editor-pages.yml` deploys `web/editor` with the firmware in the browser beside it (`tools/build_pages.sh`: the
+editor, and `./build.sh --web` under `emu/`; it needs emcc, the workflow installs it as the release does). On that site, "Try without
+a device" starts the emulated FM-1 in a frame and the editor talks to it over the emulator's `port` part (`app/fm1.toml`, `emu`), as
+to an FM-1 on USB: panel, screen and sound included. Without `emu/` (opened from files, or the tests) it is the table-only simulator.
+(`tools/publish_pages.sh`'s release site, with the installer and manual, is a separate site in `app/build/pages`.)

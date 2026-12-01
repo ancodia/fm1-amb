@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: MPL-2.0
-# The web editor (web/editor, static files) on GitHub Pages: https://<owner>.github.io/<repo>/. It talks to the FM-1 over Web MIDI
-# (Chrome or Edge; Chrome on Android with the FM-1 on the phone's USB-C).
+# The web editor (web/editor) on GitHub Pages: https://<owner>.github.io/<repo>/. It talks to the FM-1 over Web MIDI
+# (Chrome or Edge; Chrome on Android with the FM-1 on the phone's USB-C). With it, under emu/, the firmware in the browser
+# (tools/build_pages.sh): "Try without a device" plays that.
 name: Editor on GitHub Pages
 
 on:
   push:
     branches: [main, remote-control]
-    paths: ['web/editor/**', '.github/workflows/editor-pages.yml']
+    paths: ['web/editor/**', 'app/**', 'base', 'tools/build_pages.sh', '.gitmodules', '.github/workflows/editor-pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -26,14 +27,31 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: The editor's tests
         run: node tests/host/editor_test.mjs
+      - name: Emscripten (the same as the release's)
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq libfribidi0
+          python3 -m pip install --quiet pillow
+          python3 -c "from PIL import features; assert features.check('raqm'), 'Pillow without raqm'"
+          git clone -q https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          git -C "$RUNNER_TEMP/emsdk" checkout -q a2b92777574c2feda07994cd4f1079a3dfc151f8   # emsdk 6.0.10
+          "$RUNNER_TEMP/emsdk/emsdk" install 6.0.10
+          "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.10
+      - name: The site: the editor and the emulated FM-1
+        run: |
+          set -euo pipefail
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          sh tools/build_pages.sh
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web/editor
+          path: app/build/editor-site
       - id: deployment
         uses: actions/deploy-pages@v4

@@ -136,15 +136,15 @@ export class App extends Midi {
   close() { window.ambRecv = () => {}; }
 }
 
-export async function connect() {
-  if (window.AmbNative) {
+export async function connect(emu) {       // emu: the emulated FM-1's Web MIDI stand-in (emuAccess), in place of the browser's
+  if (!emu && window.AmbNative) {
     const r = await new Promise((res) => { window.ambOpened = res; window.AmbNative.open(); });
     if (!r.ok) throw new Error(r.error);
     return new App(r.name);
   }
-  if (!navigator.requestMIDIAccess) throw new Error("This browser has no Web MIDI. Use Chrome or Edge (on Android, Chrome; an iPhone's browsers have none).");
+  if (!emu && !navigator.requestMIDIAccess) throw new Error("This browser has no Web MIDI. Use Chrome or Edge (on Android, Chrome; an iPhone's browsers have none).");
   let acc;
-  try { acc = await navigator.requestMIDIAccess({ sysex: true }); }
+  try { acc = emu || await navigator.requestMIDIAccess({ sysex: true }); }
   catch (e) { throw new Error("MIDI was not allowed. Allow \"MIDI devices\" for this site in the browser's site settings, then try again."); }
   // The FM-1 has two USB MIDI ports: the first is a DAW's (notes, clock), the second ("MIDI 2") is for this editor, so a DAW can hold
   // the first at the same time. Older firmware has one. A phone may name the ports differently (or not at all), so the likely ports are
@@ -152,7 +152,7 @@ export async function connect() {
   const like = (l) => { const m = l.filter((p) => /fm-?1|amb/i.test(p.name)); return m.length ? m : l; };
   const rank = (p) => (/midi 2|editor/i.test(p.name) ? 0 : 1);
   const ins = like([...acc.inputs.values()]), outs = like([...acc.outputs.values()]).sort((a, b) => rank(a) - rank(b));
-  if (!ins.length || !outs.length) throw new Error("No FM-1 found. Plug it in over USB with a data cable (on a phone, USB-C with OTG, allowed for this app), then try again.");
+  if (!ins.length || !outs.length) throw new Error(emu ? "The emulated FM-1 is not on yet: press Switch on." : "No FM-1 found. Plug it in over USB with a data cable (on a phone, USB-C with OTG, allowed for this app), then try again.");
   for (const out of outs) {
     const inp = await new Promise((res) => {
       const t = setTimeout(() => { for (const i of ins) i.onmidimessage = null; res(null); }, 700);

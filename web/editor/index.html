@@ -26,6 +26,10 @@
  <span id="status">Connect over USB (Chrome or Edge). The settings are read from the device.</span>
 </header>
 <div id="mixer" hidden></div>
+<section id="emu" hidden aria-label="The emulated FM-1">
+ <header><b>FM-1 (emulated)</b><button id="emux" class="quiet" aria-expanded="true" title="Fold the FM-1 away or bring it back"></button></header>
+ <iframe id="emuf" title="The FM-1, emulated: switch it on, then its panel and the editor follow each other" allow="autoplay"></iframe>
+</section>
 <div id="body" hidden><nav id="rail" aria-label="Layers"></nav><main id="main"></main></div>
 </div>
 <script type="module" src="editor.js"></script></body></html>

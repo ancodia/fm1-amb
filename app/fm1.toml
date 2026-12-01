@@ -10,6 +10,7 @@ usb_audio_out = false
 usb_audio_stems = 11           # the USB audio input can carry 11 stems (USB audio setting): pad L R, bells L R, bass, drum tracks 1-6
 usb_audio_stem_names = ["Pad L", "Pad R", "Bells L", "Bells R", "Bass", "T1", "T2", "T3", "T4", "T5", "T6"]
 words = "words.tsv"
+emu = ["midi", "port"]           # the browser emulator (./build.sh --web) is a MIDI port for the editor on the same site (tools/build_pages.sh)
 include = ["dsp"]
 o2 = ["dsp/amb.c"]             # the engine, at -O2
 # the site

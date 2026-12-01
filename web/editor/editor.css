@@ -134,3 +134,11 @@ button.hold { width: 100%; justify-content: center; margin: 4px 0 8px; padding: 
 /* the dregan.dev look: serif headings, mono figures */
 #top h1, main h2, .card h3 { font-family: var(--serif); }
 .row output, .strip output { font-family: var(--mono); }
+
+/* "Try without a device": the firmware itself in a frame (emu/), the editor talking to it as to an FM-1 on USB */
+#emu { position: fixed; right: 12px; bottom: 12px; z-index: 5; width: min(440px, calc(100vw - 24px)); background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--acc); border-radius: 10px; box-shadow: 0 6px 28px #0009; overflow: hidden; }
+#emu[hidden] { display: none; }
+#emu header { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 4px 12px; font-family: var(--serif); }
+#emu iframe { display: block; width: 100%; height: calc(min(440px, 100vw - 24px) * .64 + 70px); border: 0; background: var(--bg); }
+#emu.folded iframe { display: none; }
+@media (max-width: 700px) { #emu { right: 6px; bottom: 6px; } }

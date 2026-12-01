@@ -333,7 +333,32 @@ function rail() {
 $("#connect").innerHTML = icon("plug", 18) + "Connect FM-1";
 for (const [id, ic, t] of [["save", "save", "Save piece"], ["loadb", "load", "Load piece"], ["reset", "reset", "Clear piece"]]) { $("#" + id).innerHTML = icon(ic, 16) + `<span class="t">${t}</span>`; $("#" + id).title = t; }
 $("#connect").onclick = async () => { try { await open(await connect()); } catch (e) { status(e.message, true); } };
-$("#sim").onclick = async () => { const t = await (await fetch("params.json")).json(); const d = new Sim(t); window.sim = d; await open(d); };
+$("#sim").onclick = async () => { if (await tryEmulator()) return; const t = await (await fetch("params.json")).json(); const d = new Sim(t); window.sim = d; await open(d); };
+// "Try without a device": where the site has the firmware itself in the browser (emu/, tools/build_pages.sh), it runs in a frame beside the
+// editor and is opened as an FM-1 on USB (its port part: a BroadcastChannel on this origin); anywhere else, the table-only Sim above
+$("#emux").textContent = "–"; $("#emux").onclick = () => { const f = $("#emu").classList.toggle("folded"); $("#emux").setAttribute("aria-expanded", String(!f)); };
+async function tryEmulator() {
+  try { if (!(await fetch("emu/index.html", { method: "HEAD" })).ok) return false; } catch (_) { return false; }
+  let acc;
+  try { acc = (await import("./emu/parts/port_client.js")).emuAccess(); } catch (_) { return false; }
+  const fr = $("#emuf");
+  fr.addEventListener("load", () => {                     // the emulator's page, as its panel alone (same origin: its own heading and help hidden)
+    try { const st = fr.contentDocument.createElement("style"); st.textContent = "body>header,.help,.speak,.turn,footer,#reset,#reset-why{display:none!important}body{margin:0}main{padding:0}"; fr.contentDocument.head.append(st); } catch (_) {}
+  });
+  fr.src = "emu/"; $("#emu").hidden = false;
+  status("Press Switch on in the FM-1 below: the editor connects to it.");
+  const watch = async () => {                              // opened when its port is there, and again when the emulator restarts
+    for (;;) {
+      while (![...acc.inputs.values()].some((p) => p.state === "connected")) await new Promise((r) => setTimeout(r, 400));
+      try { const d = await connect(acc); window.emu = d; await open(d); }
+      catch (e) { await new Promise((r) => setTimeout(r, 1000)); continue; }
+      while ([...acc.inputs.values()].some((p) => p.state === "connected")) await new Promise((r) => setTimeout(r, 800));
+      status("The emulated FM-1 went away. Press Switch on again.", true);
+    }
+  };
+  watch();
+  return true;
+}
 // the phone's Mix toggle (the strips take a third of a small screen), the screen kept awake while editing, and the installable copy
 $("#mixt").innerHTML = icon("speaker", 16) + `<span class="t">Mix</span>`;
 $("#mixt").onclick = () => { const o = document.body.classList.toggle("mixopen"); $("#mixt").setAttribute("aria-expanded", String(o)); };
