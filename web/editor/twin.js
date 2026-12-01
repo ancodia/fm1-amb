@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// The emulated FM-1 as the twin of a real one (emu/, the firmware in the browser): muted, it copies the connected device's piece, settings
+// The emulated FM-1 as the twin of the device the editor has open (emu/, the firmware in the browser): it copies the device's piece, settings
 // and step locks, and follows every change after that (the editor's, and the panel's, which come back as echoes), so its screen and keys show
-// what was adjusted. (Beside the table-only Sim of "Try without a device" it is the sound, unmuted, and what its own panel changes goes back to the editor.) It is played through the emulator's port part (a BroadcastChannel on this origin): SysEx SET / LOCKSET, a program change.
+// what was adjusted. (The editor uses it beside the table-only Sim of "Try without a device", unmuted, and what its own panel changes goes back to the editor; a mute option remains for a quiet twin.) It is played through the emulator's port part (a BroadcastChannel on this origin): SysEx SET / LOCKSET, a program change.
 import * as P from "./proto.js";
 import { readValues, panelCC } from "./device.js";
 

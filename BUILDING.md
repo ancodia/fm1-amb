@@ -124,9 +124,8 @@ what the installer checks) is still how to try one on the FM-1 before tagging.
 ## The editor on GitHub Pages
 
 `.github/workflows/editor-pages.yml` deploys `web/editor` with the firmware in the browser beside it (`tools/build_pages.sh`: the
-editor, and `./build.sh --web` under `emu/`; it needs emcc, the workflow installs it as the release does). On that site the emulated
-FM-1 is the right half of the editor's body (a tile above the cards on a narrow window). "Try without a device" opens the table-only simulator at
-once, and the emulator is its twin, with sound (`web/editor/twin.js`: it copies the settings and step locks and follows every change; the emulator's
-own panel changes come back over its `port` part, `app/fm1.toml` `emu`). Beside a real FM-1 the same twin is muted. The editor never waits for the
+editor, and `./build.sh --web` under `emu/`; it needs emcc, the workflow installs it as the release does). On that site "Try without a device" opens the table-only simulator at
+once, and the emulated FM-1 (the right half of the editor's body, a tile above the cards on a narrow window) is its twin, with sound (`web/editor/twin.js`: it copies the settings and step locks and follows every change; the emulator's
+own panel changes come back over its `port` part, `app/fm1.toml` `emu`). With a real FM-1 connected there is no emulator tile and it is never switched on. The editor never waits for the
 emulator. Without `emu/` (opened from files, or the tests, or in the plug-in) there is no tile.
 (`tools/publish_pages.sh`'s release site, with the installer and manual, is a separate site in `app/build/pages`.)

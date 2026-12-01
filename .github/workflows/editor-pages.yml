@@ -50,7 +50,7 @@ jobs:
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           sh tools/build_pages.sh
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: app/build/editor-site
       - id: deployment
