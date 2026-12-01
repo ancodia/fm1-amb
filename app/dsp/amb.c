@@ -1421,7 +1421,7 @@ static void drum_publish(int d)
     en_drum_pat[d] = drum_pat[d];
     {                                            /* each hit's number in the unturned ring: a lock that follows its hit */
         const uint32_t base = en_euclid(drum_k[d], n, 0);
-        const int rot = ((par[P_TRK(d, DP_GTURN)] + drum_off[d]) % n + n) % n;
+        const int rot = n > 0 ? ((par[P_TRK(d, DP_GTURN)] + drum_off[d]) % n + n) % n : 0;   /* (n is 0 before a track has a length: the first publish at boot) */
         int s, k = 0;
         for (s = 0; s < 16; s++)
             hit_idx[d][s] = -1;
