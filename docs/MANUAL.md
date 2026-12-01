@@ -259,6 +259,15 @@ steps through every page, one after the other.
   the change as each loop comes round.
 - **Evolve** sets how restless the garden is. At 0, the loops repeat exactly. Turn it up, and now
   and then a bell note changes or moves as its loop comes round, and the layers take rests.
+- **Rest chance** (the page's menu) sets how often a part sits out. **Drums** is the chance, each bar and
+  with Evolve, that the drums rest a few bars (15 is as it always was); **Bass** skips a chord; **Bells**
+  skips a note.
+- **Drop-outs** (the page's menu, saved with the piece) is on top of the rests: each bar there is a
+  **Chance** that one of the chosen parts drops out for a **Length** (half a bar up to eight) and comes
+  back, the way a player would. **Layers** picks from the pad, bells and bass, **Drum tracks** from the
+  six tracks; never more than half of the chosen parts are out at once. **Random** varies the length and
+  starts it later on a beat. 0 is off. A layer fades out and in; a drum track plays no hits, and its tails
+  ring on. (The editor does not show a dropped part yet.)
 - **Motion** (on the Key & Scale page) sets how far the tide swings, and how much the pitch, pan, vowel and echo wander. At
   0, the echo stays put, with one head left and one right.
 - **Drift** sets how long a chord lasts before the pad moves on, from 20 seconds to 5 minutes,

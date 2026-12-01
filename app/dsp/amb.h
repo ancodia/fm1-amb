@@ -114,6 +114,8 @@ enum {
     P_BSTEPS, P_BROT, P_BACCENT, P_BLEAP,             /* the bass pattern: its length in steps (1..16), the rhythm turned, how much the downbeat stands out (%), how far it leaps from the root (%) */
     P_B2LVL, P_B2SHAPE, P_B2OCT, P_BDETUNE,           /* the bass's second oscillator: its level (0 off), its wave (0 sine, 100 triangle, 200 saw, 300 square, between them a blend), its octave from the note, the detune between the two (cents) */
     P_BWARP1, P_BWARP2,                               /* each oscillator's warp (50: none): a square's pulse width, the other waves' skew (phase distortion) */
+    P_DRREST,                                         /* the drums' chance (per mille per Evolve %, 15 as it was) to rest a few bars */
+    P_DROP, P_DRLEN, P_DRRND, P_DRLAY, P_DRDRM,       /* drop-outs: the chance each bar one of the chosen parts drops out (%), for how long (1/2, 1, 2, 4, 8 bars), how loosely (%), which layers (bits: pad, bells, bass) and drum tracks (a mask of 6) */
     P_ASTUT, P_AEVERY, P_ACHANCE, P_ALEN, P_ARAND,    /* the stutter by itself: on/off, every how many bars it is due, the chance it comes (%: 100 regular), how long it lasts (1/16, 1/8, 1/4, 1/2, 1 bar, 2 bars), how loosely (%) */
     P_NPARAMS
 };

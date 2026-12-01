@@ -40,6 +40,7 @@ export const FMT = {
   onoff: (v) => (v ? "On" : "Off"),
   bars: (v) => (v ? v + (v === 1 ? " bar" : " bars") : "Off"),
   barsz: (v) => v + (v === 1 ? " bar" : " bars"),
+  mask3: (v) => { const n = [0, 1, 2].filter((k) => v >> k & 1).length; return n === 3 ? "All" : n === 0 ? "None" : ["Pad", "Bells", "Bass"].filter((_, k) => v >> k & 1).join(", "); },
   mask6: (v) => { const n = [0, 1, 2, 3, 4, 5].filter((k) => v >> k & 1).length; return n === 6 ? "All" : n === 0 ? "None" : n + " of 6"; },
   tone: (v) => (v ? "Voices" : "Rhodes"),
   chan: (v) => "Ch " + v,
@@ -58,6 +59,7 @@ export const FMT = {
   bmode: (v) => ["Drone", "Arp", "Pattern", "Pulse"][v] ?? v,
   brate: (v) => ["1/4", "1/8", "1/8T", "1/16"][v] ?? v,
   bshape: (v) => ["Up", "Down", "Up-down", "Random"][v] ?? v,
+  dlen: (v) => ["1/2 bar", "1 bar", "2 bars", "4 bars", "8 bars"][v] ?? v,
   alen: (v) => ["1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars"][v] ?? v,
   warp: (v) => (v === 50 ? "None" : v < 50 ? "−" + (50 - v) : "+" + (v - 50)),
   wshape: (v) => { const i = Math.min(Math.floor(v / 100), 3), r = v - 100 * i, N = ["Sine", "Triangle", "Saw", "Square"]; return r ? `${N[i]} → ${N[i + 1]} ${r}%` : N[i]; },
@@ -66,7 +68,7 @@ export const FMT = {
   steps: (v) => (v === 0 ? "At once" : v + (v === 1 ? " step" : " steps")),
 };
 // The settings whose choice is a short list, drawn as a select (not a slider): [fmt, values]
-export const CHOICE = { vowel: ["oo", "oh", "ah", "eh", "ee", "ih"], wave: ["Sine", "Triangle", "Saw", "Square"], strate: ["Auto", "1/2", "1/3", "1/4"], playin: ["Off", "Play", "Guide"], backdrop: ["Moving", "Still", "Off"], bmode: ["Drone", "Arp", "Pattern", "Pulse"], brate: ["1/4", "1/8", "1/8T", "1/16"], bshape: ["Up", "Down", "Up-down", "Random"], alen: ["1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars"], lkfollow: ["Steps", "Hits"], drumin: ["Off", "Play"], mode: MODES, root: NOTES, etime: ETIMES, chokes: ["None", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
+export const CHOICE = { vowel: ["oo", "oh", "ah", "eh", "ee", "ih"], wave: ["Sine", "Triangle", "Saw", "Square"], strate: ["Auto", "1/2", "1/3", "1/4"], playin: ["Off", "Play", "Guide"], backdrop: ["Moving", "Still", "Off"], bmode: ["Drone", "Arp", "Pattern", "Pulse"], brate: ["1/4", "1/8", "1/8T", "1/16"], bshape: ["Up", "Down", "Up-down", "Random"], dlen: ["1/2 bar", "1 bar", "2 bars", "4 bars", "8 bars"], alen: ["1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars"], lkfollow: ["Steps", "Hits"], drumin: ["Off", "Play"], mode: MODES, root: NOTES, etime: ETIMES, chokes: ["None", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
 // "Auto" (follow Size) is the setting's lowest value
 export const AUTO = new Set(["Echo fb", "Plate dec"]);
 
@@ -96,9 +98,16 @@ export const LAYERS = [
     { t: "Chord weights", h: "How likely the chord is to move to each degree of the scale.", c:
       ["I", "II", "III", "IV", "V", "VI", "VII"].map((r) => c("Move " + r, r, "x10", "")) , bars: true },
     { t: "Rest chance", h: "How often a part sits a chord out.", c: [
+      c("Drum rest", "Drums", "pct", "The chance, each bar and with Evolve, that the drums sit out a few bars. 15 is as it always was."),
       c("Bass rest", "Bass", "pct", "The chance the bass skips a chord."),
       c("Loop rest", "Bells", "pct", "The chance a bell loop skips a note."),
       c("Arc time", "Swell cycle", "sec", "How long the long swell of the piece takes to turn, in seconds.")] },
+    { t: "Drop-outs", h: "Now and then a part drops out for a while and comes back, the way a player would. Never more than half of the chosen parts at once.", c: [
+      c("Drop-outs", "Chance", "pct", "The chance, each bar, that one of the chosen parts drops out. 0 is off."),
+      c("Drop length", "Length", "dlen", "How long it is gone.", { choice: true }),
+      c("Drop random", "Random", "pct", "0 starts on the bar line and lasts the length. More varies the length and starts on a later beat."),
+      c("Drop layers", "Layers", "mask3", "Which of the pad, bells and bass can drop out.", { mask: 3 }),
+      c("Drop drums", "Drum tracks", "mask6", "Which of the six drum tracks can drop out.", { mask: true })] },
   ] },
   { id: "pad", name: "Pad", icon: "pad", blurb: "The slow chords.", cards: [
     { t: "Sound", h: "", voice: 0, c: [

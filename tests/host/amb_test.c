@@ -783,6 +783,19 @@ int main(int argc, char **argv)
             CHECK(nfull > n_off * 3 / 2 && nfull > r1->n, "auto stutter: a whole bar of it is more than the last quarter (%d, %d, %d without)", nfull, r1->n, n_off);
         }
 
+        /* drop-outs: with Drop drums all and 100 % a bar, tracks drop out (fewer notes, some still play); at 0 the drums play as ever */
+        {
+            int n_off, n_drop, n_zero;
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0 %d=120", P_DMODE, P_HITS, P_DVARY, P_TEMPO);
+            n_off = kit_run(self, 30, a, &KA)->n;
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0 %d=120 %d=100 %d=2 %d=0 %d=0 %d=63", P_DMODE, P_HITS, P_DVARY, P_TEMPO, P_DROP, P_DRLEN, P_DRRND, P_DRLAY, P_DRDRM);
+            n_drop = kit_run(self, 30, a, &KB)->n;
+            CHECK(n_drop > n_off / 4 && n_drop < n_off * 9 / 10 && !KB.nan, "drop-outs: the drum tracks drop out for a while (%d notes against %d)", n_drop, n_off);
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0 %d=120 %d=0 %d=2 %d=0 %d=0 %d=63", P_DMODE, P_HITS, P_DVARY, P_TEMPO, P_DROP, P_DRLEN, P_DRRND, P_DRLAY, P_DRDRM);
+            n_zero = kit_run(self, 30, a, &KC)->n;
+            CHECK(n_zero == n_off, "drop-outs at 0: the drums play as ever (%d notes, %d)", n_zero, n_off);
+        }
+
         /* a new piece comes in gradually: with Fade in 4 bars the drums are quiet in the first bar and full later; with 0, no different */
         {
             int e0, e1, l0, l1;
@@ -1401,6 +1414,35 @@ int main(int argc, char **argv)
         CHECK(r[0] > 0.01f && r[1] > r[0] * 1.03f, "bass: Osc2 level 100 adds to the bass (%f against %f)", (double)r[1], (double)r[0]);
         CHECK(fabsf(r[2] - r[1]) > r[1] * 0.0003f, "bass: the detune changes the sum (%f, %f)", (double)r[2], (double)r[1]);
         CHECK(fabsf(r[3] - r[0]) > r[0] * 0.03f, "bass: Osc1 warp 10 narrows the square (%f against %f)", (double)r[3], (double)r[0]);
+    }
+
+    /* drop-outs on a layer: the pad alone, dropped out most of the time, is quieter; its fade is clean */
+    {
+        float r[2];
+        int k, c;
+        for (c = 0; c < 2; c++) {
+            en_init();
+            for (k = 0; k < P_NPARAMS; k++)
+                en_set(k, en_param_info(k)->def);
+            en_set(P_BELLS, 0);
+            en_set(P_BASS, 0);
+            en_set(P_PULSE, 0);
+            en_set(P_ECHO, 0);
+            en_set(P_REVERB, 0);
+            en_set(P_PAD, 100);
+            en_set(P_TEMPO, 120);
+            en_set(P_DROP, c ? 100 : 0);
+            en_set(P_DRLEN, 3);
+            en_set(P_DRLAY, 1);
+            en_set(P_DRDRM, 0);
+            en_play(1);
+            run(8.0f);
+            peak = sum2 = 0.0f;
+            run(40.0f);
+            r[c] = sqrtf(sum2);
+            CHECK(!bad && peak < 1.0f, "pad drop-outs %d: peak %f", c, (double)peak);
+        }
+        CHECK(r[0] > 0.01f && r[1] < r[0] * 0.8f, "drop-outs: a pad that drops out is quieter (%f against %f)", (double)r[1], (double)r[0]);
     }
 
     printf(fails ? "amb: %d FAILED\n" : "amb: ok\n", fails);

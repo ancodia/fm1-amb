@@ -454,8 +454,14 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 334 | Osc detune | Drums | 0..100 | 7 | - | 2/78 |
 | 335 | Osc1 warp | Drums | 0..100 | 50 | - | 2/79 |
 | 336 | Osc2 warp | Drums | 0..100 | 50 | - | 2/80 |
-| 337 | Auto stutter | Drums | 0..1 | 0 | - | 2/81 |
-| 338 | Auto every | Drums | 1..16 | 4 | - | 2/82 |
-| 339 | Auto chance | Drums | 0..100 | 100 | - | 2/83 |
-| 340 | Auto length | Drums | 0..5 | 2 | - | 2/84 |
-| 341 | Auto random | Drums | 0..100 | 0 | - | 2/85 |
+| 337 | Drum rest | Drums | 0..100 | 15 | - | 2/81 |
+| 338 | Drop-outs | Drums | 0..100 | 0 | - | 2/82 |
+| 339 | Drop length | Drums | 0..4 | 2 | - | 2/83 |
+| 340 | Drop random | Drums | 0..100 | 0 | - | 2/84 |
+| 341 | Drop layers | Drums | 0..7 | 7 | - | 2/85 |
+| 342 | Drop drums | Drums | 0..63 | 63 | - | 2/86 |
+| 343 | Auto stutter | Drums | 0..1 | 0 | - | 2/87 |
+| 344 | Auto every | Drums | 1..16 | 4 | - | 2/88 |
+| 345 | Auto chance | Drums | 0..100 | 100 | - | 2/89 |
+| 346 | Auto length | Drums | 0..5 | 2 | - | 2/90 |
+| 347 | Auto random | Drums | 0..100 | 0 | - | 2/91 |

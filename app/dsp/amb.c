@@ -100,6 +100,8 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Bass steps", 1, 16, 16}, {"Bass rotate", 0, 15, 0}, {"Bass accent", 0, 100, 8}, {"Bass leap", 0, 100, 50},
     {"Osc2 level", 0, 100, 0}, {"Osc2 shape", 0, 300, 200}, {"Osc2 oct", -2, 2, 1}, {"Osc detune", 0, 100, 7},
     {"Osc1 warp", 0, 100, 50}, {"Osc2 warp", 0, 100, 50},
+    {"Drum rest", 0, 100, 15},
+    {"Drop-outs", 0, 100, 0}, {"Drop length", 0, 4, 2}, {"Drop random", 0, 100, 0}, {"Drop layers", 0, 7, 7}, {"Drop drums", 0, 63, 63},
     {"Auto stutter", 0, 1, 0}, {"Auto every", 1, 16, 4}, {"Auto chance", 0, 100, 100}, {"Auto length", 0, 5, 2}, {"Auto random", 0, 100, 0},
 };
 static const char *const MACHINE_NAME[DM_N] = {"Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"};
@@ -202,6 +204,8 @@ void en_param_text(int i, int v, char *b)
         s = ETIME_NAME[(unsigned)v < 6u ? v : 0];
     else if (i == P_MIDI || i == P_CLKIN || i == P_STUTTER || i == P_ASTUT)
         s = ONOFF[v ? 1 : 0];
+    else if (i == P_DRLEN)
+        s = v == 4 ? "8 bars" : v == 3 ? "4 bars" : v == 2 ? "2 bars" : v == 1 ? "1 bar" : "1/2 bar";
     else if (i == P_ALEN)
         s = v == 5 ? "2 bars" : v == 4 ? "1 bar" : v == 3 ? "1/2" : v == 2 ? "1/4" : v == 1 ? "1/8" : "1/16";
     else if (i == P_STRATE)
@@ -676,6 +680,7 @@ static int held_pcs(int l, int *pcs, int max)
     return n;
 }
 
+static int layer_muted(int j);                   /* muted by the player, or dropped out */
 static void midi(uint32_t st, uint32_t d1, uint32_t d2)
 {
     static const int8_t LAYER[16] = {0, 1, 2, -1, -1, -1, -1, -1, -1, 3, -1, -1, -1, -1, -1, -1};
@@ -685,7 +690,7 @@ static void midi(uint32_t st, uint32_t d1, uint32_t d2)
         return;                                  /* what came in is not sent back */
     if (on && l >= 0 && l < 3 && OWN_PLAY(l))
         return;                                  /* a layer played from MIDI in: the garden's notes are not */
-    if (par[P_MIDI] && !(on && l >= 0 && par[P_MPAD + l]))   /* a muted layer plays no new notes */
+    if (par[P_MIDI] && !(on && l >= 0 && layer_muted(l)))   /* a muted layer plays no new notes */
         en_midi_out(st, d1, d2);
 }
 
@@ -1818,6 +1823,59 @@ static void auto_plan(int period)
     auto_a = a;
     auto_b = a + len > period ? period : a + len;
 }
+/* Drop-outs: each bar there is a chance that one of the chosen parts (Drop layers, Drop drums) drops out for a while, never more than half of them at once.
+ * A layer drops through its mute gain, a drum track plays no hits (its tails ring on, and no notes go out). Its own random numbers, like the auto stutter. */
+static uint8_t drop_on[9];                       /* the pad, bells, bass, then the six drum tracks: out now */
+static int16_t drop_wait[9], drop_left[9];       /* sixteenths until it drops, and until it is back */
+static uint32_t drop_rng = 0x2545F491u;
+static const uint8_t DROP_LEN[5] = {8, 16, 32, 64, 128};
+static void drop_clear(void)
+{
+    int i;
+    for (i = 0; i < 9; i++)
+        drop_on[i] = 0, drop_wait[i] = drop_left[i] = 0;
+}
+static float drop_u(void) { return (float)(gen_next(&drop_rng) >> 8 & 0xFFFFu) * (1.0f / 65536.0f); }
+static void drop_tick(void)                      /* each sixteenth */
+{
+    const int mask = (par[P_DRLAY] & 7) | (par[P_DRDRM] & 63) << 3;
+    int i, n = 0, act = 0;
+    if (!par[P_DROP] || !mask) {
+        drop_clear();
+        return;
+    }
+    for (i = 0; i < 9; i++) {
+        if (!(mask >> i & 1)) {
+            drop_on[i] = 0, drop_wait[i] = drop_left[i] = 0;
+            continue;
+        }
+        n++;
+        if (drop_wait[i] > 0) {
+            if (--drop_wait[i] == 0)
+                drop_on[i] = 1;
+        } else if (drop_on[i] && --drop_left[i] <= 0) {
+            drop_on[i] = 0;
+        }
+        act += drop_on[i] || drop_wait[i] > 0;
+    }
+    if (!(sixteenth & 15u) && drop_u() * 100.0f < (float)par[P_DROP] && act < (n == 1 ? 1 : n / 2)) {
+        int k = (int)(drop_u() * (float)(n - act)), len, wait;
+        const float rnd = (float)par[P_DRRND] * 0.01f;
+        for (i = 0; i < 9; i++)
+            if ((mask >> i & 1) && !drop_on[i] && !drop_wait[i] && k-- == 0)
+                break;
+        if (i < 9) {
+            len = (int)((float)DROP_LEN[(unsigned)par[P_DRLEN] < 5u ? par[P_DRLEN] : 2] * (1.0f + (drop_u() - 0.5f) * rnd) + 0.5f);
+            wait = 4 * (int)(drop_u() * rnd * 3.99f);              /* onto a beat, up to three late */
+            drop_left[i] = (int16_t)(len < 2 ? 2 : len);
+            if (wait > 0)
+                drop_wait[i] = (int16_t)wait;
+            else
+                drop_on[i] = 1;
+        }
+    }
+}
+static int layer_muted(int j) { return par[P_MPAD + j] || (j < 3 && drop_on[j]); }
 static void auto_stop(void) { auto_id = 0xFFFFFFFFu; stut_auto = 0; stut_update(); }
 static void auto_tick(void)                      /* each sixteenth, before the stutter's own work */
 {
@@ -1852,13 +1910,14 @@ static void tick(void)
     } else if ((sixteenth & 15u) == 0u) {       /* a bar: Evolve's rests and turns */
         if (pulse_rest > 0)
             pulse_rest--;
-        else if (frand() < evolve * 0.015f)
+        else if (frand() < evolve * (par[P_DRREST] == 15 ? 0.015f : 0.001f * (float)par[P_DRREST]))
             pulse_rest = 2 + irand(3);           /* a short breath: 2 to 4 bars */
         en_pulse_rest = (uint8_t)(pulse_rest > 0);
     }
     if ((sixteenth & 15u) == 0u)
         drums_vary();
     auto_tick();
+    drop_tick();
     if (stut_on)
         stut_t++;
     stut_layers();
@@ -1867,7 +1926,7 @@ static void tick(void)
     for (d = 0; d < EN_NDRUM; d++) {
         const float ge = enter_drum(d), pd = pa * ge;   /* a track comes in in its turn */
         const float jit = 0.1f + 0.003f * (float)par[P_DVARY];       /* the hand's looseness grows with Vary */
-        if (stut_on && (par[P_STDRUMS] >> d & 1) && ge >= 0.02f && !par[P_DMUTE + d] && par[P_TRK(d, DP_MACH)] && drum[d].wait <= 0 &&
+        if (stut_on && (par[P_STDRUMS] >> d & 1) && ge >= 0.02f && !par[P_DMUTE + d] && !drop_on[3 + d] && par[P_TRK(d, DP_MACH)] && drum[d].wait <= 0 &&
             drum_own_left[d] <= 0 && dfrand() < stut_p[d] * 0.01f * (float)par[P_STDEPTH] * stut_build()) {
             /* the stutter takes this step: a hit now and 1 to 3 repeats (halves, thirds or quarters of the step), louder or softer */
             const int div = par[P_STRATE] ? 1 + par[P_STRATE] : 2 + dirand(1 + (int)(stut_t / 4u > 2u ? 2u : stut_t / 4u));
@@ -1890,7 +1949,7 @@ static void tick(void)
             } else {
                 stut_left[d] = 0;
             }
-        } else if (!pulse_rest && ge >= 0.02f && !par[P_DMUTE + d] && par[P_TRK(d, DP_MACH)] && drum_own_left[d] <= 0) {
+        } else if (!pulse_rest && ge >= 0.02f && !par[P_DMUTE + d] && !drop_on[3 + d] && par[P_TRK(d, DP_MACH)] && drum_own_left[d] <= 0) {
             const int ps = drum_pos[d], gen = !drums_custom(), hit = gen ? hit_idx[d][ps] : -1;
             const int ks = gen && par[P_LKFOLLOW] ? hit : ps;      /* the lock's step: the slot, or (generated, Lock follow) the hit's number */
             const int ref = LREF(ks, hit);
@@ -2662,6 +2721,7 @@ static void play_stop(void)
 {
     int d;
     auto_stop();
+    drop_clear();
     for (d = 0; d < EN_NDRUM; d++) {
         drum[d].wait = 0;                        /* a swung hit still waiting stays unplayed */
         stut_left[d] = 0;
@@ -3522,7 +3582,7 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
                 stem[c][j] = 0.0f;
     }
     for (j = 0; j < 4; j++) {                    /* a mute: the layer's gain to 0 (or back) in about 40 ms, a block at a time */
-        const float t = par[P_MPAD + j] ? 0.0f : j == 1 ? enter_g(0.1f, 0.6f) : j == 2 ? enter_g(0.05f, 0.4f) : 1.0f, st = (float)n / (0.04f * EN_SR);
+        const float t = layer_muted(j) ? 0.0f : j == 1 ? enter_g(0.1f, 0.6f) : j == 2 ? enter_g(0.05f, 0.4f) : 1.0f, st = (float)n / (0.04f * EN_SR);
         mute_g[j] = mute_g[j] < t - st ? mute_g[j] + st : mute_g[j] > t + st ? mute_g[j] - st : t;
     }
     render_pad(n);

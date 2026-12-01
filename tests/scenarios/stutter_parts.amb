@@ -31,9 +31,9 @@ expect view 10
 turn SELECT 4 100
 tap SEL
 wait 600
-expect view 56
+expect view 58
 turn SELECT 1 100
-expect view 57
+expect view 59
 # the parts default as the stutter always was: the drums only
 expect par285 0
 expect par286 0
