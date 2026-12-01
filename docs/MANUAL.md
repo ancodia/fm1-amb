@@ -204,8 +204,8 @@ Tune, MIDI out and Lights are shared by all the pieces.
 The FM-1 shows it in its header, and it is saved with the pieces. Empty the box to get the piece's own
 name back.
 
-**Clearing a piece.** Hold SAVE for 1.5 s and the screen asks **CLEAR PIECE? SAVE: YES**. Press SAVE to
-clear it, or press anything else (a button, a key, a knob), or wait six seconds, and nothing changes. A
+**Clearing a piece.** Hold SAVE for 1.5 s and the screen asks **CLEAR PIECE? EDIT: YES**. Press EDIT to
+clear it, or press anything else (SAVE too, a button, a key, a knob), or wait six seconds, and nothing changes. A
 cleared piece has the pad, bells and bass at level 0 and no machine on any drum track: silent, ready to
 build up with the keys, the voices and the editor. Its key, scale, tempo, FX and name stay. You can undo it.
 

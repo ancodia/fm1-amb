@@ -163,7 +163,7 @@ static struct {
     uint32_t turn_t;                   /* the last knob turn */
     uint8_t help;                      /* a button's card is up: the button + 1 */
     uint8_t reset_done;                /* SAVE held: it asked to clear the piece this hold */
-    uint8_t confirm;                   /* the clear is asked: SAVE does it, anything else calls it off */
+    uint8_t confirm;                   /* the clear is asked: EDIT does it, anything else calls it off */
     uint32_t confirm_t;
     uint8_t dirty;                     /* the project changed since the last save */
     uint32_t act_t, saved_t;
@@ -1281,7 +1281,7 @@ static void input(void)
 {
     uint32_t btn = plat_buttons(), keys = plat_keys(), ch, i;
     int32_t e;
-    if (ui.confirm) {                            /* asked to clear the piece: SAVE says yes; a button, key or knob says no and does nothing else */
+    if (ui.confirm) {                            /* asked to clear the piece: EDIT says yes; a button, key or knob says no and does nothing else */
         const uint32_t pr = btn & ~ui.btn;
         int any = 0;
         for (i = 0; i < NE; i++)
@@ -1292,7 +1292,7 @@ static void input(void)
                 ui.down_t[i] = plat_ms();
         ui.btn_used = btn;                       /* (what is held does nothing when let go) */
         midi_in();
-        if (pr >> B_SAVE & 1u) {
+        if (pr >> B_EDIT & 1u) {
             ui.confirm = 0;
             clear_piece();
         } else if (pr || (keys & ~ui.keys) || any || plat_ms() - ui.confirm_t > CONFIRM_MS) {
@@ -1438,7 +1438,7 @@ static void input(void)
         ui.help = 0;
         ui.confirm = 1;
         ui.confirm_t = plat_ms();
-        warn("CLEAR PIECE?", "SAVE: YES");
+        warn("CLEAR PIECE?", "EDIT: YES");
     }
     for (i = 0; i < 4; i++)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0) {
@@ -2051,7 +2051,7 @@ static int help_lines(int b, const char *l[HELP_LINES])
     case B_OCTDN: L("THE BELLS AN OCTAVE DOWN"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT+, 5 S: UPDATE MODE"); break;
     case B_OCTUP: L("THE BELLS AN OCTAVE UP"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT-, 5 S: UPDATE MODE"); break;
     case B_SEL: L("THE MENUS"); L("CLICK: INTO A PAGE'S MENU"); L("TWICE: BACK. + A BLACK KEY:"); L(" THAT DRUM TRACK"); break;
-    case B_SAVE: L("SAVES ALL EIGHT PIECES"); L("KEEP HOLDING: CLEAR THE PIECE,"); L(" THEN SAVE TO CONFIRM"); break;
+    case B_SAVE: L("SAVES ALL EIGHT PIECES"); L("KEEP HOLDING: CLEAR THE PIECE,"); L(" THEN EDIT TO CONFIRM"); break;
     default: break;
     }
 #undef L
@@ -2873,7 +2873,7 @@ static void speak_dump(void)
                                          {"GROWING", 0}, {"FREEZE", "ON"}, {"FREEZE", "OFF"}, {"SAVED", 0}, {"CLEARED", "GARDEN"},
                                          {"UNDO", "3 CHANGES"}, {"REDO", "1 CHANGE"}};
     static const char *const WARN[][2] = {{"THE ROOT STAYS", "(SETUP)"}, {"3 NOTES", "AT LEAST"},
-                                          {"NOT SAVED", "FLASH ERROR"}, {"CLEAR PIECE?", "SAVE: YES"}, {"NOT CLEARED", 0},
+                                          {"NOT SAVED", "FLASH ERROR"}, {"CLEAR PIECE?", "EDIT: YES"}, {"NOT CLEARED", 0},
                                           {"NOTHING TO", "UNDO"}, {"NOTHING TO", "REDO"}};
     project_t keep = proj;
     uint8_t keep_view = ui.view, keep_help = ui.help, keep_dirty = ui.dirty, keep_play = sp_tp.playing;

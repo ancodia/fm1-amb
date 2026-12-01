@@ -88,7 +88,7 @@ said NEXT CHORD ON THE BAR
 # a help card: its button, then its lines
 press SAVE
 wait 1000
-said SAVE button. SAVES ALL EIGHT PIECES. KEEP HOLDING: CLEAR THE PIECE, THEN SAVE TO CONFIRM
+said SAVE button. SAVES ALL EIGHT PIECES. KEEP HOLDING: CLEAR THE PIECE, THEN EDIT TO CONFIRM
 release SAVE
 tap SAVE
 said SAVED
@@ -103,9 +103,9 @@ said Chord
 # held to the end, SAVE asks to clear the piece; another button says no
 press SAVE
 wait 1700
-said CLEAR PIECE? SAVE: YES
+said CLEAR PIECE? EDIT: YES
 release SAVE
-tap EDIT
+tap SAVE
 said NOT CLEARED
 # a MIDI clock arriving, and start / stop from it
 midi FA 00 00

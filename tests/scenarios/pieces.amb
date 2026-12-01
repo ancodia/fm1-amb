@@ -37,19 +37,25 @@ turn PRESET 2
 expect par22 0
 turn PRESET -2
 expect par22 1
-# SAVE held asks to clear the piece; another control calls it off and nothing changes
+# SAVE held asks to clear the piece; SAVE again, or another control, calls it off and nothing changes
 expect par130 >0
-press SAVE
-wait 1700
-release SAVE
-tap EDIT
-expect par0 50
-expect par130 >0
-# asked again, SAVE says yes: the layers silent and the drum tracks off; the sound's colour stays
 press SAVE
 wait 1700
 release SAVE
 tap SAVE
+expect par0 50
+expect par130 >0
+press SAVE
+wait 1700
+release SAVE
+tap HOME
+expect par0 50
+expect par130 >0
+# asked again, EDIT says yes: the layers silent and the drum tracks off; the sound's colour stays
+press SAVE
+wait 1700
+release SAVE
+tap EDIT
 expect par0 0
 expect par1 0
 expect par2 0
