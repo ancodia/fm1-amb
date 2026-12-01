@@ -112,14 +112,18 @@ export class Midi {           // the FM-1 over Web MIDI (Chrome/Edge: SysEx need
         const k = this.wait.findIndex((x) => x.lock); if (k >= 0) { const [w] = this.wait.splice(k, 1); clearTimeout(w.t); w.res(m); }
         if (this.onLocks) this.onLocks(m); return; }
       const k = this.wait.findIndex((x) => !x.lock), w = k >= 0 ? this.wait.splice(k, 1)[0] : null; if (w) { clearTimeout(w.t); w.res(m); } return; }
-    if ((m[0] & 0xF0) === 0xB0 && this.table) {       // what the panel changed (CC; NRPN where a setting has no CC)
-      const [, n, v] = m, ch = (m[0] & 0xF) + 1; if (ch !== this.ctlch) return;
-      const p = this.table.params.find((q) => q.cc === n && q.cc !== 127);
-      if (p) { this.echo(p.i, p.lo + Math.round((v * (p.hi - p.lo)) / 127)); return; }
-      const s = this.nrpn; if (n === 99) s.msb = v; else if (n === 98) s.lsb = v; else if (n === 6) { s.d = v << 7; s.f = 1; } else if (n === 38 && s.f) {
-        const i = ((s.msb || 0) << 7) | (s.lsb || 0), q = this.table.params[i]; if (q) this.echo(i, q.lo + (s.d | v)); }
-    }
+    const r = panelCC(this, m); if (r) this.echo(r[0], r[1]);
   }
+}
+// what the panel changed, as a CC (or an NRPN, where a setting has no CC): [index, value], or null. st: { table, ctlch, nrpn } (its NRPN state is kept in it)
+export function panelCC(st, m) {
+  if ((m[0] & 0xF0) !== 0xB0 || !st.table) return null;
+  const [, n, v] = m, ch = (m[0] & 0xF) + 1; if (ch !== st.ctlch) return null;
+  const p = st.table.params.find((q) => q.cc === n && q.cc !== 127);
+  if (p) return [p.i, p.lo + Math.round((v * (p.hi - p.lo)) / 127)];
+  const s = (st.nrpn ||= {}); if (n === 99) s.msb = v; else if (n === 98) s.lsb = v; else if (n === 6) { s.d = v << 7; s.f = 1; } else if (n === 38 && s.f) {
+    const i = ((s.msb || 0) << 7) | (s.lsb || 0), q = st.table.params[i]; if (q) return [i, q.lo + (s.d | v)]; }
+  return null;
 }
 
 // Inside the CLAP plug-in (plugin/): the window's host gives window.ambSend(bytes) (to the FM-1's second port) and calls window.ambRecv(bytes)
@@ -136,15 +140,15 @@ export class App extends Midi {
   close() { window.ambRecv = () => {}; }
 }
 
-export async function connect(emu) {       // emu: the emulated FM-1's Web MIDI stand-in (emuAccess), in place of the browser's
-  if (!emu && window.AmbNative) {
+export async function connect() {
+  if (window.AmbNative) {
     const r = await new Promise((res) => { window.ambOpened = res; window.AmbNative.open(); });
     if (!r.ok) throw new Error(r.error);
     return new App(r.name);
   }
-  if (!emu && !navigator.requestMIDIAccess) throw new Error("This browser has no Web MIDI. Use Chrome or Edge (on Android, Chrome; an iPhone's browsers have none).");
+  if (!navigator.requestMIDIAccess) throw new Error("This browser has no Web MIDI. Use Chrome or Edge (on Android, Chrome; an iPhone's browsers have none).");
   let acc;
-  try { acc = emu || await navigator.requestMIDIAccess({ sysex: true }); }
+  try { acc = await navigator.requestMIDIAccess({ sysex: true }); }
   catch (e) { throw new Error("MIDI was not allowed. Allow \"MIDI devices\" for this site in the browser's site settings, then try again."); }
   // The FM-1 has two USB MIDI ports: the first is a DAW's (notes, clock), the second ("MIDI 2") is for this editor, so a DAW can hold
   // the first at the same time. Older firmware has one. A phone may name the ports differently (or not at all), so the likely ports are
@@ -152,7 +156,7 @@ export async function connect(emu) {       // emu: the emulated FM-1's Web MIDI 
   const like = (l) => { const m = l.filter((p) => /fm-?1|amb/i.test(p.name)); return m.length ? m : l; };
   const rank = (p) => (/midi 2|editor/i.test(p.name) ? 0 : 1);
   const ins = like([...acc.inputs.values()]), outs = like([...acc.outputs.values()]).sort((a, b) => rank(a) - rank(b));
-  if (!ins.length || !outs.length) throw new Error(emu ? "The emulated FM-1 is not on yet: press Switch on." : "No FM-1 found. Plug it in over USB with a data cable (on a phone, USB-C with OTG, allowed for this app), then try again.");
+  if (!ins.length || !outs.length) throw new Error("No FM-1 found. Plug it in over USB with a data cable (on a phone, USB-C with OTG, allowed for this app), then try again.");
   for (const out of outs) {
     const inp = await new Promise((res) => {
       const t = setTimeout(() => { for (const i of ins) i.onmidimessage = null; res(null); }, 700);

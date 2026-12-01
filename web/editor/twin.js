@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // The emulated FM-1 as the twin of a real one (emu/, the firmware in the browser): muted, it copies the connected device's piece, settings
 // and step locks, and follows every change after that (the editor's, and the panel's, which come back as echoes), so its screen and keys show
-// what was adjusted. It is played through the emulator's port part (a BroadcastChannel on this origin): SysEx SET / LOCKSET, a program change.
+// what was adjusted. (Beside the table-only Sim of "Try without a device" it is the sound, unmuted, and what its own panel changes goes back to the editor.) It is played through the emulator's port part (a BroadcastChannel on this origin): SysEx SET / LOCKSET, a program change.
 import * as P from "./proto.js";
-import { readValues } from "./device.js";
+import { readValues, panelCC } from "./device.js";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -17,22 +17,36 @@ export class Twin {
   }
   pc(n) { const c = this.table.params.find((p) => p.name === "Ctl chan"); this.send([0xC0 | ((c ? c.def : 16) - 1), n]); }
 
-  // dev: the real device (Midi); table, vals (the editor's), locks (its Map), piece. Waits for the emulator to be switched on.
-  async start(dev, table, vals, locks, piece, done = () => {}) {
+  // dev: the device the editor has open (a Midi, or the Sim); table, vals (the editor's), locks (its Map), piece. Waits, without holding anything up,
+  // for the emulator to be switched on. opts: mute (a real FM-1's twin is silent), back (the emulator's own panel changes go to the editor: the Sim's), done()
+  async start(dev, table, vals, locks, piece, opts = {}) {
     this.dev = dev; this.table = table; this.on = true;
     while (this.on && !this.ready()) await sleep(300);
     if (!this.on) return;
-    this.mute(true);
+    this.mute(!!opts.mute);
+    if (opts.back) this.listen();
     this.pc(piece ?? 0); await sleep(250);               // the piece's own settings first, then the device's over them
     this.copy(vals); this.copyLocks(locks);
     const ask = dev.ask.bind(dev), send = dev.send.bind(dev);
     this.ask0 = dev.ask; this.send0 = dev.send;
     dev.ask = (f, ms) => { this.mirror(f); return ask(f, ms).then((r) => { this.after(f); return r; }); };   // what the editor sends goes to the twin too
     dev.send = (b) => { send(b); if ((b[0] & 0xF0) === 0xC0) { this.pc(b[1]); this.later(); } };               // the piece chosen in the editor
-    done();
+    if (opts.done) opts.done();
+  }
+  listen() {                                             // the emulator's panel: a CC (or NRPN) is a setting turned, an unasked LOCKS a step lock held
+    const inp = [...this.acc.inputs.values()].find((p) => p.state === "connected"); if (!inp) return;
+    const c = this.table.params.find((p) => p.name === "Ctl chan"), st = { table: this.table, ctlch: c ? c.def : 16, nrpn: {} };
+    this.rx = (e) => {
+      const m = [...e.data], d = this.dev;
+      const r = panelCC(st, m);
+      if (r) { this.sent.set(r[0], r[1]); if (d.setOne) d.setOne(r[0], r[1]); d.echo(r[0], r[1]); return; }
+      if (m[0] === 0xF0 && m[3] === 0x0F) { const l = P.parse(m); if (l && l.cmd === "locks") { this.lk = new Map(l.locks); d.locks = new Map(l.locks); if (d.onLocks) d.onLocks(m); } }
+    };
+    this.inp = inp; inp.addEventListener("midimessage", this.rx);
   }
   stop() {
     this.on = false; clearTimeout(this.timer);
+    if (this.inp && this.rx) this.inp.removeEventListener("midimessage", this.rx);
     if (this.dev && this.ask0) { this.dev.ask = this.ask0; this.dev.send = this.send0; }
     if (this.muted) this.mute(false);
   }

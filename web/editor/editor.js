@@ -334,25 +334,16 @@ function rail() {
 
 $("#connect").innerHTML = icon("plug", 18) + "Connect FM-1";
 for (const [id, ic, t] of [["save", "save", "Save piece"], ["loadb", "load", "Load piece"], ["reset", "reset", "Clear piece"]]) { $("#" + id).innerHTML = icon(ic, 16) + `<span class="t">${t}</span>`; $("#" + id).title = t; }
-$("#connect").onclick = async () => { pressOn(); emuIsDevice = false; try { await open(await connect()); startTwin(); } catch (e) { status(e.message, true); } };
-$("#sim").onclick = async () => { pressOn(); if (emuAcc) { tryEmulator(); return; } const t = await (await fetch("params.json")).json(); const d = new Sim(t); window.sim = d; await open(d); };
+$("#connect").onclick = async () => { pressOn(); try { await open(await connect()); startTwin({ mute: true }); } catch (e) { status(e.message, true); } };
+$("#sim").onclick = async () => { pressOn(); const t = await (await fetch("params.json")).json(); const d = new Sim(t); window.sim = d; await open(d); startTwin({ mute: false, back: true }); };
 
-// ---- the emulated FM-1 (emu/: the firmware itself in the browser; tools/build_pages.sh). Always there on the hosted editor, a widget at the top
-// right (a popover on a narrow window): "Try without a device" opens it as an FM-1 on USB (its port part, a BroadcastChannel on this origin),
-// and beside a real FM-1 it is the muted twin (twin.js). Without emu/ (files, the plug-in, the app, ?sim) there is none, and Try is the table-only Sim.
-let emuAcc = null, twin = null, emuIsDevice = false;
+// ---- the emulated FM-1 (emu/: the firmware itself in the browser; tools/build_pages.sh). A tile of the body on the hosted editor, the right half
+// (above the cards on a narrow window). The editor never waits for it: "Try without a device" opens the table-only Sim at once and the emulator is
+// its twin, with sound; beside a real FM-1 it is the muted twin (twin.js). Without emu/ (files, the plug-in, the app, ?sim) there is no tile.
+let emuAcc = null, twin = null;
 const wide = () => matchMedia("(min-width: 1100px)").matches;
-function foldEmu(f) { $("#emu").classList.toggle("folded", f); document.body.classList.toggle("emufold", f); $("#emux").setAttribute("aria-expanded", String(!f)); $("#emux").textContent = f ? "+" : "–"; if (!wide()) clampEmu(); }
-$("#emux").onclick = () => foldEmu(!$("#emu").classList.contains("folded"));
-function clampEmu() { const e = $("#emu"), r = e.getBoundingClientRect(); const x = Math.min(Math.max(0, r.left), Math.max(0, innerWidth - r.width)), y = Math.min(Math.max(0, r.top), Math.max(0, innerHeight - r.height)); e.style.left = x + "px"; e.style.top = y + "px"; }
-(() => {                                                    // the popover moves: drag it by its heading (a mouse or a finger)
-  const e = $("#emu"), h = e.querySelector("header"); let from = null;
-  h.addEventListener("pointerdown", (ev) => { if (wide() || ev.target.closest("button")) return; const r = e.getBoundingClientRect(); from = { x: ev.clientX - r.left, y: ev.clientY - r.top }; e.classList.add("drag"); try { h.setPointerCapture(ev.pointerId); } catch (_) {} });
-  h.addEventListener("pointermove", (ev) => { if (!from) return; e.style.left = ev.clientX - from.x + "px"; e.style.top = ev.clientY - from.y + "px"; });
-  const end = () => { if (!from) return; from = null; e.classList.remove("drag"); clampEmu(); };
-  h.addEventListener("pointerup", end); h.addEventListener("pointercancel", end);
-  addEventListener("resize", () => { if (!e.hidden && !wide()) clampEmu(); });
-})();
+function foldEmu(f) { $("#emu").classList.toggle("folded", f); document.body.classList.toggle("emufold", f); $("#emux").setAttribute("aria-expanded", String(!f)); $("#emux").textContent = f ? "+" : "–"; }
+$("#emux").textContent = "–"; $("#emux").onclick = () => foldEmu(!$("#emu").classList.contains("folded"));
 const emuRole = (t) => { $("#emurole").textContent = t; };
 function pressOn() {                                        // the click that connects also switches the emulator on (a user gesture reaches its frame)
   try { const d = $("#emuf").contentDocument; if (emuAcc && d && !d.getElementById("start").hidden) d.getElementById("go").click(); } catch (_) {}
@@ -365,28 +356,23 @@ async function initEmulator() {
   fr.addEventListener("load", () => {                       // its page as its panel alone (same origin: its own heading and help hidden)
     try { const st = fr.contentDocument.createElement("style"); st.textContent = "body>header,.help,.speak,.turn,footer,#reset,#reset-why{display:none!important}html{overflow:hidden}body{margin:0}main{padding:0}"; fr.contentDocument.head.append(st); } catch (_) {}
   });
-  fr.src = "emu/"; document.body.classList.add("emu"); $("#emu").hidden = false;
-  if (!wide()) { foldEmu(true); const e = $("#emu"); e.style.left = Math.max(6, innerWidth - e.offsetWidth - 12) + "px"; e.style.top = "56px"; }
-  emuRole("off: Switch on, or press Try without a device");
-  setInterval(() => { try { const h = fr.contentDocument.body.offsetHeight + 4; if (h > 100 && Math.abs(h - fr.offsetHeight) > 2) fr.style.height = h + "px"; } catch (_) {} }, 400);   // (its page's height: the whole panel and its bar show)
+  fr.src = "emu/"; document.body.classList.add("emu"); $("#emu").hidden = false; $("#body").hidden = false;
+  if (!wide()) foldEmu(true);
+  emuRole("off until Switch on");
+  if (!table) $("#main").innerHTML = `<h2>${icon("plug", 26)}<span>AMB-1</span></h2><p class="blurb">Connect an FM-1 over USB, or press <b>Try without a device</b> above: the FM-1 beside this is the real firmware, running in your browser. Press Switch on to hear it.</p>`;
+  setInterval(() => {                                       // its page's height, and a scale where the tile is narrower than its panel can be (560 px): the whole panel and its bar show
+    try {
+      const w = $("#emuw"), tw = w.clientWidth, lw = Math.max(tw, 600), sc = tw / lw, h = fr.contentDocument.body.offsetHeight + 4;
+      if (tw > 0 && h > 100) { fr.style.width = lw + "px"; fr.style.height = h + "px"; fr.style.transform = sc < 1 ? `scale(${sc})` : ""; w.style.height = Math.round(h * sc) + "px"; }
+    } catch (_) {}
+  }, 400);
 }
-async function tryEmulator() {
-  status("Press Switch on in the FM-1 on the right: the editor connects to it.");
-  if (tryEmulator.running) return; tryEmulator.running = true;
-  for (;;) {                                                // opened when its port is there, and again when the emulator restarts
-    while (![...emuAcc.inputs.values()].some((p) => p.state === "connected")) await new Promise((r) => setTimeout(r, 400));
-    try { twin?.stop(); twin = null; const d = await connect(emuAcc); window.emu = d; emuIsDevice = true; await open(d); emuRole("this is the FM-1 you are editing"); }
-    catch (e) { await new Promise((r) => setTimeout(r, 1000)); continue; }
-    while ([...emuAcc.inputs.values()].some((p) => p.state === "connected")) await new Promise((r) => setTimeout(r, 800));
-    status("The emulated FM-1 went away. Press Switch on again.", true);
-  }
-}
-async function startTwin() {                                // a real FM-1 is open: the emulator copies it, muted, and follows
-  if (!emuAcc || emuIsDevice || !dev || dev instanceof Sim) return;
+async function startTwin(o) {                               // the emulator copies the device the editor has open, and follows it
+  if (!emuAcc || !dev) return;
   twin?.stop(); twin = new Twin(emuAcc, $("#emuf"));
-  emuRole("follows your FM-1, muted: waiting for Switch on");
+  emuRole(o.mute ? "follows your FM-1, muted: waiting for Switch on" : "waiting for Switch on");
   const d = dev, piece = +$("#piece").value || 0;
-  await twin.start(d, table, vals, locks, piece, () => { emuRole("follows your FM-1 (muted)"); status(`${d.name}: ${table.params.length} settings. The emulated FM-1 follows it, muted.`); });
+  await twin.start(d, table, vals, locks, piece, { ...o, done: () => { emuRole(o.mute ? "follows your FM-1 (muted)" : "follows the editor"); if (o.mute) status(`${d.name}: ${table.params.length} settings. The emulated FM-1 follows it, muted.`); } });
 }
 // the phone's Mix toggle (the strips take a third of a small screen), the screen kept awake while editing, and the installable copy
 $("#mixt").innerHTML = icon("speaker", 16) + `<span class="t">Mix</span>`;
