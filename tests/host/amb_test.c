@@ -23,6 +23,8 @@ static int fails;
 
 static uint32_t midi_count;
 #define NCAP 4096
+#define NCAP_B 2048
+static int bcap, bn_n, b_on, b_off, bn_clk[NCAP_B], bn_note[NCAP_B], bn_vel[NCAP_B], boff_clk[NCAP_B];   /* the bass's notes out (channel 3): at which clock pulse, which, how hard; the ends */
 static int cap_bells;                              /* 9997=1: the bells' notes are caught too (as 1000 + note) */
 static int cap_n, cap_clk, cap_step[NCAP], cap_note[NCAP], cap_vel[NCAP];   /* the drum notes out: at which sixteenth, which, how hard */
 void en_midi_out(uint32_t st, uint32_t d1, uint32_t d2)
@@ -30,7 +32,16 @@ void en_midi_out(uint32_t st, uint32_t d1, uint32_t d2)
     midi_count++;
     if (st == 0xF8u)
         cap_clk++;
-    else if (st == 0x91u && cap_bells && cap_n < NCAP) {
+    else if (bcap && st == 0x92u && d2 && bn_n < NCAP_B) {
+        bn_clk[bn_n] = cap_clk;
+        bn_note[bn_n] = (int)d1;
+        bn_vel[bn_n++] = (int)d2;
+        b_on++;
+    } else if (bcap && (st == 0x82u || (st == 0x92u && !d2))) {
+        if (b_off < NCAP_B)
+            boff_clk[b_off] = cap_clk;
+        b_off++;
+    } else if (st == 0x91u && cap_bells && cap_n < NCAP) {
         cap_step[cap_n] = cap_clk / 6;
         cap_note[cap_n] = 1000 + (int)d1;
         cap_vel[cap_n++] = (int)d2;
@@ -1115,6 +1126,118 @@ int main(int argc, char **argv)
         run(16.0f);
         LOCK_COUNT();
         CHECK(c36 >= 28 && !c43 && !c38 && !other, "variety 0: the hits play on the note as before (%d, %d %d %d)", c36, c43, c38, other);
+        en_play(0);
+        run(10.0f);
+    }
+
+    /* the bass, sequenced: Arp, Pattern and Pulse over the chord, with Gate, Timing and Wander */
+    {
+        int k, i, ons, gaps12 = 0, offs_ok = 0, within;
+        for (k = 0; k < P_NPARAMS; k++)
+            en_set(k, en_param_info(k)->def);
+        for (k = 0; k < EN_NDRUM; k++)
+            en_set(P_TRK(k, DP_MACH), DM_OFF);
+        en_set(P_TEMPO, 120);
+        en_set(P_EVOLVE, 0);
+        en_set(P_DRIFT, 100);                                 /* (the chord stays: five minutes) */
+        en_set(P_BMODE, 1);                                   /* arp, up, an eighth (12 pulses), a quarter-step gate */
+        en_set(P_BRATE, 1);
+        en_set(P_BSHAPE, 0);
+        en_set(P_BRANGE, 1);
+        en_set(P_BGATE, 50);
+        en_play(1);
+        run(6.0f);
+        bcap = 1;
+        bn_n = b_on = b_off = 0;
+        run(20.0f);
+        ons = bn_n;
+        CHECK(ons >= 76 && ons <= 84, "bass arp: an eighth is 12 pulses: %d notes in 20 s at 120 (want about 80)", ons);
+        for (i = 1; i < bn_n; i++)
+            gaps12 += bn_clk[i] - bn_clk[i - 1] == 12;
+        CHECK(gaps12 >= ons - 4, "bass arp: the notes are on the grid, 12 pulses apart (%d of %d)", gaps12, ons - 1);
+        for (i = 0, within = 0; i < b_off && i < bn_n; i++)
+            within += boff_clk[i] - bn_clk[i] >= 5 && boff_clk[i] - bn_clk[i] <= 7;
+        offs_ok = within;
+        CHECK(offs_ok >= ons - 4, "bass arp: Gate 50 ends each note halfway to the next (%d of %d)", offs_ok, ons);
+        CHECK(b_on - b_off <= 1 && b_on >= b_off, "bass arp: every note that starts ends (%d on, %d off)", b_on, b_off);
+        {   /* up: within a chord the notes rise, then start over */
+            int rises = 0;
+            for (i = 1; i < bn_n; i++)
+                rises += bn_note[i] > bn_note[i - 1];
+            CHECK(rises > ons / 3, "bass arp: up rises through the chord (%d rises)", rises);
+        }
+        en_set(P_BSHAPE, 1);                                  /* down */
+        run(4.0f);
+        bn_n = b_on = b_off = 0;
+        run(16.0f);
+        {
+            int falls = 0;
+            for (i = 1; i < bn_n; i++)
+                falls += bn_note[i] < bn_note[i - 1];
+            CHECK(falls > bn_n / 3, "bass arp: down falls through the chord (%d falls of %d)", falls, bn_n);
+        }
+        /* a sixteenth with Timing 40 ms: late and never early; velocity varied */
+        en_set(P_BSHAPE, 0);
+        en_set(P_BRATE, 3);
+        en_set(P_BHVEL, 100);
+        run(2.0f);
+        bn_n = b_on = b_off = 0;
+        run(8.0f);
+        {
+            int lo = 127, hi = 0;
+            for (i = 0; i < bn_n; i++)
+                lo = bn_vel[i] < lo ? bn_vel[i] : lo, hi = bn_vel[i] > hi ? bn_vel[i] : hi;
+            CHECK(bn_n >= 56 && hi - lo > 25, "bass: Velocity 100 varies the levels (%d..%d over %d notes)", lo, hi, bn_n);
+        }
+        en_set(P_BHVEL, 0);
+        /* Wander 100: every note strays: dropped, an octave off, a neighbour in the scale: fewer notes, none on the arp's own */
+        run(2.0f);
+        bn_n = b_on = b_off = 0;
+        run(8.0f);
+        ons = bn_n;
+        en_set(P_BWANDER, 100);
+        run(2.0f);
+        bn_n = b_on = b_off = 0;
+        run(8.0f);
+        CHECK(bn_n < ons - 10 && bn_n > 10, "bass: Wander 100 drops a third of the notes (%d against %d)", bn_n, ons);
+        en_set(P_BWANDER, 0);
+        /* Pattern: 8 of 16 sixteenths with Density 50, the same rhythm every bar; Pulse the same rhythm on the root */
+        en_set(P_BMODE, 2);
+        en_set(P_BDENS, 50);
+        en_set(P_BGATE, 100);
+        run(3.0f);
+        bn_n = b_on = b_off = 0;
+        run(16.0f);                                           /* 8 bars at 120 */
+        CHECK(bn_n >= 56 && bn_n <= 72, "bass pattern: Density 50 plays 8 steps of 16 (%d notes in 8 bars)", bn_n);
+        {
+            int pos[16] = {0}, bad = 0;
+            for (i = 0; i < bn_n; i++)
+                pos[(bn_clk[i] / 6) % 16]++;
+            for (k = 0; k < 16; k++)
+                bad += pos[k] != 0 && pos[k] < 6;
+            CHECK(!bad, "bass pattern: the same steps every bar");
+        }
+        en_set(P_DSEED, 4321);                                /* another seed, another line */
+        run(2.0f);
+        bn_n = b_on = b_off = 0;
+        run(8.0f);
+        CHECK(bn_n > 10, "bass pattern: a new seed still plays (%d)", bn_n);
+        en_set(P_BMODE, 3);
+        run(2.0f);
+        bn_n = b_on = b_off = 0;
+        run(16.0f);
+        {
+            int roots = 0;
+            for (i = 0; i < bn_n; i++)
+                roots += bn_note[i] % 12 == en_chord_root % 12;
+            CHECK(bn_n > 30 && roots >= bn_n * 8 / 10, "bass pulse: the chord's root (%d of %d)", roots, bn_n);
+        }
+        en_set(P_BMODE, 0);                                   /* drone again: no more notes of its own */
+        run(1.0f);
+        bn_n = b_on = b_off = 0;
+        run(8.0f);
+        CHECK(bn_n <= 2, "bass drone: no steps (%d notes)", bn_n);
+        bcap = 0;
         en_play(0);
         run(10.0f);
     }

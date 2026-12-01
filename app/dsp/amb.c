@@ -918,7 +918,25 @@ static inline float blep_saw(float t, float dt)
 static struct {
     float ph, inc, note, target, amp;
     uint8_t midi_note, rest;                    /* rest: sitting this chord out */
+    uint8_t gate, midi_on;                      /* a sequenced bass (Bass mode > 0): a note is held, its MIDI note is on */
+    float vel;                                  /* its level (0..1) */
+    int32_t glen;                               /* samples to the end of its gate (0: none running) */
 } bass;
+/* the sequenced bass (Arp, Pattern, Pulse): its notes wait here when Timing or Swing puts them late, and play from drums_wait_step */
+static struct {
+    int32_t wait, glen;
+    int16_t note;
+    float vel;
+} bq[4];
+static uint8_t bq_n;
+static uint32_t bass_p;                         /* MIDI clock pulses since the top (24 to a quarter) */
+static int bass_ai, bass_pc;                    /* the arp's step; the root a guiding MIDI note gave */
+static uint8_t bline[16];                       /* Pattern: each step's role (BR_*) */
+static uint32_t brhy;                           /* Pattern and Pulse: which of 16 steps play */
+static void bass_start(int note, float vel, int32_t glen);
+static void bass_end(void);
+static void bass_pattern_make(void);
+static int bass_role_pick(float u);
 static float bass_f = 0.75f, bass_s = 0.45f, bass_h = 0.12f, bass_atk = 1.0f / (2.5f * EN_SR), bass_rel = 1.0f / (4.0f * EN_SR),
             bass_rv = 0.08f;                    /* P_BFUND.. */
 static float bass_vol, glide_k = 1.0f / (0.25f * EN_SR);      /* glide_k: 1 / the glide's time in samples */
@@ -1058,6 +1076,9 @@ static void pad_retarget(void)                  /* the chord's tones to the four
 static void bass_to(int pc)
 {
     int n = 36 + pc % 12 + 12 * par[P_BASSOCT];     /* C2..B2, an octave down or up */
+    bass_pc = pc % 12;
+    if (par[P_BMODE])                            /* a sequenced bass picks its own notes (bass_event) */
+        return;
     bass.target = (float)n;
     if (en_playing && bass.midi_note != n) {
         midi(0x82, bass.midi_note, 0);
@@ -1104,6 +1125,7 @@ static void chord_change(void)                  /* to another degree: the near, 
         bass_to(chord_pcs[0]);
     /* Evolve: the bass sometimes sits a chord out, more often when the arc is sparse */
     bass.rest = frand() < evolve * rest_bass + 0.25f * fm_maxf(-arcm, 0.0f);
+    bass_ai = 0;                                 /* the arp starts again from the new root */
     drift_reset();
 }
 
@@ -1458,6 +1480,8 @@ static void drums_pattern(void)                 /* Hits (or the drawn patterns):
 static void drums_vary(void)
 {
     const float v = (float)par[P_DVARY] * 0.01f;
+    if (par[P_BMODE] == 2 && v > 0.0f && dfrand() < v * 0.35f)      /* the bass line turns a note over now and then (never the one) */
+        bline[1 + dirand(15)] = (uint8_t)bass_role_pick(dfrand());
     const int lim = v > 0.7f ? 2 : 1;
     int d;
     for (d = 0; d < EN_NDRUM; d++) {
@@ -1624,6 +1648,11 @@ static int32_t drums_wait(void)                 /* samples to the next hit that 
     for (d = 0; d < EN_NDRUM; d++)
         if (drum[d].wait > 0 && (!m || drum[d].wait < m))
             m = drum[d].wait;
+    for (d = 0; d < bq_n; d++)                   /* the bass: a note that waits, and the end of the one sounding */
+        if (bq[d].wait > 0 && (!m || bq[d].wait < m))
+            m = bq[d].wait;
+    if (bass.glen > 0 && (!m || bass.glen < m))
+        m = bass.glen;
     return m;
 }
 
@@ -1643,6 +1672,21 @@ static void lrep_fire(int k)                    /* a repeat of a layer */
 static void drums_wait_step(int32_t k)          /* k samples went by: hits whose wait is over */
 {
     int d;
+    if (bass.glen > 0 && (bass.glen -= k) <= 0)   /* the bass: a gate that ends, then the notes that were waiting */
+        bass_end();
+    for (d = 0; d < bq_n;)
+        if ((bq[d].wait -= k) <= 0) {
+            const int note = bq[d].note;
+            const float vel = bq[d].vel;
+            const int32_t glen = bq[d].glen;
+            int j;
+            for (j = d + 1; j < bq_n; j++)
+                bq[j - 1] = bq[j];
+            bq_n--;
+            bass_start(note, vel, glen);
+        } else {
+            d++;
+        }
     for (d = 0; d < 3; d++)
         if (lrep[d].wait > 0 && (lrep[d].wait -= k) <= 0) {
             lrep[d].wait = 0;
@@ -2069,6 +2113,17 @@ static void apply(int p, int v)
     case P_PULSE: pulse_vol = (float)(v * v) * 0.0001f; break;
     case P_HITS:
     case P_DMODE: drums_pattern(); break;
+    case P_BMODE:
+        bass_end();
+        bq_n = 0;
+        bass_ai = 0;
+        if (nsteps && !v)
+            bass_to(bass_pc);                    /* back to the drone: it takes its note again */
+        else if (v)
+            bass_pattern_make();
+        break;
+    case P_BDENS:
+    case P_DSEED: bass_pattern_make(); break;
     case P_LKFOLLOW: {
         int d;
         for (d = 0; d < EN_NDRUM; d++)
@@ -2327,11 +2382,131 @@ void en_init(void)
 }
 
 /* ------------------------------------------------------------ transport --- */
+/* ----------------------------------------------------- the bass, sequenced --- */
+/* Bass mode 1 Arp (the chord's tones in turn), 2 Pattern (a line of 16 steps made from the seed, over the chord), 3 Pulse (the root on a rhythm).
+ * A step of the Rate (a quarter, an eighth, an eighth triplet, a sixteenth) decides a note (bass_event); Timing, Swing, Gate and Wander
+ * humanise it. The note waits in bq if it is late, then starts (bass_start) and ends when its gate does (bass_end). Drone (0) is the old bass. */
+enum { BR_ROOT, BR_FIFTH, BR_OCT, BR_THIRD, BR_PASS, BR_LOW, BR_N };
+static const uint8_t BASS_PER[4] = {24, 12, 8, 6};    /* the Rate in clock pulses */
+static int bass_base(int pc) { return 36 + pc % 12 + 12 * par[P_BASSOCT]; }
+static int bass_role_pick(float u)               /* a role by weight: the root most, then the fifth, octave, third, a scale step, the low root */
+{
+    return u < 0.30f ? BR_ROOT : u < 0.52f ? BR_FIFTH : u < 0.67f ? BR_OCT : u < 0.80f ? BR_THIRD : u < 0.90f ? BR_PASS : BR_LOW;
+}
+static void bass_pattern_make(void)              /* from the seed: the rhythm (Euclid, Density) and the notes; the root on the one */
+{
+    uint32_t st = (uint32_t)(uint16_t)par[P_DSEED] * 2246822519u ^ 0xB5297A4Du;
+    int k = (16 * par[P_BDENS] + 50) / 100, i;
+    brhy = k > 0 ? en_euclid(k > 16 ? 16 : k, 16, 0) : 0u;
+    for (i = 0; i < 16; i++)
+        bline[i] = (uint8_t)(i == 0 ? BR_ROOT : bass_role_pick((float)(gen_next(&st) & 1023u) * (1.0f / 1024.0f)));
+}
+static void bass_end(void)
+{
+    bass.gate = 0;
+    bass.glen = 0;
+    if (bass.midi_on) {
+        midi(0x82, bass.midi_note, 0);
+        bass.midi_on = 0;
+    }
+}
+static void bass_start(int note, float vel, int32_t glen)
+{
+    if (bass.midi_on)
+        midi(0x82, bass.midi_note, 0);           /* (a note held into this one: the one before ends) */
+    if (!bass.gate)
+        bass.note = (float)note;                 /* separate notes do not slide: only a held one (a full Gate) glides on */
+    bass.target = (float)note;
+    bass.gate = 1;
+    bass.vel = vel;
+    bass.glen = glen;
+    bass.midi_note = (uint8_t)note;
+    bass.midi_on = 1;
+    midi(0x92, (uint32_t)note, (uint32_t)(40.0f + 80.0f * vel));
+}
+static int bass_pick(int i, int *ok)             /* the note of event i (and whether there is one) */
+{
+    const int root = OWN_GUIDE(2) ? bass_pc : chord_pcs[0] % 12, b0 = bass_base(root), mode = par[P_BMODE], st = i & 15;
+    *ok = 1;
+    if (mode == 1) {                             /* arp: the chord's tones from the root up, over Range octaves */
+        int ivl[4], n = chord_nt > 4 ? 4 : chord_nt, j, L, idx, cyc;
+        for (j = 0; j < n; j++) {
+            int x = (chord_pcs[j] - root + 12) % 12, q = j;
+            while (q > 0 && ivl[q - 1] > x)
+                ivl[q] = ivl[q - 1], q--;
+            ivl[q] = x;
+        }
+        if (n < 1)
+            n = 1, ivl[0] = 0;
+        L = n * par[P_BRANGE];
+        cyc = L > 1 ? 2 * L - 2 : 1;
+        idx = par[P_BSHAPE] == 0 ? bass_ai % L : par[P_BSHAPE] == 1 ? L - 1 - bass_ai % L : par[P_BSHAPE] == 2 ? (bass_ai % cyc < L ? bass_ai % cyc : cyc - bass_ai % cyc) : dirand(L);
+        bass_ai++;
+        return b0 + ivl[idx % n] + 12 * (idx / n);
+    }
+    if (!(brhy >> st & 1u)) {
+        *ok = 0;
+        return b0;
+    }
+    if (mode == 3)                               /* pulse: the root, now and then up an octave */
+        return dfrand() < 0.12f ? b0 + 12 : b0;
+    switch (bline[st]) {                         /* pattern: the step's role over the chord of now */
+    case BR_FIFTH: return chord_nt >= 3 ? b0 + (chord_pcs[2] - root + 12) % 12 : b0 + 7;
+    case BR_OCT: return b0 + 12;
+    case BR_THIRD: return chord_nt >= 2 ? b0 + (chord_pcs[1] - root + 12) % 12 : b0 + 7;
+    case BR_PASS: return pool_walk(b0, 1 + (st & 1));
+    case BR_LOW: return b0 - 12;
+    default: return b0;
+    }
+}
+static void bass_event(int i)                    /* a step of the Rate: a note, late and short as the settings say, or none */
+{
+    const int per = BASS_PER[par[P_BRATE]], off = par[P_BRATE] == 3 && (i & 1);
+    const float plen = (float)per * step_len * (1.0f / 6.0f);    /* the step in samples */
+    int ok, note;
+    float vel, gl;
+    int32_t wait, glen;
+    if (OWN_PLAY(2))                             /* played from MIDI in: its own notes only */
+        return;
+    note = bass_pick(i, &ok);
+    if (!ok || bass.rest)
+        return;
+    if (par[P_BWANDER] && dfrand() * 100.0f < (float)par[P_BWANDER]) {   /* a note strays: dropped, an octave off, or a neighbour in the scale */
+        const int r = dirand(3);
+        if (r == 0)
+            return;
+        note = r == 1 ? note + (dfrand() < 0.5f ? 12 : -12) : pool_walk(note, dfrand() < 0.5f ? 1 : -1);
+    }
+    note = note < 24 ? 24 : note > 100 ? 100 : note;
+    vel = 1.0f - dfrand() * (float)par[P_BHVEL] * 0.01f;
+    if (i % 16)
+        vel *= 0.92f;                            /* the one of the bar a touch stronger */
+    wait = (int32_t)(dfrand() * (float)par[P_BHTIME] * 0.001f * EN_SR) + (off ? (int32_t)(swing * step_len) : 0);
+    gl = par[P_BGATE] >= 100 ? 1.0f : (float)par[P_BGATE] * 0.01f * (1.0f + (float)par[P_BGSPR] * 0.005f * (dfrand() * 2.0f - 1.0f));
+    glen = (int32_t)(plen * (gl > 1.0f ? 1.0f : gl < 0.02f ? 0.02f : gl)) + (par[P_BGATE] >= 100 ? (int32_t)(0.06f * EN_SR) : 0);   /* (a full Gate runs on into the next, late or not) */
+    if (glen < 1)
+        glen = 1;
+    if (wait <= 0)
+        bass_start(note, vel, glen);
+    else if (bq_n < 4) {
+        bq[bq_n].wait = wait;
+        bq[bq_n].glen = glen;
+        bq[bq_n].note = (int16_t)note;
+        bq[bq_n++].vel = vel;
+    }
+}
+
 static void clock_pulse(void)
 {
     ck_P++;
     if (pulse == 0)
         tick();
+    if (par[P_BMODE]) {
+        const uint32_t per = BASS_PER[par[P_BRATE]];
+        if (bass_p % per == 0)
+            bass_event((int)(bass_p / per));
+    }
+    bass_p++;
     if (!en_ext)
         midi(0xF8, 0, 0);
     if (++pulse >= 6)
@@ -2344,6 +2519,8 @@ static void play_start(int from_top)
     if (from_top) {
         pulse = 0;
         sixteenth = 0;
+        bass_p = 0;
+        bass_ai = 0;
         for (i = 0; i < EN_NDRUM; i++)
             drum_pos[i] = 0;
         for (i = 0; i < EN_NLOOP; i++)
@@ -2360,7 +2537,8 @@ static void play_start(int from_top)
         }
     if (bass.amp < 1e-4f)
         bass.note = bass.target;
-    midi(0x92, bass.midi_note, 80);
+    if (!par[P_BMODE])
+        midi(0x92, bass.midi_note, 80);
     if (!en_ext)
         midi(from_top ? 0xFA : 0xFB, 0, 0);
 }
@@ -2396,6 +2574,7 @@ static void play_stop(void)
     }
     en_playing = 0;
     pad_gate = 0.0f;
+    bass.gate = 0, bass.glen = 0, bass.midi_on = 0, bq_n = 0;
     if (!en_ext)
         midi(0xFC, 0, 0);
     notes_off();
@@ -2452,6 +2631,7 @@ static void song_pos(int n)                      /* Song Position Pointer: n six
     ck_n = 0;
     pulse = 0;
     sixteenth = (uint32_t)n;
+    bass_p = (uint32_t)n * 6u;
     en_bars = sixteenth;
     for (i = 0; i < EN_NDRUM; i++)
         drum_pos[i] = en_drum_len[i] ? (uint8_t)((uint32_t)n % en_drum_len[i]) : 0;
@@ -2847,9 +3027,11 @@ static void render_pad(uint32_t n)
 static void render_bass(uint32_t n)
 {
     uint32_t j;
-    const int bpl = OWN_PLAY(2);                  /* played from MIDI in: sounds while a note is held */
-    const float g = bass_vol * mute_g[2] * 0.42f, tgt = (bpl ? held_any(2) : en_playing && !bass.rest) ? 1.0f : 0.0f,
-                rate = tgt > 0.0f ? bass_atk : bass_rel;
+    const int bpl = OWN_PLAY(2), seq = par[P_BMODE] != 0 && !bpl;     /* played from MIDI in: sounds while a note is held */
+    const float g = bass_vol * mute_g[2] * 0.42f,
+                tgt = bpl ? (held_any(2) ? 1.0f : 0.0f) : seq ? (en_playing && bass.gate ? bass.vel : 0.0f) : (en_playing && !bass.rest ? 1.0f : 0.0f),
+                rate = seq ? (tgt > 0.0f ? fm_maxf(bass_atk, 1.0f / (0.012f * EN_SR)) : fm_maxf(bass_rel, 1.0f / (0.3f * EN_SR)))   /* notes that speak, and end */
+                           : tgt > 0.0f ? bass_atk : bass_rel;
     float ph = bass.ph, amp = bass.amp, inc;
     if (amp < 1e-5f && !en_playing && !(bpl && tgt > 0.0f)) {
         bass.amp = 0.0f;
