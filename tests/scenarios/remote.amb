@@ -58,6 +58,14 @@ expect_sysex F0 7D 41 01 05 02 47 00 1C 08 00 F7
 sysex F0 7D 41 04 00 01 00 01 40 00 4D F7
 wait 50
 expect par1 77
+# one setting from the computer says its name and value on the screen (and goes after a moment); two at once say nothing
+expect msg_on 1
+wait 1500
+expect msg_on 0
+sysex F0 7D 41 04 00 02 00 01 40 00 4D 00 01 40 00 4D F7
+wait 50
+expect par1 77
+expect msg_on 0
 expect_sysex F0 7D 41 04 00 01 F7
 # a setting that does not exist, and a command that does not
 sysex F0 7D 41 02 7F 7F F7

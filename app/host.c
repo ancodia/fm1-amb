@@ -81,6 +81,8 @@ int app_expect(const char *what, int *got)
         g = en_frozen;
     else if (!strcmp(what, "view"))
         g = ui.view;
+    else if (!strcmp(what, "msg_on"))             /* a message is on the screen (what a setting from the computer says) */
+        g = plat_ms() < ui.msg_until;
     else if (!strcmp(what, "scope_src"))          /* what the scope is on (en_scope), and the loudest byte of its ring */
         g = ui.scope_src;
     else if (!strcmp(what, "scope_peak")) {

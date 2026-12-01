@@ -4,6 +4,7 @@
 import * as P from "./proto.js";
 import { startMandala, setBackdrop } from "./mandala.js";
 import { Sim, Native, App, connect, readTable, readValues } from "./device.js";
+import { Twin } from "./twin.js";
 import { Listener, NativeListener, STEM_CHANNELS } from "./listen.js";
 import { LAYERS, LOOPS, MUTES, LEVELS, FMT, CHOICE, others, KIT_NAMES } from "./layout.js";
 import { renderKit, MACHINES } from "./kit.js";
@@ -299,6 +300,7 @@ document.addEventListener("keydown", (e) => {
 
 // ---- connecting
 async function open(d) {
+  if (twin && d !== dev) { twin.stop(); twin = null; }
   dev = d; status("Reading the settings from " + d.name + "…");
   try {
     table = await readTable(d, (k, n) => status(`Reading the settings… ${k}/${n}`));
@@ -308,16 +310,16 @@ async function open(d) {
     for (const p of table.params) p.fmt = "raw";
     d.table = table; d.ctlch = vals[by.get("Ctl chan")?.i] ?? 16;
     d.onEcho((i, v) => {
-      setValue(i, v, false);
+      setValue(i, v, false); twin?.set([[i, v]]);
       const k = MUTES.findIndex(([n]) => by.get(n).i === i);              // a layer muted on the panel (or by a lane): the mixer follows
       if (k >= 0) { muteUser[k] = v ? 1 : 0; mixerState(); }
     });
-    locks.clear(); lockSubs.clear(); if (table.version >= 5) { d.onLocks = applyLocks; loadLocks(); }
+    locks.clear(); lockSubs.clear(); if (table.version >= 5) { d.onLocks = (m) => { applyLocks(m); twin?.copyLocks(locks); }; loadLocks(); }
     muteUser = MUTES.map(([n]) => (val(n) ? 1 : 0)); solo = -1; untrackedSet = untracked(); libs.clear(); clearHistory();
     const sel = $("#piece"); pieceNames = [];
     for (let k = 0; k < table.npieces; k++) { try { const r = P.parse(await d.ask(P.pieceName(k))); pieceNames.push(r && r.cmd === "name" ? r.name : ""); } catch (_) { pieceNames.push(""); } }
     sel.value = table.piece ?? 0; showPieces();                         // the piece playing on the device
-    d.onPiece = (n) => { sel.value = n; showPieces(); clearHistory(); reloadValues(); if (table.version >= 5) loadLocks(); };   // chosen on the panel: the settings are the new piece's
+    d.onPiece = (n) => { sel.value = n; showPieces(); clearHistory(); reloadValues(); if (table.version >= 5) loadLocks(); if (twin) { twin.pc(n); twin.later(); } };   // chosen on the panel: the settings are the new piece's
     L.stop(); $("#listen").hidden = d instanceof Sim || d instanceof Native; listenUi(); $("#conn").hidden = true; $("#tools").hidden = false; $("#body").hidden = false;
     rail(); mixer(); show(current); keepAwake();
     status(`${d.name}: ${table.params.length} settings.` + (table.version < 2 ? " This firmware is older than the editor: install the latest for the drum kit." : ""));
@@ -332,32 +334,59 @@ function rail() {
 
 $("#connect").innerHTML = icon("plug", 18) + "Connect FM-1";
 for (const [id, ic, t] of [["save", "save", "Save piece"], ["loadb", "load", "Load piece"], ["reset", "reset", "Clear piece"]]) { $("#" + id).innerHTML = icon(ic, 16) + `<span class="t">${t}</span>`; $("#" + id).title = t; }
-$("#connect").onclick = async () => { try { await open(await connect()); } catch (e) { status(e.message, true); } };
-$("#sim").onclick = async () => { if (await tryEmulator()) return; const t = await (await fetch("params.json")).json(); const d = new Sim(t); window.sim = d; await open(d); };
-// "Try without a device": where the site has the firmware itself in the browser (emu/, tools/build_pages.sh), it runs in a frame beside the
-// editor and is opened as an FM-1 on USB (its port part: a BroadcastChannel on this origin); anywhere else, the table-only Sim above
-$("#emux").textContent = "–"; $("#emux").onclick = () => { const f = $("#emu").classList.toggle("folded"); $("#emux").setAttribute("aria-expanded", String(!f)); };
-async function tryEmulator() {
-  try { if (!(await fetch("emu/index.html", { method: "HEAD" })).ok) return false; } catch (_) { return false; }
-  let acc;
-  try { acc = (await import("./emu/parts/port_client.js")).emuAccess(); } catch (_) { return false; }
+$("#connect").onclick = async () => { pressOn(); emuIsDevice = false; try { await open(await connect()); startTwin(); } catch (e) { status(e.message, true); } };
+$("#sim").onclick = async () => { pressOn(); if (emuAcc) { tryEmulator(); return; } const t = await (await fetch("params.json")).json(); const d = new Sim(t); window.sim = d; await open(d); };
+
+// ---- the emulated FM-1 (emu/: the firmware itself in the browser; tools/build_pages.sh). Always there on the hosted editor, a widget at the top
+// right (a popover on a narrow window): "Try without a device" opens it as an FM-1 on USB (its port part, a BroadcastChannel on this origin),
+// and beside a real FM-1 it is the muted twin (twin.js). Without emu/ (files, the plug-in, the app, ?sim) there is none, and Try is the table-only Sim.
+let emuAcc = null, twin = null, emuIsDevice = false;
+const wide = () => matchMedia("(min-width: 1100px)").matches;
+function foldEmu(f) { $("#emu").classList.toggle("folded", f); document.body.classList.toggle("emufold", f); $("#emux").setAttribute("aria-expanded", String(!f)); $("#emux").textContent = f ? "+" : "–"; if (!wide()) clampEmu(); }
+$("#emux").onclick = () => foldEmu(!$("#emu").classList.contains("folded"));
+function clampEmu() { const e = $("#emu"), r = e.getBoundingClientRect(); const x = Math.min(Math.max(0, r.left), Math.max(0, innerWidth - r.width)), y = Math.min(Math.max(0, r.top), Math.max(0, innerHeight - r.height)); e.style.left = x + "px"; e.style.top = y + "px"; }
+(() => {                                                    // the popover moves: drag it by its heading (a mouse or a finger)
+  const e = $("#emu"), h = e.querySelector("header"); let from = null;
+  h.addEventListener("pointerdown", (ev) => { if (wide() || ev.target.closest("button")) return; const r = e.getBoundingClientRect(); from = { x: ev.clientX - r.left, y: ev.clientY - r.top }; e.classList.add("drag"); try { h.setPointerCapture(ev.pointerId); } catch (_) {} });
+  h.addEventListener("pointermove", (ev) => { if (!from) return; e.style.left = ev.clientX - from.x + "px"; e.style.top = ev.clientY - from.y + "px"; });
+  const end = () => { if (!from) return; from = null; e.classList.remove("drag"); clampEmu(); };
+  h.addEventListener("pointerup", end); h.addEventListener("pointercancel", end);
+  addEventListener("resize", () => { if (!e.hidden && !wide()) clampEmu(); });
+})();
+const emuRole = (t) => { $("#emurole").textContent = t; };
+function pressOn() {                                        // the click that connects also switches the emulator on (a user gesture reaches its frame)
+  try { const d = $("#emuf").contentDocument; if (emuAcc && d && !d.getElementById("start").hidden) d.getElementById("go").click(); } catch (_) {}
+}
+async function initEmulator() {
+  if (qs.has("sim") || window.AmbNative || typeof window.ambSend === "function") return;
+  try { if (!(await fetch("emu/index.html", { method: "HEAD" })).ok) return; } catch (_) { return; }
+  try { emuAcc = (await import("./emu/parts/port_client.js")).emuAccess(); } catch (_) { return; }
   const fr = $("#emuf");
-  fr.addEventListener("load", () => {                     // the emulator's page, as its panel alone (same origin: its own heading and help hidden)
-    try { const st = fr.contentDocument.createElement("style"); st.textContent = "body>header,.help,.speak,.turn,footer,#reset,#reset-why{display:none!important}body{margin:0}main{padding:0}"; fr.contentDocument.head.append(st); } catch (_) {}
+  fr.addEventListener("load", () => {                       // its page as its panel alone (same origin: its own heading and help hidden)
+    try { const st = fr.contentDocument.createElement("style"); st.textContent = "body>header,.help,.speak,.turn,footer,#reset,#reset-why{display:none!important}html{overflow:hidden}body{margin:0}main{padding:0}"; fr.contentDocument.head.append(st); } catch (_) {}
   });
-  fr.src = "emu/"; $("#emu").hidden = false;
-  status("Press Switch on in the FM-1 below: the editor connects to it.");
-  const watch = async () => {                              // opened when its port is there, and again when the emulator restarts
-    for (;;) {
-      while (![...acc.inputs.values()].some((p) => p.state === "connected")) await new Promise((r) => setTimeout(r, 400));
-      try { const d = await connect(acc); window.emu = d; await open(d); }
-      catch (e) { await new Promise((r) => setTimeout(r, 1000)); continue; }
-      while ([...acc.inputs.values()].some((p) => p.state === "connected")) await new Promise((r) => setTimeout(r, 800));
-      status("The emulated FM-1 went away. Press Switch on again.", true);
-    }
-  };
-  watch();
-  return true;
+  fr.src = "emu/"; document.body.classList.add("emu"); $("#emu").hidden = false;
+  if (!wide()) { foldEmu(true); const e = $("#emu"); e.style.left = Math.max(6, innerWidth - e.offsetWidth - 12) + "px"; e.style.top = "56px"; }
+  emuRole("off: Switch on, or press Try without a device");
+  setInterval(() => { try { const h = fr.contentDocument.body.offsetHeight + 4; if (h > 100 && Math.abs(h - fr.offsetHeight) > 2) fr.style.height = h + "px"; } catch (_) {} }, 400);   // (its page's height: the whole panel and its bar show)
+}
+async function tryEmulator() {
+  status("Press Switch on in the FM-1 on the right: the editor connects to it.");
+  if (tryEmulator.running) return; tryEmulator.running = true;
+  for (;;) {                                                // opened when its port is there, and again when the emulator restarts
+    while (![...emuAcc.inputs.values()].some((p) => p.state === "connected")) await new Promise((r) => setTimeout(r, 400));
+    try { twin?.stop(); twin = null; const d = await connect(emuAcc); window.emu = d; emuIsDevice = true; await open(d); emuRole("this is the FM-1 you are editing"); }
+    catch (e) { await new Promise((r) => setTimeout(r, 1000)); continue; }
+    while ([...emuAcc.inputs.values()].some((p) => p.state === "connected")) await new Promise((r) => setTimeout(r, 800));
+    status("The emulated FM-1 went away. Press Switch on again.", true);
+  }
+}
+async function startTwin() {                                // a real FM-1 is open: the emulator copies it, muted, and follows
+  if (!emuAcc || emuIsDevice || !dev || dev instanceof Sim) return;
+  twin?.stop(); twin = new Twin(emuAcc, $("#emuf"));
+  emuRole("follows your FM-1, muted: waiting for Switch on");
+  const d = dev, piece = +$("#piece").value || 0;
+  await twin.start(d, table, vals, locks, piece, () => { emuRole("follows your FM-1 (muted)"); status(`${d.name}: ${table.params.length} settings. The emulated FM-1 follows it, muted.`); });
 }
 // the phone's Mix toggle (the strips take a third of a small screen), the screen kept awake while editing, and the installable copy
 $("#mixt").innerHTML = icon("speaker", 16) + `<span class="t">Mix</span>`;
@@ -537,3 +566,4 @@ if (qs.has("sim")) {
   tryOpen();
 }
 startMandala(document.querySelector(".mandala"));
+initEmulator();

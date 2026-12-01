@@ -33,6 +33,13 @@ To try AMB-1 first, open the [AMB-1 emulator](https://charlesvestal.github.io/fm
 the same code in your browser, with sound, and you can play it with a mouse, a touch screen or the
 keyboard.
 
+The editor page has the emulated FM-1 at its top right, always (on a narrow window, as a popover you can
+drag and fold). Press **Try without a device** and the editor edits it, with sound. With a real FM-1
+connected it is a muted twin: it copies the FM-1's piece, settings and step locks and follows every change,
+from the editor or from the FM-1's own panel, so you see on its screen what was adjusted. A setting that
+comes from the computer shows its name and value on the screen for a moment, on the FM-1 as in the
+emulator. (A change of many settings at once, such as a new piece, says nothing.)
+
 To install it, open the [web installer](https://charlesvestal.github.io/fm1-amb/install/) in Chrome
 or Edge. Connect the FM-1 with a USB data cable and press Install. Don't unplug it while it's
 writing. When it's done, the FM-1 restarts into AMB-1.

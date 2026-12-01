@@ -14,12 +14,18 @@ static uint8_t rc_shadow_ok, rc_piece;           /* rc_piece: the piece the comp
 static int rc_cursor;
 static rc_nrpn_t rc_nr;
 
-static void remote_set(int p, int v)             /* as a knob: kept, sent to the engine, marked unsaved */
+static void remote_set(int p, int v, int say_it)   /* as a knob: kept, sent to the engine, marked unsaved */
 {
     if (p == P_MODE)
         set_mode(v);
-    else
+    else {
         knob_set(p, v);
+        if (say_it && !rc_retired(p)) {          /* one setting from the computer: its name and value on the screen, as a knob's turn shows */
+            char t[12];
+            en_param_text(p, proj.par[p], t);
+            ui_say(en_param_info(p)->name, t);
+        }
+    }
     rc_shadow[p] = proj.par[p];                  /* it came from the computer: not sent back */
 }
 
@@ -33,14 +39,14 @@ static int remote_midi(uint32_t pkt)
     if ((st & 0xF0u) == 0xB0u) {
         if (rc_nrpn_cc(&rc_nr, (int)d1, (int)d2, &p, &v)) {
             undo_off = 1;                        /* (a DAW's lane is not kept as undo steps) */
-            remote_set(p, v);
+            remote_set(p, v, 1);
             undo_off = 0;
             return 1;
         }
         p = rc_param_of_cc((int)d1);
         if (p >= 0) {
             undo_off = 1;
-            remote_set(p, rc_value_of_cc(p, (int)d2));
+            remote_set(p, rc_value_of_cc(p, (int)d2), 1);
             undo_off = 0;
         }
         return p >= 0 || d1 == 99 || d1 == 98 || d1 == 6 || d1 == 38;
@@ -235,7 +241,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
     if (!rc_sysex(p, n, proj.par, rc_reply, &out_n, &rc_sets))
         return 0;
     for (i = 0; i < rc_sets.n; i++)
-        remote_set(rc_sets.p[i], rc_sets.v[i]);
+        remote_set(rc_sets.p[i], rc_sets.v[i], rc_sets.n == 1);   /* (a bulk SET, a piece or the editor's twin, says nothing) */
     if (rc_sets.trig >= 0)
         en_trigger(rc_sets.trig, rc_sets.trig_vel);
     if (rc_sets.regen)
