@@ -1252,6 +1252,24 @@ int main(int argc, char **argv)
     CHECK(peak < 0.01f, "quiet after stopping (%f)", (double)peak);
     CHECK(midi_count > 50u, "MIDI out (%u)", midi_count);
 
+    /* 200 BPM: the drums, the stutter at quarters and a 1/16 bass arp all run clean (the step is 75 ms) */
+    {
+        int k;
+        en_init();
+        for (k = 0; k < P_NPARAMS; k++)
+            en_set(k, en_param_info(k)->def);
+        en_set(P_TEMPO, 200);
+        en_set(P_HITS, 100);
+        en_set(P_BMODE, 1);
+        en_set(P_BRATE, 3);
+        en_set(P_STRATE, 3);
+        en_set(P_STUTTER, 1);
+        en_play(1);
+        peak = 0.0f;
+        run(20.0f);
+        CHECK(!bad && peak > 0.01f && peak < 1.0f, "200 BPM: peak %f", (double)peak);
+    }
+
     printf(fails ? "amb: %d FAILED\n" : "amb: ok\n", fails);
     return fails != 0;
 }

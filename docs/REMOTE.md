@@ -135,7 +135,7 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 15 | Motion | Macro | 0..100 | 50 | 20 | 0/15 |
 | 16 | Tune | Global | -50..50 | 0 | 21 | 0/16 |
 | 17 | MIDI out | Global | 0..1 | 1 | 22 | 0/17 |
-| 18 | Tempo | Macro | 30..120 | 72 | 23 | 0/18 |
+| 18 | Tempo | Macro | 30..200 | 72 | 23 | 0/18 |
 | 19 | Root | Macro | 0..11 | 2 | 24 | 0/19 |
 | 20 | Mode | Macro | 0..7 | 1 | 25 | 0/20 |
 | 21 | Bell oct | Bells | -2..2 | 0 | 26 | 0/21 |

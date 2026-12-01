@@ -17,7 +17,7 @@
 {"i":15,"name":"Motion","group":1,"global":0,"retired":0,"cc":20,"lo":0,"hi":100,"def":50},
 {"i":16,"name":"Tune","group":0,"global":1,"retired":0,"cc":21,"lo":-50,"hi":50,"def":0},
 {"i":17,"name":"MIDI out","group":0,"global":1,"retired":0,"cc":22,"lo":0,"hi":1,"def":1},
-{"i":18,"name":"Tempo","group":1,"global":0,"retired":0,"cc":23,"lo":30,"hi":120,"def":72},
+{"i":18,"name":"Tempo","group":1,"global":0,"retired":0,"cc":23,"lo":30,"hi":200,"def":72},
 {"i":19,"name":"Root","group":1,"global":0,"retired":0,"cc":24,"lo":0,"hi":11,"def":2},
 {"i":20,"name":"Mode","group":1,"global":0,"retired":0,"cc":25,"lo":0,"hi":7,"def":1},
 {"i":21,"name":"Bell oct","group":3,"global":0,"retired":0,"cc":26,"lo":-2,"hi":2,"def":0},

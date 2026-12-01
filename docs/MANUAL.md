@@ -254,7 +254,7 @@ steps through every page, one after the other.
 
 ![The Garden page: TEMPO 72, DENSITY 40, EVOLVE 35, DRIFT 39s](img/screen-garden.png "The Garden page")
 
-- **Tempo** goes from 30 to 120. You can also hold HOME and turn SELECT from any page.
+- **Tempo** goes from 30 to 200. You can also hold HOME and turn SELECT from any page.
 - **Density** sets how many notes each loop holds, from none at 0 to five at the top. You'll hear
   the change as each loop comes round.
 - **Evolve** sets how restless the garden is. At 0, the loops repeat exactly. Turn it up, and now
@@ -628,7 +628,7 @@ The defaults are Garden's; each piece has its own.
 
 | Page | Value | Range | Garden |
 |---|---|---|---|
-| Song | Tempo | 30–120 | 72 |
+| Song | Tempo | 30–200 | 72 |
 | Song | Evolve | 0–100 | 35 |
 | Song | Motion | 0–100 | 50 |
 | Song | Drift | 20 s – 5:00 | 25 (about 40 s) |
