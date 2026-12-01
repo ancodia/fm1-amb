@@ -180,6 +180,12 @@ struct Amb {
         setenv("GDK_BACKEND", "x11", 1);          // (before GTK starts: the host's window is X11)
         if (getenv("AMB1_DEBUG")) fprintf(stderr, "amb1: GDK_BACKEND=%s display=%s\n", getenv("GDK_BACKEND"), gdk_display_get_default() ? G_OBJECT_TYPE_NAME(gdk_display_get_default()) : "none");
         if (!gtk_init_check(nullptr, nullptr)) { if (getenv("AMB1_DEBUG")) fprintf(stderr, "amb1: GTK did not start (no X display?)\n"); return false; }
+        {   // CLAP's X11 sizes are physical pixels, GTK's are logical: on a scaled desktop (Xft.dpi 192: scale 2) the page's 960x640 is 1920x1280 of the host's window
+            GdkDisplay *dd = gdk_display_get_default(); GdkMonitor *mon = dd ? (gdk_display_get_primary_monitor(dd) ? gdk_display_get_primary_monitor(dd) : gdk_display_get_monitor(dd, 0)) : nullptr;
+            int sc = mon ? gdk_monitor_get_scale_factor(mon) : 1; if (sc < 1) sc = 1;
+            gw = kW * (uint32_t)sc; gh = kH * (uint32_t)sc;
+            if (getenv("AMB1_DEBUG")) fprintf(stderr, "amb1: scale %d, window %ux%u\n", sc, gw, gh);
+        }
         setenv("WEBKIT_DISABLE_COMPOSITING_MODE", "1", 0);
         setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 0);
         choc::ui::WebView::Options o;
@@ -325,14 +331,13 @@ static bool g_api(const clap_plugin_t *, const char *api, bool floating) { retur
 static bool g_pref(const clap_plugin_t *, const char **api, bool *floating) { *api = CLAP_WINDOW_API_X11; *floating = false; return true; }
 static bool g_create(const clap_plugin_t *pl, const char *, bool) { return A(pl)->gui_create(); }
 static void g_destroy(const clap_plugin_t *pl) { A(pl)->gui_destroy(); }
-static bool g_scale(const clap_plugin_t *, double) { return true; }
+static bool g_scale(const clap_plugin_t *, double) { return false; }          // (the window works its own scale out: gui_create)
 static bool g_size(const clap_plugin_t *pl, uint32_t *w, uint32_t *h) { *w = A(pl)->gw; *h = A(pl)->gh; return true; }
 static bool g_can(const clap_plugin_t *) { return false; }
 static bool g_hints(const clap_plugin_t *, clap_gui_resize_hints_t *h) { h->can_resize_horizontally = h->can_resize_vertically = false; h->preserve_aspect_ratio = false; h->aspect_ratio_width = h->aspect_ratio_height = 1; return true; }
-static bool g_adjust(const clap_plugin_t *, uint32_t *w, uint32_t *h) { *w = Amb::kW; *h = Amb::kH; return true; }
+static bool g_adjust(const clap_plugin_t *pl, uint32_t *w, uint32_t *h) { *w = A(pl)->gw; *h = A(pl)->gh; return true; }
 static bool g_set_size(const clap_plugin_t *pl, uint32_t w, uint32_t h) {
-    (void)pl;
-    return w == Amb::kW && h == Amb::kH;                 // not resizable
+    return w == A(pl)->gw && h == A(pl)->gh;             // not resizable
 }
 static bool g_parent(const clap_plugin_t *pl, const clap_window_t *w) { return !strcmp(w->api, CLAP_WINDOW_API_X11) && A(pl)->gui_parent(w->x11); }
 static bool g_transient(const clap_plugin_t *, const clap_window_t *) { return false; }

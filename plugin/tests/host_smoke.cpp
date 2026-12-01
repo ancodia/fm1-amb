@@ -85,20 +85,27 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "--gui")) {
         Display *d = XOpenDisplay(nullptr);
         CHECK(d != nullptr);
-        Window w = XCreateSimpleWindow(d, DefaultRootWindow(d), 0, 0, 960, 640, 0, 0, 0xffffff);
-        XMapWindow(d, w); XFlush(d);
-        printf("  window %lu\n", (unsigned long)w); fflush(stdout);
         auto *g = (const clap_plugin_gui_t *)pl->get_extension(pl, CLAP_EXT_GUI);
         CHECK(g->is_api_supported(pl, CLAP_WINDOW_API_X11, false));
         CHECK(g->create(pl, CLAP_WINDOW_API_X11, false));
+        uint32_t gw = 0, gh = 0;                         // the size the plug-in asks for (physical pixels: 960x640 times the desktop's scale)
+        CHECK(g->get_size(pl, &gw, &gh));
+        Window w = XCreateSimpleWindow(d, DefaultRootWindow(d), 0, 0, gw, gh, 0, 0, 0xffffff);
+        XMapWindow(d, w); XFlush(d);
+        printf("  window %lu %ux%u\n", (unsigned long)w, gw, gh); fflush(stdout);
         clap_window_t cw; cw.api = CLAP_WINDOW_API_X11; cw.x11 = (clap_xwnd)w;
         CHECK(g->set_parent(pl, &cw));
         CHECK(g->show(pl));
         for (int k = 0; k < (getenv("AMB1_SECS") ? atoi(getenv("AMB1_SECS")) * 66 : 400); k++) { pt->on_timer(pl, timer_id); while (XPending(d)) { XEvent e; XNextEvent(d, &e); } usleep(15000); }   // 6 s
+        {   // the plug's window fills the host's
+            Window root, par, *kids = nullptr; unsigned nk = 0; bool fill = false;
+            if (XQueryTree(d, w, &root, &par, &kids, &nk)) { for (unsigned k = 0; k < nk; k++) { XWindowAttributes at; if (XGetWindowAttributes(d, kids[k], &at) && at.width == (int)gw && at.height == (int)gh) fill = true; } if (kids) XFree(kids); }
+            CHECK(fill); if (fill) printf("  ok plug fills the window %ux%u\n", gw, gh);
+        }
         if (getenv("AMB1_XSHOT")) {                      // the window's picture, as a PPM (for a check of the layout)
-            XImage *im = XGetImage(d, w, 0, 0, 960, 640, AllPlanes, ZPixmap);
-            if (im) { FILE *f = fopen(getenv("AMB1_XSHOT"), "wb"); fprintf(f, "P6\n960 640\n255\n");
-                for (int y = 0; y < 640; y++) for (int x = 0; x < 960; x++) { unsigned long px = XGetPixel(im, x, y); fputc((px >> 16) & 255, f); fputc((px >> 8) & 255, f); fputc(px & 255, f); }
+            XImage *im = XGetImage(d, w, 0, 0, gw, gh, AllPlanes, ZPixmap);
+            if (im) { FILE *f = fopen(getenv("AMB1_XSHOT"), "wb"); fprintf(f, "P6\n%u %u\n255\n", gw, gh);
+                for (uint32_t y = 0; y < gh; y++) for (uint32_t x = 0; x < gw; x++) { unsigned long px = XGetPixel(im, x, y); fputc((px >> 16) & 255, f); fputc((px >> 8) & 255, f); fputc(px & 255, f); }
                 fclose(f); XDestroyImage(im); }
         }
         g->hide(pl); g->destroy(pl);
