@@ -1337,6 +1337,38 @@ int main(int argc, char **argv)
         CHECK(!bad && peak > 0.01f && peak < 1.0f, "200 BPM: peak %f", (double)peak);
     }
 
+    /* the bass's second oscillator, detune and warp: each is heard, none is loud enough to clip, and Osc2 at level 0 is off */
+    {
+        float r[4];
+        int k, c;
+        static const int LVL[4] = {0, 100, 100, 0}, WARP2[4] = {50, 50, 50, 50}, WARP1[4] = {50, 50, 50, 10};
+        for (c = 0; c < 4; c++) {
+            en_init();
+            for (k = 0; k < P_NPARAMS; k++)
+                en_set(k, en_param_info(k)->def);
+            en_set(P_PAD, 0);
+            en_set(P_BELLS, 0);
+            en_set(P_PULSE, 0);
+            en_set(P_ECHO, 0);
+            en_set(P_REVERB, 0);
+            en_set(P_BASS, 100);
+            en_set(P_BWAVE, 3);
+            en_set(P_B2LVL, LVL[c]);
+            en_set(P_BDETUNE, c == 2 ? 100 : 7);
+            en_set(P_BWARP2, WARP2[c]);
+            en_set(P_BWARP1, WARP1[c]);
+            en_play(1);
+            run(8.0f);
+            peak = sum2 = 0.0f;
+            run(8.0f);
+            r[c] = sqrtf(sum2);
+            CHECK(!bad && peak < 1.0f, "bass osc %d: peak %f", c, (double)peak);
+        }
+        CHECK(r[0] > 0.01f && r[1] > r[0] * 1.03f, "bass: Osc2 level 100 adds to the bass (%f against %f)", (double)r[1], (double)r[0]);
+        CHECK(fabsf(r[2] - r[1]) > r[1] * 0.0003f, "bass: the detune changes the sum (%f, %f)", (double)r[2], (double)r[1]);
+        CHECK(fabsf(r[3] - r[0]) > r[0] * 0.03f, "bass: Osc1 warp 10 narrows the square (%f against %f)", (double)r[3], (double)r[0]);
+    }
+
     printf(fails ? "amb: %d FAILED\n" : "amb: ok\n", fails);
     return fails != 0;
 }

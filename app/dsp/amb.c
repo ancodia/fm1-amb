@@ -37,7 +37,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Bright", 0, 100, 40},   {"Swell", 0, 100, 60},    {"Bell tone", 0, 100, 50}, {"Motion", 0, 100, 50},
     {"Tune", -50, 50, 0},     {"MIDI out", 0, 1, 1},    {"Tempo", 30, 200, 72},   {"Root", 0, 11, 2},
     {"Mode", 0, EN_NMODES - 1, 1}, {"Bell oct", -2, 2, 0}, {"Pad tone", 0, 1, 0},
-    {"Bass oct", -1, 1, 0},   {"Glide", 0, 100, 20},    {"Fifth", 0, 100, 35},
+    {"Bass oct", -1, 2, 0},   {"Glide", 0, 100, 20},    {"Fifth", 0, 100, 35},
     {"Swing", 0, 100, 0},     {"Hats", 0, 100, 50},
     /* remote-only: the sound's own settings, each default the constant it replaced */
     {"Kick drop", 10, 60, 22}, {"Kick glide", 2, 100, 12}, {"Kick decay", 50, 2000, 450},
@@ -98,6 +98,8 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Bass mode", 0, 3, 0}, {"Bass rate", 0, 3, 1}, {"Bass shape", 0, 3, 0}, {"Bass range", 1, 3, 1}, {"Bass density", 0, 100, 50},
     {"Bass gate", 5, 100, 60}, {"Bass gate var", 0, 100, 0}, {"Bass timing", 0, 40, 0}, {"Bass vel var", 0, 100, 0}, {"Bass wander", 0, 100, 0}, {"Backdrop", 0, 2, 0},
     {"Bass steps", 1, 16, 16}, {"Bass rotate", 0, 15, 0}, {"Bass accent", 0, 100, 8}, {"Bass leap", 0, 100, 50},
+    {"Osc2 level", 0, 100, 0}, {"Osc2 shape", 0, 300, 200}, {"Osc2 oct", -2, 2, 1}, {"Osc detune", 0, 100, 7},
+    {"Osc1 warp", 0, 100, 50}, {"Osc2 warp", 0, 100, 50},
 };
 static const char *const MACHINE_NAME[DM_N] = {"Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"};
 const char *en_machine_name(int m) { return MACHINE_NAME[(unsigned)m < DM_N ? m : 0]; }
@@ -945,6 +947,33 @@ static float bass_f = 0.75f, bass_s = 0.45f, bass_h = 0.12f, bass_atk = 1.0f / (
             bass_rv = 0.08f;                    /* P_BFUND.. */
 static float bass_vol, glide_k = 1.0f / (0.25f * EN_SR);      /* glide_k: 1 / the glide's time in samples */
 static float bass_c[4], bass_s0, bass_s1;      /* the bass's low-pass (a TPT state-variable filter: coefficients, state) */
+static float bass_ph2;                          /* the second oscillator's phase (turns) */
+
+/* One of the four waves at phase t (turns, 0..1) with the oscillator's warp (0..100, 50 none): 0 sine, 1 triangle, 2 saw, 3 square. The square's warp is its
+ * pulse width (two saws apart, 5..95 %); the others are skewed (phase distortion: the first part of the turn takes warp % of it). The saws are band-limited
+ * (blep_saw, dt the phase step). web/editor/wave.js draws the same shapes. */
+static inline float bass_comp(int k, float t, float dt, int warp)
+{
+    if (k == 3) {
+        const float d = warp == 50 ? 0.5f : 0.05f + 0.009f * (float)warp;
+        const float y = blep_saw(t, dt) - blep_saw(t < d ? t + (1.0f - d) : t - d, dt);
+        return y * (0.5f / fm_maxf(d, 1.0f - d)) * 0.7f;
+    }
+    if (warp != 50) {
+        const float w = 0.05f + 0.009f * (float)warp, e = t < w ? 0.5f * t / w : 0.5f + 0.5f * (t - w) / (1.0f - w);
+        const float sl = t < w ? 0.5f / w : 0.5f / (1.0f - w);
+        return k == 0 ? sine(e) : k == 1 ? (e < 0.5f ? 4.0f * e - 1.0f : 3.0f - 4.0f * e) : blep_saw(e, dt * sl);
+    }
+    return k == 0 ? sine(t) : k == 1 ? (t < 0.5f ? 4.0f * t - 1.0f : 3.0f - 4.0f * t) : blep_saw(t, dt);
+}
+static inline float bass_osc(float t, float dt, int shape, int warp)   /* shape 0..300: the waves in a row, a blend between neighbours */
+{
+    const int i = shape >= 300 ? 3 : shape / 100, r = shape - 100 * i;
+    const float a = bass_comp(i, t, dt, warp);
+    if (!r)
+        return a;
+    return a + (bass_comp(i + 1, t, dt, warp) - a) * (float)r * 0.01f;
+}
 
 /* ----------------------------------------------------------------- bells --- */
 #define NBELL 6
@@ -3053,19 +3082,29 @@ static void render_bass(uint32_t n)
     bass.note += (bass.target - bass.note) * fm_minf((float)n * glide_k, 1.0f);   /* Glide */
     inc = mtof(bass.note) * (1.0f / EN_SR);
     const int wave = par[P_BWAVE], filt = par[P_BCUT] < 100 || par[P_BFENV] > 0, drv = par[P_BDRIVE] > 0;
+    const int o2 = par[P_B2LVL] > 0, w1 = par[P_BWARP1];
+    const float l2 = (float)par[P_B2LVL] * 0.0075f;
+    float inc2 = 0.0f, ph2 = bass_ph2;
+    if (o2) {                                    /* a second oscillator: its octave, and the detune split between the two */
+        const float det = (float)par[P_BDETUNE] * (1.0f / 2400.0f);
+        inc2 = inc * fm_exp2f((float)par[P_B2OCT] + det);
+        inc *= fm_exp2f(-det);
+    }
     for (j = 0; j < n; j++) {
         float x, f0;
-        if (!wave) {
+        if (!wave && w1 == 50) {
             f0 = sine(ph);
         } else {                                 /* the fundamental as another wave (ph runs two turns: the sub's period) */
             const float t = ph >= 1.0f ? ph - 1.0f : ph;
-            f0 = wave == 1 ? (t < 0.5f ? 4.0f * t - 1.0f : 3.0f - 4.0f * t)
-               : wave == 2 ? blep_saw(t, inc)
-                           : blep_saw(t, inc) - blep_saw(t < 0.5f ? t + 0.5f : t - 0.5f, inc);
-            if (wave == 3)
-                f0 *= 0.7f;
+            f0 = bass_osc(t, inc, wave * 100, w1);
         }
         x = f0 * bass_f + sine(ph * 0.5f + 0.25f) * bass_s + sine(ph * 2.0f) * bass_h;
+        if (o2) {
+            x += bass_osc(ph2, inc2, par[P_B2SHAPE], par[P_BWARP2]) * l2;
+            ph2 += inc2;
+            if (ph2 >= 1.0f)
+                ph2 -= 1.0f;
+        }
         ph += inc;
         if (ph >= 2.0f)                          /* two turns: the sub-octave's period */
             ph -= 2.0f;
@@ -3094,6 +3133,7 @@ static void render_bass(uint32_t n)
         rsend[j] += x * bass_rv;
     }
     bass.ph = ph;
+    bass_ph2 = ph2;
     bass.amp = amp;
     bass_s0 = fm_flush(bass_s0);
     bass_s1 = fm_flush(bass_s1);

@@ -424,6 +424,7 @@ not part of a piece: a piece change leaves them. Saving takes a moment, during w
 
 The sound controls added for this: the pad's **Vowels** (where the colour sweep starts and ends, and a vibrato), the
 bass's **Wave** (sine, triangle, saw, square) and **Filter** (cutoff, resonance, how far the note opens it, drive),
+the bass's **Osc 1** and **Osc 2** (a second oscillator, off at level 0, with its own wave: sine, triangle, saw, square and the blends between, an octave from -2 to +2, and a detune against the first so the two beat), a **Warp** on each (a square's pulse width, a lean on the other waves) and a **Bass oct** up to +2, so the bass can sit higher in a mix,
 the bells' **Op 3** (a third operator and a noise burst on the strike) and, for each drum track, **Track FX**
 (a low-pass or high-pass, and crush). They all start where the old sound was.
 

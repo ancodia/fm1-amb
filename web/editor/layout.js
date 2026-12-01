@@ -58,6 +58,9 @@ export const FMT = {
   bmode: (v) => ["Drone", "Arp", "Pattern", "Pulse"][v] ?? v,
   brate: (v) => ["1/4", "1/8", "1/8T", "1/16"][v] ?? v,
   bshape: (v) => ["Up", "Down", "Up-down", "Random"][v] ?? v,
+  warp: (v) => (v === 50 ? "None" : v < 50 ? "−" + (50 - v) : "+" + (v - 50)),
+  wshape: (v) => { const i = Math.min(Math.floor(v / 100), 3), r = v - 100 * i, N = ["Sine", "Triangle", "Saw", "Square"]; return r ? `${N[i]} → ${N[i + 1]} ${r}%` : N[i]; },
+  detune: (v) => "±" + n1(v / 2, 1) + " cents",
   lkfollow: (v) => (v ? "Hits" : "Steps"),
   steps: (v) => (v === 0 ? "At once" : v + (v === 1 ? " step" : " steps")),
 };
@@ -182,11 +185,18 @@ export const LAYERS = [
       c("Bass timing", "Timing", "ms", "Each note lands up to this late, at random."),
       c("Bass vel var", "Velocity", "pct", "Each note's level varies by up to this much."),
       c("Bass wander", "Wander", "pct", "The chance a note strays: dropped, an octave off, or a neighbour in the scale.")] },
-    { t: "Oscillators", h: "", c: [
+    { t: "Osc 1", h: "The main tone, with an octave below and above it.", scope: "osc1", c: [
       c("Bass wave", "Wave", "wave", "The shape of the main tone: sine, triangle, saw or square.", { choice: true }),
-      c("Bass sine", "Sine", "pct", ""),
-      c("Bass sub", "Sub", "pct", "An octave below."),
-      c("Bass 2nd", "Harmonic", "pct", "A touch of upper tone, to be heard on small speakers.")] },
+      c("Bass sine", "Level", "pct", "How loud the main tone is, whatever its wave."),
+      c("Osc1 warp", "Warp", "warp", "A square's pulse width. On the other waves it leans the shape one way or the other. 50 is none."),
+      c("Bass sub", "Sub", "pct", "A sine an octave below."),
+      c("Bass 2nd", "Harmonic", "pct", "A touch of sine an octave above, to be heard on small speakers.")] },
+    { t: "Osc 2", h: "A second tone, mixed in before the filter. Level 0 leaves it out.", scope: "osc2", c: [
+      c("Osc2 level", "Level", "pct", "0 is off."),
+      c("Osc2 shape", "Shape", "wshape", "Sine, triangle, saw and square, and every blend between them."),
+      c("Osc2 oct", "Octave", "oct", "Above or below the note."),
+      c("Osc2 warp", "Warp", "warp", "A square's pulse width. On the other waves it leans the shape one way or the other. 50 is none."),
+      c("Osc detune", "Detune", "detune", "How far apart the two are tuned: one goes down, the other up, so they beat against each other.")] },
     { t: "Envelope", h: "", c: [
       c("Bass atk", "Attack", "ms", ""),
       c("Bass rel", "Release", "ms", "")] },

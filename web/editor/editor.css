@@ -160,3 +160,5 @@ button.hold { width: 100%; justify-content: center; margin: 4px 0 8px; padding: 
   body.emu #main { grid-row: 3; overflow: visible; min-height: auto; }
 }
 #tools[hidden], #listen[hidden] { display: none; }
+
+.card canvas.scope { display: block; width: 100%; height: 56px; margin: 4px 0 8px; border-radius: 6px; background: color-mix(in srgb, var(--bg) 60%, transparent); }

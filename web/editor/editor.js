@@ -10,6 +10,7 @@ import { LAYERS, LOOPS, MUTES, LEVELS, FMT, CHOICE, others, KIT_NAMES } from "./
 import { renderKit, MACHINES } from "./kit.js";
 import { History } from "./history.js";
 import { icon } from "./icons.js";
+import { osc, osc1 } from "./wave.js";
 
 const $ = (s) => document.querySelector(s);
 const COLOR = { glitch: "--glitch", song: "--song", pad: "--pad", bells: "--bells", bass: "--bass", pulse: "--pulse", space: "--space", device: "--device", other: "--other" };
@@ -132,6 +133,27 @@ function control(d, color) {
   return row;
 }
 
+function scopeCanvas(kind, color) {                 // the bass oscillators' waves, drawn as the firmware makes them, redrawn as a setting moves
+  const cv = el("canvas", "scope"); cv.width = 520; cv.height = 96; cv.style.color = `var(${color})`;
+  cv.setAttribute("role", "img"); cv.setAttribute("aria-label", kind === "osc1" ? "The first oscillator's wave" : "The second oscillator's wave");
+  const draw = () => {
+    const g = cv.getContext("2d"), W = cv.width, H = cv.height, css = getComputedStyle(cv), line = css.color, dim = css.getPropertyValue("--line") || "#8886";
+    g.clearRect(0, 0, W, H); g.strokeStyle = dim; g.lineWidth = 1; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+    const trace = (f, cycles, a, w) => { g.globalAlpha = a; g.strokeStyle = line; g.lineWidth = w; g.beginPath(); for (let x = 0; x <= W; x++) { const y = H / 2 - f((x / W) * cycles) * (H * 0.4); x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.globalAlpha = 1; };
+    if (kind === "osc1") {
+      const lv = val("Bass sine") / 100, sb = val("Bass sub") / 100, hm = val("Bass 2nd") / 100, nrm = Math.max(0.2, lv + sb + hm);
+      trace((t) => osc1(t, val("Bass wave"), val("Osc1 warp"), lv, sb, hm) / nrm, 2, 1, 2);
+    } else {
+      const det = val("Osc detune") / 2400, f2 = 2 ** (val("Osc2 oct") + det), f1 = 2 ** -det, on = val("Osc2 level") > 0;
+      trace((t) => osc(t * f1, val("Bass wave") * 100, val("Osc1 warp")), 2, 0.3, 1);          // the first one, faint, for company
+      trace((t) => osc(t * f2, val("Osc2 shape"), val("Osc2 warp")), 2, on ? 1 : 0.35, 2);
+    }
+  };
+  for (const n of kind === "osc1" ? ["Bass wave", "Osc1 warp", "Bass sine", "Bass sub", "Bass 2nd"] : ["Bass wave", "Osc1 warp", "Osc2 shape", "Osc2 warp", "Osc2 oct", "Osc detune", "Osc2 level"]) reg(n, draw);
+  requestAnimationFrame(draw);                       // once it is on the page: its colours are known
+  return cv;
+}
+
 function envelope(card) {                           // the pad's breath: rise, hold, fall
   const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg"), pl = document.createElementNS(NS, "polyline");
   s.setAttribute("viewBox", "0 0 100 40"); s.setAttribute("preserveAspectRatio", "none"); s.classList.add("env"); s.append(pl);
@@ -252,6 +274,7 @@ function card(L, k) {
     c.append(g);
   } else for (const d of k.c) c.append(control(d, color));
   if (k.loops) { c.classList.add("wide"); c.append(loopTable(color)); }
+  if (k.scope) c.append(scopeCanvas(k.scope, color));
   if (k.when) { reg(k.when.n, (v) => c.classList.toggle("off", !k.when.v.includes(v))); c.title = k.when.why; }
   if (k.only) reg("Pad tone", (v) => c.classList.toggle("off", (k.only === "voices") !== (v === 1)));
   if (k.only) c.title = k.only === "voices" ? "Used when the pad's Sound is Voices" : "Used when the pad's Sound is Rhodes";

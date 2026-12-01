@@ -112,6 +112,8 @@ enum {
     P_BHTIME, P_BHVEL, P_BWANDER,                     /* humanise: notes up to N ms late, levels varied (%), the chance a note strays (skipped, an octave off, a neighbour) (%) */
     P_BACKDROP,                                       /* the screen's mandala behind everything: 0 moving, 1 still, 2 off; global */
     P_BSTEPS, P_BROT, P_BACCENT, P_BLEAP,             /* the bass pattern: its length in steps (1..16), the rhythm turned, how much the downbeat stands out (%), how far it leaps from the root (%) */
+    P_B2LVL, P_B2SHAPE, P_B2OCT, P_BDETUNE,           /* the bass's second oscillator: its level (0 off), its wave (0 sine, 100 triangle, 200 saw, 300 square, between them a blend), its octave from the note, the detune between the two (cents) */
+    P_BWARP1, P_BWARP2,                               /* each oscillator's warp (50: none): a square's pulse width, the other waves' skew (phase distortion) */
     P_NPARAMS
 };
 /* a drum track's settings (offsets from its first), and what each means by machine (editor: web/editor/kit.js) */

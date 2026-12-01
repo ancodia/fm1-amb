@@ -3,6 +3,7 @@
 import fs from "fs";
 import * as P from "../../web/editor/proto.js";
 import { Sim, readTable, readValues } from "../../web/editor/device.js";
+import { osc, osc1 } from "../../web/editor/wave.js";
 const table = JSON.parse(fs.readFileSync(new URL("../../web/editor/params.json", import.meta.url)));
 let fails = 0;
 const check = (ok, what) => { if (!ok) { console.log("FAIL", what); fails++; } };
@@ -234,4 +235,16 @@ check(TRACK_NOTE.every((v, i) => v === byName.get(`T${i + 1} note`).def), "the t
   const turned = (n) => (n === "T1 gen turn" ? 2 : vv(n));
   check([2, 6, 10, 14].map((s) => lockStep(turned, 1, s, true)).join() === "0,1,2,3" && lockStep(turned, 1, 4, true) === -1, "Lock follow: a turn of 2 moves the hits, and their numbers go with them");
 }
+// the bass oscillators' waves as the editor draws them (wave.js, the firmware's bass_osc without the band-limiting)
+const near = (a, b) => Math.abs(a - b) < 1e-9;
+check(near(osc(0.25, 0), 1) && near(osc(0.75, 0), -1), "sine");
+check(near(osc(0.25, 100), 0) && near(osc(0.5, 100), 1), "triangle");
+check(near(osc(0.5, 200), 0) && near(osc(0.25, 200), -0.5), "saw");
+check(near(osc(0.25, 300), -0.7) && near(osc(0.75, 300), 0.7), "square, 0.7");
+check(near(osc(0.3, 50), osc(0.3, 0, 50) * 0.5 + osc(0.3, 100, 50) * 0.5), "a blend halfway between sine and triangle");
+check(near(osc(0.3, 300, 50), osc(0.3, 300)) && osc(0.3, 300, 10) !== osc(0.3, 300, 50), "warp 50 is none, and warp moves a square");
+check(near(osc(0.05, 300, 10), -0.7) && Math.abs(osc(0.5, 300, 10) - 0.1140) < 1e-3, "a narrow pulse: a short deep part (14 % of the turn), then a long shallow one, zero mean");
+check(near(osc(0.25, 0, 50), 1) && osc(0.25, 0, 20) !== 1, "a warped sine moves its peak");
+check(near(osc1(0, 0, 50, 0, 0, 0), 0) && near(osc1(0, 0, 50, 0, 1, 0), 1), "osc 1: the sub starts at its peak");
+check(FMT.warp(50) === "None" && FMT.wshape(150) === "Triangle → Saw 50%" && FMT.wshape(300) === "Square" && FMT.detune(7) === "±3.5 cents", "wave formats");
 console.log(fails ? "EDITOR TESTS FAILED" : "editor ok"); process.exit(fails ? 1 : 0);

@@ -94,9 +94,9 @@ expect view 10
 turn SELECT -1 100
 tap SEL
 wait 600
-expect view 48
+expect view 51
 turn SELECT 5 100
-expect view 53
+expect view 56
 spin K1 -10
 expect par279 90
 # FX held: new patterns from any page, and the page stays
@@ -104,5 +104,5 @@ press FX
 wait 2200
 release FX
 wait 100
-expect view 53
+expect view 56
 expect par264 >0

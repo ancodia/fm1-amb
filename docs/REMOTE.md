@@ -140,7 +140,7 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 20 | Mode | Macro | 0..7 | 1 | 25 | 0/20 |
 | 21 | Bell oct | Bells | -2..2 | 0 | 26 | 0/21 |
 | 22 | Pad tone | Pad | 0..1 | 0 | 27 | 0/22 |
-| 23 | Bass oct | Bass | -1..1 | 0 | 28 | 0/23 |
+| 23 | Bass oct | Bass | -1..2 | 0 | 28 | 0/23 |
 | 24 | Glide | Bass | 0..100 | 20 | 29 | 0/24 |
 | 25 | Fifth | Bass | 0..100 | 35 | 30 | 0/25 |
 | 26 | Swing | Drums | 0..100 | 0 | 31 | 0/26 |
@@ -448,3 +448,9 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 328 | Bass rotate | Drums | 0..15 | 0 | - | 2/72 |
 | 329 | Bass accent | Drums | 0..100 | 8 | - | 2/73 |
 | 330 | Bass leap | Drums | 0..100 | 50 | - | 2/74 |
+| 331 | Osc2 level | Drums | 0..100 | 0 | - | 2/75 |
+| 332 | Osc2 shape | Drums | 0..300 | 200 | - | 2/76 |
+| 333 | Osc2 oct | Drums | -2..2 | 1 | - | 2/77 |
+| 334 | Osc detune | Drums | 0..100 | 7 | - | 2/78 |
+| 335 | Osc1 warp | Drums | 0..100 | 50 | - | 2/79 |
+| 336 | Osc2 warp | Drums | 0..100 | 50 | - | 2/80 |
