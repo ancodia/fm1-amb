@@ -412,6 +412,13 @@ the box only the drums stutter, as ever. The bells re-strike their last note in 
 the bass and the pad, which hold their notes, are chopped open and shut at the same divisions, so
 a drone is re-struck in rolls. Depth, Rate, Build-up and Velocity step apply to them all.
 
+The stutter can also come by itself. **Auto stutter** (under FX, after Glitch 2; in the editor, the Glitch
+layer's "Auto stutter" card; it is saved with the piece) switches it on. **Every** is how many bars
+apart it is due (1 to 16), **Chance** how often it comes when due (100 is every time; lower is now and
+then), **Length** how long it lasts (a sixteenth up to two bars) and **Random** how loose it is: at 0 it
+always ends on the bar line, like a fill into the downbeat; higher moves where it starts, by up to that
+share of a bar, and varies its length. Holding the stutter yourself works as ever alongside it.
+
 #### Your own sounds
 
 Every sound control of a layer is in the editor, and the sound as it is now can be kept in the FM-1:

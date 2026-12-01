@@ -58,6 +58,7 @@ export const FMT = {
   bmode: (v) => ["Drone", "Arp", "Pattern", "Pulse"][v] ?? v,
   brate: (v) => ["1/4", "1/8", "1/8T", "1/16"][v] ?? v,
   bshape: (v) => ["Up", "Down", "Up-down", "Random"][v] ?? v,
+  alen: (v) => ["1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars"][v] ?? v,
   warp: (v) => (v === 50 ? "None" : v < 50 ? "−" + (50 - v) : "+" + (v - 50)),
   wshape: (v) => { const i = Math.min(Math.floor(v / 100), 3), r = v - 100 * i, N = ["Sine", "Triangle", "Saw", "Square"]; return r ? `${N[i]} → ${N[i + 1]} ${r}%` : N[i]; },
   detune: (v) => "±" + n1(v / 2, 1) + " cents",
@@ -65,7 +66,7 @@ export const FMT = {
   steps: (v) => (v === 0 ? "At once" : v + (v === 1 ? " step" : " steps")),
 };
 // The settings whose choice is a short list, drawn as a select (not a slider): [fmt, values]
-export const CHOICE = { vowel: ["oo", "oh", "ah", "eh", "ee", "ih"], wave: ["Sine", "Triangle", "Saw", "Square"], strate: ["Auto", "1/2", "1/3", "1/4"], playin: ["Off", "Play", "Guide"], backdrop: ["Moving", "Still", "Off"], bmode: ["Drone", "Arp", "Pattern", "Pulse"], brate: ["1/4", "1/8", "1/8T", "1/16"], bshape: ["Up", "Down", "Up-down", "Random"], lkfollow: ["Steps", "Hits"], drumin: ["Off", "Play"], mode: MODES, root: NOTES, etime: ETIMES, chokes: ["None", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
+export const CHOICE = { vowel: ["oo", "oh", "ah", "eh", "ee", "ih"], wave: ["Sine", "Triangle", "Saw", "Square"], strate: ["Auto", "1/2", "1/3", "1/4"], playin: ["Off", "Play", "Guide"], backdrop: ["Moving", "Still", "Off"], bmode: ["Drone", "Arp", "Pattern", "Pulse"], brate: ["1/4", "1/8", "1/8T", "1/16"], bshape: ["Up", "Down", "Up-down", "Random"], alen: ["1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars"], lkfollow: ["Steps", "Hits"], drumin: ["Off", "Play"], mode: MODES, root: NOTES, etime: ETIMES, chokes: ["None", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
 // "Auto" (follow Size) is the setting's lowest value
 export const AUTO = new Set(["Echo fb", "Plate dec"]);
 
@@ -256,6 +257,12 @@ export const LAYERS = [
       c("Stutter bells", "Bells", "onoff", "", { toggle: true }),
       c("Stutter bass", "Bass", "onoff", "", { toggle: true }),
       c("Stutter drums", "Drum tracks", "mask6", "Which of the six drum tracks stutter.", { mask: true })] },
+    { t: "Auto stutter", h: "The stutter by itself: each period it may come, ending on the bar line like a fill into the downbeat.", c: [
+      c("Auto stutter", "Auto stutter", "onoff", "", { toggle: true }),
+      c("Auto every", "Every", "bars", "How often it is due, in bars."),
+      c("Auto chance", "Chance", "pct", "100 comes every time it is due. Lower is now and then."),
+      c("Auto length", "Length", "alen", "How long each one lasts, from a sixteenth to two bars.", { choice: true }),
+      c("Auto random", "Random", "pct", "0 always ends on the bar line. More moves where it starts, and varies its length.")] },
   ] },
   { id: "device", name: "Setup", icon: "device", blurb: "Tuning, MIDI and audio over USB.", cards: [
     { t: "Tuning & MIDI", h: "", c: [

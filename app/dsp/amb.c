@@ -100,6 +100,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Bass steps", 1, 16, 16}, {"Bass rotate", 0, 15, 0}, {"Bass accent", 0, 100, 8}, {"Bass leap", 0, 100, 50},
     {"Osc2 level", 0, 100, 0}, {"Osc2 shape", 0, 300, 200}, {"Osc2 oct", -2, 2, 1}, {"Osc detune", 0, 100, 7},
     {"Osc1 warp", 0, 100, 50}, {"Osc2 warp", 0, 100, 50},
+    {"Auto stutter", 0, 1, 0}, {"Auto every", 1, 16, 4}, {"Auto chance", 0, 100, 100}, {"Auto length", 0, 5, 2}, {"Auto random", 0, 100, 0},
 };
 static const char *const MACHINE_NAME[DM_N] = {"Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"};
 const char *en_machine_name(int m) { return MACHINE_NAME[(unsigned)m < DM_N ? m : 0]; }
@@ -199,8 +200,10 @@ void en_param_text(int i, int v, char *b)
     const char *s = 0;
     if (i == P_ETIME)
         s = ETIME_NAME[(unsigned)v < 6u ? v : 0];
-    else if (i == P_MIDI || i == P_CLKIN || i == P_STUTTER)
+    else if (i == P_MIDI || i == P_CLKIN || i == P_STUTTER || i == P_ASTUT)
         s = ONOFF[v ? 1 : 0];
+    else if (i == P_ALEN)
+        s = v == 5 ? "2 bars" : v == 4 ? "1 bar" : v == 3 ? "1/2" : v == 2 ? "1/4" : v == 1 ? "1/8" : "1/16";
     else if (i == P_STRATE)
         s = v == 3 ? "1/4" : v == 2 ? "1/3" : v == 1 ? "1/2" : "Auto";
     else if (i == P_PADIN || i == P_BELLIN || i == P_BASSIN)
@@ -1033,8 +1036,15 @@ static float enter_drum(int d)
     return x * x;
 }
 /* the stutter (en_stutter): while held, every track that is on repeats its hit within a step, each to its own degree */
-static uint8_t stut_on;
+static uint8_t stut_on;                          /* the stutter is going: held, or by itself */
+static uint8_t stut_held, stut_auto;             /* the player's hold (P_STUTTER), and the auto stutter's turn */
 static void stutter_set(int on);
+static void stut_update(void)                    /* the stutter goes while either is on (a start resets its build-up and the tracks' degrees) */
+{
+    const int want = stut_held || stut_auto;
+    if (want != stut_on)
+        stutter_set(want);
+}
 static uint32_t stut_t;                          /* sixteenths it has been held */
 static float stut_p[EN_NDRUM], stut_vel[EN_NDRUM], stut_dv[EN_NDRUM];   /* a track's degree, the velocity of its next repeat and its change */
 static int8_t stut_left[EN_NDRUM];               /* repeats still to come this step */
@@ -1787,6 +1797,51 @@ static void stut_layers(void)                   /* a step: the bells, bass and p
 
 /* the grid: one call a sixteenth (MIDI clock: 6 ticks) */
 static uint32_t sixteenth;
+/* The auto stutter: each period (Auto every, bars) it is planned once: it comes (Auto chance), lasts Auto length, and ends on the period's last
+ * sixteenth, like a fill into the downbeat; Auto random moves where it starts, by up to that share of a bar, and varies its length by up to half.
+ * It has its own random numbers, so the other generators play on as they were. */
+static uint32_t auto_rng = 0x9E3779B9u, auto_id = 0xFFFFFFFFu;
+static int auto_a = -1, auto_b = -1;             /* its first sixteenth and the one after its last, within the period (-1: not this time) */
+static const uint8_t AUTO_LEN[6] = {1, 2, 4, 8, 16, 32};
+static float auto_u(void) { return (float)(gen_next(&auto_rng) >> 8 & 0xFFFFu) * (1.0f / 65536.0f); }
+static void auto_plan(int period)
+{
+    const float rnd = (float)par[P_ARAND] * 0.01f;
+    int len, a;
+    auto_a = auto_b = -1;
+    if ((int)(auto_u() * 100.0f) >= par[P_ACHANCE])
+        return;
+    len = (int)((float)AUTO_LEN[(unsigned)par[P_ALEN] < 6u ? par[P_ALEN] : 2] * (1.0f + (auto_u() - 0.5f) * rnd) + 0.5f);
+    len = len < 1 ? 1 : len > period ? period : len;
+    a = period - len + (int)((auto_u() - 0.5f) * 2.0f * rnd * 16.0f);
+    a = a < 0 ? 0 : a > period - 1 ? period - 1 : a;
+    auto_a = a;
+    auto_b = a + len > period ? period : a + len;
+}
+static void auto_stop(void) { auto_id = 0xFFFFFFFFu; stut_auto = 0; stut_update(); }
+static void auto_tick(void)                      /* each sixteenth, before the stutter's own work */
+{
+    int period, pos;
+    uint32_t id;
+    if (!par[P_ASTUT]) {
+        if (stut_auto || auto_id != 0xFFFFFFFFu)
+            auto_stop();
+        return;
+    }
+    period = 16 * par[P_AEVERY];
+    id = sixteenth / (uint32_t)period;
+    pos = (int)(sixteenth % (uint32_t)period);
+    if (id != auto_id) {                         /* a new period: the last one's stutter is over, and the next is planned */
+        auto_id = id;
+        stut_auto = 0;
+        auto_plan(period);
+    }
+    if (!stut_auto && auto_a >= 0 && pos >= auto_a && pos < auto_b)
+        stut_auto = 1;
+    else if (stut_auto && pos >= auto_b)
+        stut_auto = 0;
+    stut_update();
+}
 static void tick(void)
 {
     int d, l;
@@ -1803,6 +1858,7 @@ static void tick(void)
     }
     if ((sixteenth & 15u) == 0u)
         drums_vary();
+    auto_tick();
     if (stut_on)
         stut_t++;
     stut_layers();
@@ -2138,7 +2194,7 @@ static void apply(int p, int v)
         v = pi->hi;
     par[p] = (int16_t)v;
     switch (p) {
-    case P_STUTTER: stutter_set(v); break;
+    case P_STUTTER: stut_held = (uint8_t)(v != 0); stutter_set(stut_held || stut_auto); break;
     case P_DFX ... P_DFX_END: dfx_set((p - P_DFX) / 2); break;
     case P_PAD: pad_vol = (float)(v * v) * 0.0001f; break;
     case P_BELLS: bell_vol = (float)(v * v) * 0.0001f; break;
@@ -2560,6 +2616,7 @@ static void play_start(int from_top)
     if (from_top) {
         pulse = 0;
         sixteenth = 0;
+        auto_id = 0xFFFFFFFFu;
         bass_p = 0;
         bass_ai = 0;
         for (i = 0; i < EN_NDRUM; i++)
@@ -2604,6 +2661,7 @@ static void stutter_set(int on)
 static void play_stop(void)
 {
     int d;
+    auto_stop();
     for (d = 0; d < EN_NDRUM; d++) {
         drum[d].wait = 0;                        /* a swung hit still waiting stays unplayed */
         stut_left[d] = 0;
@@ -2927,7 +2985,7 @@ static void drain(void)
         case C_NOTE: note_in(a >> 7 & 15, a & 127, b); break;
         case C_PANIC: quiet(); break;
         case C_REGROW: regrow(); break;
-        case C_STUTTER: stutter_set(a); break;
+        case C_STUTTER: stut_held = (uint8_t)(a != 0); stutter_set(stut_held || stut_auto); break;
         }
     }
 }

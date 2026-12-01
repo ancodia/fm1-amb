@@ -454,3 +454,8 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 334 | Osc detune | Drums | 0..100 | 7 | - | 2/78 |
 | 335 | Osc1 warp | Drums | 0..100 | 50 | - | 2/79 |
 | 336 | Osc2 warp | Drums | 0..100 | 50 | - | 2/80 |
+| 337 | Auto stutter | Drums | 0..1 | 0 | - | 2/81 |
+| 338 | Auto every | Drums | 1..16 | 4 | - | 2/82 |
+| 339 | Auto chance | Drums | 0..100 | 100 | - | 2/83 |
+| 340 | Auto length | Drums | 0..5 | 2 | - | 2/84 |
+| 341 | Auto random | Drums | 0..100 | 0 | - | 2/85 |

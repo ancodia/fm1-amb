@@ -749,6 +749,40 @@ int main(int argc, char **argv)
             CHECK(n2 == n0, "stutter off plays the patterns as ever (%d notes, %d)", n2, n0);
         }
 
+        /* the auto stutter: Every 1 bar, Length 1/4, Random 0: the last quarter of every bar stutters (more notes there, the rest as they were);
+         * Chance 0 and Auto stutter off play the patterns as ever; Length 1 bar is the stutter held all the time */
+        {
+            int n_off, early_off = 0, late_off = 0, early = 0, late = 0, ks, nfull;
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0 %d=120", P_DMODE, P_HITS, P_DVARY, P_TEMPO);
+            r0 = kit_run(self, 20, a, &KA);
+            n_off = r0->n;
+            for (ks = 0; ks < r0->n; ks++)
+                if (r0->step[ks] % 16 == 0)
+                    continue;                          /* (the step after the last: a late hit or a repeat can spill into it) */
+                else if (r0->step[ks] % 16 < 12)
+                    early_off++;
+                else
+                    late_off++;
+            snprintf(a + strlen(a), sizeof a - strlen(a), " %d=1 %d=1 %d=100 %d=2 %d=0", P_ASTUT, P_AEVERY, P_ACHANCE, P_ALEN, P_ARAND);
+            r1 = kit_run(self, 20, a, &KB);
+            for (ks = 0; ks < r1->n; ks++)
+                if (r1->step[ks] % 16 == 0)
+                    continue;
+                else if (r1->step[ks] % 16 < 12)
+                    early++;
+                else
+                    late++;
+            CHECK(!r1->nan && r1->peak < 1.0 && late > late_off + 4 && early <= early_off + 4 && early >= early_off - 4,
+                  "auto stutter: the last quarter of the bar stutters (%d notes there against %d, %d between the first step and the stutter against %d)", late, late_off, early, early_off);
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0 %d=120 %d=1 %d=1 %d=0 %d=2 %d=0", P_DMODE, P_HITS, P_DVARY, P_TEMPO, P_ASTUT, P_AEVERY, P_ACHANCE, P_ALEN, P_ARAND);
+            CHECK(kit_run(self, 20, a, &KC)->n == n_off, "auto stutter: Chance 0 never comes (%d notes, %d)", KC.n, n_off);
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0 %d=120 %d=0 %d=1 %d=100 %d=2 %d=0", P_DMODE, P_HITS, P_DVARY, P_TEMPO, P_ASTUT, P_AEVERY, P_ACHANCE, P_ALEN, P_ARAND);
+            CHECK(kit_run(self, 20, a, &KC)->n == n_off, "auto stutter off plays the patterns as ever (%d notes, %d)", KC.n, n_off);
+            snprintf(a, sizeof a, "%d=0 %d=100 %d=0 %d=120 %d=1 %d=1 %d=100 %d=4 %d=0", P_DMODE, P_HITS, P_DVARY, P_TEMPO, P_ASTUT, P_AEVERY, P_ACHANCE, P_ALEN, P_ARAND);
+            nfull = kit_run(self, 20, a, &KC)->n;
+            CHECK(nfull > n_off * 3 / 2 && nfull > r1->n, "auto stutter: a whole bar of it is more than the last quarter (%d, %d, %d without)", nfull, r1->n, n_off);
+        }
+
         /* a new piece comes in gradually: with Fade in 4 bars the drums are quiet in the first bar and full later; with 0, no different */
         {
             int e0, e1, l0, l1;

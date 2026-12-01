@@ -26,9 +26,18 @@ wait 100
 tap SEL
 wait 600
 expect view 10
-# the end of the list: no wrap
-turn SELECT 6 100
+# the end of the list: no wrap (Auto stutter is the last row), and one up from it Glitch
+turn SELECT 9 100
 expect view 10
+tap SEL
+wait 600
+expect view 58
+tap SEL
+wait 100
+tap SEL
+wait 600
+expect view 10
+turn SELECT -1 100
 tap SEL
 wait 600
 expect view 56
