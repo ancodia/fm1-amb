@@ -432,7 +432,7 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 312 | T6 crush | Drums | 0..100 | 0 | - | 2/56 |
 | 313 | Lock follow | Drums | 0..1 | 0 | - | 2/57 |
 | 314 | Variety | Drums | 0..100 | 0 | - | 2/58 |
-| 315 | Autoplay | Global | 0..1 | 1 | - | 2/59 |
+| 315 | Autoplay | Global | 0..1 | 0 | - | 2/59 |
 | 316 | Bass mode | Bass | 0..3 | 0 | - | 2/60 |
 | 317 | Bass rate | Bass | 0..3 | 1 | - | 2/61 |
 | 318 | Bass shape | Bass | 0..3 | 0 | - | 2/62 |

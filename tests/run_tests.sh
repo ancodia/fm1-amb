@@ -34,6 +34,7 @@ if [ -f $B/khr-1.fwsc ]; then
 else
     echo "  skip update path (no $B/khr-1.fwsc: ./build.sh)"
 fi
+run generated sh tools/gen_all.sh --check
 run host-build sh build.sh --host
 run editor node tests/host/editor_test.mjs
 if command -v emcc >/dev/null 2>&1; then

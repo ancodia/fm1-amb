@@ -49,6 +49,17 @@ web/app/build.sh              # the web app (the engine alone, for phone and des
 `PYTHON` the Python that runs the build. The build also checks the image, RAM and pool sizes, that register access
 stays in felucca-bsp, and that no double-precision code is linked.
 
+## Adding a setting
+
+A setting's number, range and default live in one place, the `PARAMS` table in `app/dsp/amb.c` (and its `P_` name in `app/dsp/amb.h`); the rest is made
+from it. To add one:
+
+1. Add the `P_` name at the end of the list in `amb.h` (before `P_NPARAMS`, and stay under `PROJ_NPAR_MAX` in `app/app.h`) and its row in `PARAMS`.
+2. Give it a card in `web/editor/layout.js`, under the layer and depth it belongs to (the device's page for it is made from the card).
+3. Run `tools/gen_all.sh`: it rewrites `web/editor/params.json`, `app/menu.gen.h` and `docs/REMOTE.md`. `tests/run_tests.sh` runs `tools/gen_all.sh --check` and fails
+   when one of them is out of date.
+4. If it is the player's and not a patch's, add it to `global_par` in `app/project.c` and `rc_global` in `app/remote_core.c`.
+
 ## Tests
 
 ```
