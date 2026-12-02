@@ -490,7 +490,8 @@ async function usbReenumerates() {
   status("The FM-1 is reconnecting over USB…");
   await new Promise((r) => setTimeout(r, 800));
   for (let k = 0; k < 25; k++) {
-    try { const d = await connect(); await open(d); reconnecting = false; if (was) await listen(); return; } catch (_) { await new Promise((r) => setTimeout(r, 1000)); }
+    try { const d = document.body.classList.contains("in-plugin") ? new Native() : await connect(); await open(d);   // (the plug-in has its own line to the FM-1: it finds the port again by itself)
+      if (!d.table) throw new Error("not back yet"); reconnecting = false; if (was) await listen(); return; } catch (_) { await new Promise((r) => setTimeout(r, 1000)); }
   }
   reconnecting = false; status("The FM-1 did not come back. Press Connect FM-1.", true); $("#conn").hidden = false;
 }

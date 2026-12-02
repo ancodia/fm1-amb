@@ -22,3 +22,8 @@ How it works: `src/link.cpp` (ALSA sequencer, a thread, a lock file so one plug-
 state, the window as a GtkPlug in the host's X11 window holding a choc WebView; `window.ambSend` / `ambRecv` / `ambSet` are the
 bridge the editor's `Native` device uses). The plug-in reads the settings itself (HELLO, GET) and learns the editor's SETs and the
 panel's CC/NRPN echoes, so Bitwig's parameters stay in step.
+
+The FM-1's own setup (the Global group: Tune, MIDI, Audio out, **USB audio**, the MIDI in ports, Autoplay, Backdrop ...) is not a
+parameter: the host can't see or automate it, a project's state doesn't restore it, and the plug-in never sends it. Changing USB
+audio makes the FM-1 leave the USB bus and come back, which drops Bitwig's audio device; change it on the FM-1 or in the web
+editor. `AMB1_DEBUG=1` logs every setting the plug-in sends (and from where) to `$XDG_RUNTIME_DIR/amb1-plugin.log`.

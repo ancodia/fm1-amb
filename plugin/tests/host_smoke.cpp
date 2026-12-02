@@ -46,6 +46,13 @@ int main(int argc, char **argv) {
     clap_param_info_t inf; bool all = true; double v;
     for (uint32_t k = 0; k < n; k++) { if (!pp->get_info(pl, k, &inf) || !pp->get_value(pl, inf.id, &v) || v < inf.min_value || v > inf.max_value) all = false; }
     CHECK(all);
+    {   // the FM-1's own setup (the Global group) is not the host's: its USB audio setting would make the FM-1 leave the USB bus
+        bool listed = false; double dv;
+        for (uint32_t k = 0; k < n; k++) { pp->get_info(pl, k, &inf); if (inf.id == 16 || inf.id == 262 || inf.id == 272 || inf.id == 326) listed = true; }   // Tune, Audio out, USB audio, Backdrop
+        CHECK(!listed);
+        CHECK(!pp->get_value(pl, 272, &dv));
+        printf("  ok the FM-1's setup is not a parameter (%u listed)\n", n);
+    }
     pp->get_info(pl, 0, &inf); printf("  first: %s / %s id %u (%g..%g, %g)\n", inf.module, inf.name, inf.id, inf.min_value, inf.max_value, inf.default_value);
     CHECK(pl->activate(pl, 44100, 16, 256) && pl->start_processing(pl));
     // automation: set parameter 0 to 77 through process()

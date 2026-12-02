@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdarg>
 #include <cstring>
 #include <deque>
 #include <map>
@@ -25,6 +26,17 @@ static const clap_id kSendParam = 1000;          // "Send to FM-1 when the proje
 static const char *kFeatures[] = {CLAP_PLUGIN_FEATURE_NOTE_EFFECT, CLAP_PLUGIN_FEATURE_UTILITY, nullptr};
 static const clap_plugin_descriptor_t kDesc = {CLAP_VERSION, "dev.ancodia.amb1", "AMB-1", "ancodia", "https://github.com/ancodia/fm1-amb", "", "",
                                                "0.1", "The AMB-1 FM-1's settings as parameters, and its editor", kFeatures};
+
+// AMB1_DEBUG=1: every setting the plug-in sends to the FM-1, and where it came from, in $XDG_RUNTIME_DIR/amb1-plugin.log (a DAW hides stderr)
+static void dbg(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void dbg(const char *fmt, ...) {
+    if (!getenv("AMB1_DEBUG")) return;
+    const char *rt = getenv("XDG_RUNTIME_DIR");
+    std::string path = std::string(rt ? rt : "/tmp") + "/amb1-plugin.log";
+    FILE *f = fopen(path.c_str(), "a"); if (!f) return;
+    va_list ap; va_start(ap, fmt); vfprintf(f, fmt, ap); va_end(ap); fputc('\n', f); fclose(f);
+}
+static const char *pname(int i) { for (int k = 0; k < kNP; k++) if (kParams[k].i == i) return kParams[k].name; return "?"; }
 
 static uint32_t now_ms() {
     return (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -48,6 +60,9 @@ struct Amb {
     struct Ev { int id; int v; };
     Ev ring[1024]; std::atomic<uint32_t> rh{0}, rt{0};   // host automation -> the main thread (one writer, one reader)
     std::map<int, int> pending_set;              // settings to send, the last value of each
+    std::map<int, const char *> pending_src;     // where each came from (for the debug log)
+    std::vector<int> listed;                     // the settings the host sees: kParams' indexes, without the FM-1's own setup
+    bool host_sees(int id) const { return id >= 0 && id < kTotal && index_of[id] >= 0 && !kParams[index_of[id]].dev; }
     std::deque<std::pair<bool, uint32_t>> owners;   // each request out: who asked (true: this plug-in), and when
     uint32_t last_flush = 0, resync_at = 0;
     bool synced = false, send_state = false;
@@ -77,7 +92,7 @@ struct Amb {
         }
     }
     void send_all() {                            // the values of the state loaded: to the device
-        for (int k = 0; k < kNP; k++) pending_set[kParams[k].i] = val[kParams[k].i];
+        for (int k = 0; k < kNP; k++) if (!kParams[k].dev) { pending_set[kParams[k].i] = val[kParams[k].i]; pending_src[kParams[k].i] = "project state"; }
     }
     void flush_sets() {
         if (pending_set.empty() || !link.connected()) return;
@@ -85,15 +100,17 @@ struct Amb {
         while (it != pending_set.end()) {
             std::vector<uint8_t> f = {0xF0, 0x7D, 0x41, 4};
             int n = 0; std::vector<uint8_t> body;
-            for (; it != pending_set.end() && n < 64; ++it, ++n) { put2(body, it->first); put3(body, it->second); }
+            for (; it != pending_set.end() && n < 64; ++it, ++n) { put2(body, it->first); put3(body, it->second); dbg("SET %d %s = %d (%s)", it->first, pname(it->first), it->second, pending_src.count(it->first) ? pending_src[it->first] : "host"); }
             put2(f, n); f.insert(f.end(), body.begin(), body.end()); f.push_back(0xF7);
             ask_own(f);
         }
-        pending_set.clear();
+        pending_set.clear(); pending_src.clear();
     }
     void set_from_device(int i, int v, uint8_t flag) {   // a setting changed on the FM-1 (panel, editor, a read)
         if (i < 0 || i >= kTotal || index_of[i] < 0 || val[i] == v) return;
-        val[i] = v; out_val[i] = v; out_flag[i] = flag; any_out = true;
+        val[i] = v;
+        if (kParams[index_of[i]].dev) return;            // (kept, for the control channel; the host does not see it)
+        out_val[i] = v; out_flag[i] = flag; any_out = true;
         request_flush();
     }
     void inbound(std::vector<uint8_t> &m) {
@@ -147,7 +164,7 @@ struct Amb {
             owners.push_back({false, now_ms()});
             if (f[3] == 4 && f.size() >= 7) {
                 int n = get2(f.data() + 4);
-                for (int k = 0; k < n && 6 + 5 * k + 5 < (int)f.size(); k++) set_from_device(get2(f.data() + 6 + 5 * k), get3(f.data() + 8 + 5 * k), 2);
+                for (int k = 0; k < n && 6 + 5 * k + 5 < (int)f.size(); k++) { int i = get2(f.data() + 6 + 5 * k), v = get3(f.data() + 8 + 5 * k); dbg("SET %d %s = %d (the editor)", i, pname(i), v); set_from_device(i, v, 2); }
             } else if (f[3] == 6 || f[3] == 8) resync_at = now_ms() + 400;
         }
         else if ((f[0] & 0xF0) == 0xC0) resync_at = now_ms() + 400;       // the editor chose a piece
@@ -230,15 +247,15 @@ struct Amb {
 static Amb *A(const clap_plugin_t *p) { return (Amb *)p->plugin_data; }
 
 // ---- params
-static uint32_t p_count(const clap_plugin_t *) { return kNP + 1; }
+static uint32_t p_count(const clap_plugin_t *pl) { return (uint32_t)A(pl)->listed.size() + 1; }
 static bool p_info(const clap_plugin_t *pl, uint32_t k, clap_param_info_t *o) {
     memset(o, 0, sizeof *o);
-    if (k == (uint32_t)kNP) {
+    if (k == (uint32_t)A(pl)->listed.size()) {
         o->id = kSendParam; o->flags = CLAP_PARAM_IS_STEPPED; o->min_value = 0; o->max_value = 1; o->default_value = 0;
         snprintf(o->name, sizeof o->name, "Send to FM-1 on open"); snprintf(o->module, sizeof o->module, "Plug-in"); return true;
     }
-    if ((int)k >= kNP) return false;
-    const PInfo &p = kParams[k];
+    if (k >= A(pl)->listed.size()) return false;
+    const PInfo &p = kParams[A(pl)->listed[k]];
     o->id = p.i; o->flags = CLAP_PARAM_IS_AUTOMATABLE | CLAP_PARAM_IS_STEPPED;
     o->min_value = p.lo; o->max_value = p.hi; o->default_value = p.def;
     snprintf(o->name, sizeof o->name, "%s · %s", p.group, p.name); snprintf(o->module, sizeof o->module, "%s", p.group);
@@ -247,7 +264,7 @@ static bool p_info(const clap_plugin_t *pl, uint32_t k, clap_param_info_t *o) {
 static bool p_value(const clap_plugin_t *pl, clap_id id, double *v) {
     Amb *a = A(pl);
     if (id == kSendParam) { *v = a->send_on_open; return true; }
-    if ((int)id >= kTotal || a->index_of[id] < 0) return false;
+    if (!a->host_sees((int)id)) return false;
     *v = a->val[id]; return true;
 }
 static bool p_text(const clap_plugin_t *, clap_id, double v, char *o, uint32_t n) { snprintf(o, n, "%d", (int)std::lround(v)); return true; }
@@ -256,7 +273,7 @@ static void handle_in(Amb *a, const clap_event_header_t *h) {
     if (h->space_id != CLAP_CORE_EVENT_SPACE_ID || h->type != CLAP_EVENT_PARAM_VALUE) return;
     const clap_event_param_value_t *e = (const clap_event_param_value_t *)h;
     int v = (int)std::lround(e->value);
-    if ((int)e->param_id != (int)kSendParam && ((int)e->param_id >= kTotal || a->index_of[e->param_id] < 0)) return;
+    if ((int)e->param_id != (int)kSendParam && !a->host_sees((int)e->param_id)) return;
     if ((int)e->param_id == (int)kSendParam) { a->send_on_open = v; return; }
     if (a->val[e->param_id] == v) return;
     a->val[e->param_id] = v;
@@ -269,6 +286,7 @@ static void emit(Amb *a, const clap_output_events_t *out) {
     if (!a->any_out.exchange(false)) return;
     for (int k = 0; k < kNP; k++) {
         int i = kParams[k].i;
+        if (kParams[k].dev) continue;
         uint8_t f = a->out_flag[i].exchange(0);
         if (!f) continue;
         clap_event_param_gesture_t g = {{sizeof g, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_GESTURE_BEGIN, 0}, (clap_id)i};
@@ -306,7 +324,7 @@ static bool s_load(const clap_plugin_t *pl, const clap_istream_t *is) {
     q = (char *)d.data(); left = d.size() * 4;
     while (left) { int64_t n = is->read(is, q, left); if (n <= 0) return false; q += n; left -= (size_t)n; }
     a->send_on_open = h[1];
-    for (int i = 0; i < kTotal && i < h[2]; i++) a->val[i] = d[(size_t)i];
+    for (int i = 0; i < kTotal && i < h[2]; i++) if (a->host_sees(i)) a->val[i] = d[(size_t)i];   // (not the FM-1's own setup: its USB audio would make it leave the bus)
     a->send_state = h[1] != 0;
     if (a->hp) a->hp->rescan(a->host, CLAP_PARAM_RESCAN_VALUES);
     return true;
@@ -390,7 +408,7 @@ static void pl_tick(const clap_plugin_t *) {}
 Amb::Amb(const clap_host_t *h) : host(h) {
     for (int i = 0; i <= kTotal; i++) index_of[i] = -1;
     for (int i = 0; i < kTotal; i++) { val[i] = 0; out_val[i] = 0; out_flag[i] = 0; }
-    for (int k = 0; k < kNP; k++) { index_of[kParams[k].i] = k; val[kParams[k].i] = kParams[k].def; }
+    for (int k = 0; k < kNP; k++) { index_of[kParams[k].i] = k; val[kParams[k].i] = kParams[k].def; if (!kParams[k].dev) listed.push_back(k); }
     plugin = {&kDesc, this, pl_init, pl_destroy, pl_activate, pl_deactivate, pl_start, pl_stop, pl_reset, pl_process, pl_ext, pl_tick};
 }
 
