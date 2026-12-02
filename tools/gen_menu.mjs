@@ -9,22 +9,22 @@ import { LAYERS, LOOPS } from "../web/editor/layout.js";
 const root = new URL("..", import.meta.url).pathname;
 const t = JSON.parse(readFileSync(root + "web/editor/params.json", "utf8"));
 const idx = new Map(t.params.map((p) => [p.name, p.i]));
-const TOP = { song: "V_GARDEN", pad: "V_PAD", bells: "V_BELLS", bass: "V_BASS", pulse: "V_PULSE", space: "V_SPACE", glitch: "V_SPACE", device: "V_SETUP" };   // the glitch layer is a page of FX
+const TOP = { song: "V_UNIVERSE", pad: "V_PAD", bells: "V_BELLS", bass: "V_BASS", pulse: "V_DRUMS", space: "V_FX", glitch: "V_FX", device: "V_SETUP" };   // the glitch layer is a page of FX
 // what the panel's own pages (ui.c's VIEW_KNOB) already have, by the editor's name for it: a setting is on one page only (the
 // scenario menu_audit.amb checks it, with the list of every setting the cards have that this makes: MENU_NEED)
 const COVERED = new Set(["Tempo", "Density", "Evolve", "Drift",
   "Pad", "Pad tone", "Bright", "Swell", "Pad rise", "Pad fall", "Pad cut",
-  "Bells", "Bell tone", "Bell oct", "Bell ring", "Bell idx", "Bell fade", "Bell idx+",
+  "Lead", "Lead tone", "Lead oct", "Lead ring", "Lead idx", "Lead fade", "Lead idx+",
   "Bass", "Bass oct", "Glide", "Fifth", "Bass sine", "Bass sub", "Bass rel",
-  "Pulse", "Hits", "Drum vary", "Swing",
+  "Drums", "Hits", "Drum mutate", "Swing",
   "Echo", "Reverb", "Size", "Drive",
   "Tune", "Ctl chan"]);
 // a setting that sits with the settings of another card, and the names of pages (a card, or several that were merged)
 const MOVE = { "Clock in": "Tuning & MIDI" };
-const NAME = { "Key & Tempo": "Key & Scale", "Decay + Humanize": "Humanize", "Oscillators": "Shape + Send", "Tuning & MIDI": "MIDI", "Stutter": "Glitch", "Piece change": "Entry", "Stutter on": "Glitch 2", "Filter & Width": "Width & Range", "Groove": "Groove & locks", "Start-up & screen": "Audio & start" };
-const SHORT = { "Swell cycle": "Arc time", "Brightness": "Bright", "Formant 1 Q": "Form1 Q", "Formant 2 Q": "Form2 Q", "Formant 2 mix": "Form2 mix", "Index ← Bright": "Idx<Brt",
-  "Index ← Swell": "Idx<Swl", "2nd harmonic": "2nd harm", "High note": "High", "Low note": "Low", "Strike index": "Strike", "Index decay": "Idx decay", "Index decay +": "Idx dec+",
-  "Decay tilt": "Tilt", "Octave chance": "Oct %", "To reverb": "To verb", "Bandwidth": "Bandw", "Modulation": "Modul", "Control ch": "Ctl ch", "Velocity step": "Step", "Build-up": "Build", "Vowel from": "From", "Vowel to": "To", "Strike noise": "Noise", "Op 3 ratio": "Ratio", "Op 3 level": "Level" };
+const NAME = { "Key & Tempo": "Key & Scale", "Decay + Humanize": "Jitter", "Oscillators": "Shape + Send", "Tuning & MIDI": "MIDI", "Stutter": "Stutter", "Patch change": "Entry", "Stutter on": "Stutter 2", "Filter & Width": "Width & Range", "Groove": "Groove & locks", "Start-up & screen": "Audio & start" };
+const SHORT = { "Brightness": "Bright", "Formant 1 Q": "Form1 Q", "Formant 2 Q": "Form2 Q", "Formant 2 mix": "Form2 mix", "Index ← Bright": "Idx<Brt",
+  "Index ← Swell": "Idx<Swl", "2nd harmonic": "2nd harm", "High note": "High", "Low note": "Low", "Index decay": "Idx decay", "Index decay +": "Idx dec+",
+  "Decay tilt": "Tilt", "Octave chance": "Oct %", "To reverb": "To verb", "Bandwidth": "Bandw", "Modulation": "Modul", "Control ch": "Ctl ch", "Vowel from": "From", "Vowel to": "To", "Strike noise": "Noise", "Op 3 ratio": "Ratio", "Op 3 level": "Level" };
 const lab = (l) => SHORT[l] ?? l;
 const q = (s) => JSON.stringify(s);
 const pages = [];                                   // {top, name, cont, rows: [[index, label]]}

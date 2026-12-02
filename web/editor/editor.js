@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The editor's page: the layers and cards from layout.js, drawn from the device's own table; a change goes out as SysEx SET;
-// what the panel changes comes back and moves the controls. Pieces to and from JSON.
+// what the panel changes comes back and moves the controls. Patches to and from JSON.
 import * as P from "./proto.js";
 import { startMandala, setBackdrop } from "./mandala.js";
 import { Sim, Native, App, connect, readTable, readValues } from "./device.js";
@@ -22,7 +22,7 @@ const status = (t, bad) => { const e = $("#status"); e.textContent = t; e.classN
 const text = (name, v) => { const p = by.get(name); return (FMT[p.fmt] || FMT.raw)(v); };
 
 // ---- undo: each change by the user is a step; changes made close together (one drag) are one; a command the device runs (a voice,
-// new patterns) is one, found by reading the settings back (history.js). The mixer's mutes are the session's, not the piece's.
+// new patterns) is one, found by reading the settings back (history.js). The mixer's mutes are the session's, not the patch's.
 const hist = new History();
 let replaying = false;
 const untracked = () => new Set([...MUTES.map(([n]) => by.get(n)?.i), by.get("Stutter")?.i]);
@@ -75,7 +75,7 @@ function setValue(i, v, fromUser) {
   vals[i] = v;
   for (const f of refresh.get(i) || []) f(v);
   if (fromUser) { pending.set(i, v); if (!timer) timer = setTimeout(flush, 30); }
-  if (p.name === "Backdrop") setBackdrop(v);
+  if (p.name === "Visual") setBackdrop(v);
   if (p.name === "USB audio") { listenUi(); if (fromUser) usbReenumerates(); }
 }
 const val = (name) => vals[by.get(name).i];
@@ -99,12 +99,12 @@ function control(d, color) {
   const out = el("output");
   const opt = d.o || {};
   if (opt.toggle) {
-    const tg = el("span", "tg"), names = opt.names || (d.f === "tone" ? ["Rhodes", "Voices"] : ["Off", "On"]);
+    const tg = el("span", "tg"), names = opt.names || (d.f === "tone" ? ["FM keys", "Formant"] : ["Off", "On"]);
     const bs = names.map((nm, k) => { const b = el("button", "", nm); b.type = "button"; b.onclick = (e) => { e.preventDefault(); put(d.n, k); }; tg.append(b); return b; });
     row.append(l, tg);
     reg(d.n, (v) => { bs.forEach((b, k) => b.setAttribute("aria-pressed", String(v === k))); row.classList.toggle("changed", v !== p.def); });
   } else if (opt.mask) {                          // a set of bits, one button each (the drum tracks that take the stutter)
-    const tg = el("span", "tg"), bs = (opt.mask === 3 ? ["Pad", "Bells", "Bass"] : [1, 2, 3, 4, 5, 6]).map((nm, k) => { const b = el("button", "", String(nm)); b.type = "button"; b.onclick = (ev) => { ev.preventDefault(); put(d.n, val(d.n) ^ (1 << k)); }; tg.append(b); return b; });
+    const tg = el("span", "tg"), bs = (opt.mask === 3 ? ["Pad", "Lead", "Bass"] : [1, 2, 3, 4, 5, 6]).map((nm, k) => { const b = el("button", "", String(nm)); b.type = "button"; b.onclick = (ev) => { ev.preventDefault(); put(d.n, val(d.n) ^ (1 << k)); }; tg.append(b); return b; });
     row.append(l, tg);
     reg(d.n, (v) => { bs.forEach((b, k) => b.setAttribute("aria-pressed", String(!!(v >> k & 1)))); row.classList.toggle("changed", v !== p.def); });
   } else if (CHOICE[d.f]) {
@@ -163,7 +163,7 @@ function envelope(card) {                           // the pad's breath: rise, h
 }
 
 function loopTable(color) {
-  const t = el("table", "loops"), head = el("tr", "", "<th></th>" + [1, 2, 3, 4].map((i) => `<th>Loop ${i}</th>`).join(""));
+  const t = el("table", "loops"), head = el("tr", "", "<th></th>" + [1, 2, 3, 4].map((i) => `<th>Lane ${i}</th>`).join(""));
   t.append(head);
   for (const [pat, label, f] of LOOPS) {
     const tr = el("tr"); tr.append(el("td", "", label));
@@ -186,12 +186,12 @@ const locks = new Map(), lockSubs = new Set();
 function applyLocks(m) { const r = P.parse(m); if (!r || r.cmd !== "locks") return; locks.clear(); for (const [k, v] of r.locks) locks.set(k, v); for (const f of [...lockSubs]) if (f() === false) lockSubs.delete(f); }
 const loadLocks = () => dev.ask(P.locks()).then(applyLocks).catch(() => {});
 async function setLocks(pairs) { for (let k = 0; k < pairs.length; k += P.LOCK_SET_MAX) { try { applyLocks(await dev.ask(P.lockSet(pairs.slice(k, k + P.LOCK_SET_MAX)))); } catch (e) { status("The device did not answer: " + e.message, true); } } }
-// "My sounds" for a layer (kind 0 pad, 1 bells, 2 bass, 3 a drum track): the sound as it is now saved in the device under a name (new, or over
+// "My sounds" for a layer (kind 0 pad, 1 lead, 2 bass, 3 a drum track): the sound as it is now saved in the device under a name (new, or over
 // the one chosen), or a saved one chosen, renamed, deleted. onChange: the lists that name them are drawn again
 function userRow(kind, track, color, onChange = () => {}) {
   const box = el("div", "usounds"); box.style.setProperty("--c", `var(${color})`);
   const sel = el("select"), name = el("input"), btn = (t, h) => { const b = el("button", "quiet", t); b.type = "button"; b.title = h; return b; };
-  const save = btn("Save as new", "Keeps this sound in the device under the name, as a voice for the pad, bells, bass or a drum track."),
+  const save = btn("Save as new", "Keeps this sound in the device under the name, as a voice for the pad, lead, bass or a drum track."),
     over = btn("Save over", "Replaces the chosen sound with this one."), ren = btn("Rename", "Gives the chosen sound the name."), del = btn("Delete", "Takes the chosen sound out of the device.");
   name.placeholder = "Name (11 letters)"; name.maxLength = 11; name.setAttribute("aria-label", "Name for the sound");
   let list = [];
@@ -224,10 +224,10 @@ function userRow(kind, track, color, onChange = () => {}) {
   box.append(top, low); load().catch(() => box.remove()); update();
   return box;
 }
-// a "Preset" menu for a layer (kind 0 pad, 1 bells, 2 bass): choosing one copies that sound into the layer
+// a "Preset" menu for a layer (kind 0 pad, 1 lead, 2 bass): choosing one copies that sound into the layer
 function voiceSelect(kind, track, color) {
   const row = el("label", "row voice"), sel = el("select"); row.style.setProperty("--c", `var(${color})`);
-  row.title = "The voices of all eight pieces. Choosing one copies its sound settings here (the level stays). You can undo it.";
+  row.title = "The voices of all eight patches. Choosing one copies its sound settings here (the level stays). You can undo it.";
   row.append(el("span", "lab", "Preset"), sel);
   const fill = () => voiceList(kind).then((names) => {
     sel.textContent = ""; sel.append(new Option("Choose…", ""), ...names.map((n, k) => new Option(n, k)));
@@ -277,7 +277,7 @@ function card(L, k) {
   if (k.scope) c.append(scopeCanvas(k.scope, color));
   if (k.when) { reg(k.when.n, (v) => c.classList.toggle("off", !k.when.v.includes(v))); c.title = k.when.why; }
   if (k.only) reg("Pad tone", (v) => c.classList.toggle("off", (k.only === "voices") !== (v === 1)));
-  if (k.only) c.title = k.only === "voices" ? "Used when the pad's Sound is Voices" : "Used when the pad's Sound is Rhodes";
+  if (k.only) c.title = k.only === "voices" ? "Used when the pad's Type is Formant" : "Used when the pad's Type is FM keys";
   return c;
 }
 
@@ -332,7 +332,7 @@ async function open(d) {
     table = await readTable(d, (k, n) => status(`Reading the settings… ${k}/${n}`), await bundledTable());
     vals = await readValues(d, table.params.length, table.version);
     by = new Map(table.params.map((p) => [p.name, p]));
-    setBackdrop(vals[by.get("Backdrop")?.i] ?? 0);
+    setBackdrop(vals[by.get("Visual")?.i] ?? 0);
     for (const p of table.params) p.fmt = "raw";
     d.table = table; d.ctlch = vals[by.get("Ctl chan")?.i] ?? 16;
     d.onEcho((i, v) => {
@@ -359,7 +359,7 @@ function rail() {
 }
 
 $("#connect").innerHTML = icon("plug", 18) + "Connect FM-1";
-for (const [id, ic, t] of [["save", "save", "Save piece"], ["loadb", "load", "Load piece"], ["reset", "reset", "Clear piece"]]) { $("#" + id).innerHTML = icon(ic, 16) + `<span class="t">${t}</span>`; $("#" + id).title = t; }
+for (const [id, ic, t] of [["save", "save", "Save patch"], ["loadb", "load", "Load patch"], ["reset", "reset", "Clear patch"]]) { $("#" + id).innerHTML = icon(ic, 16) + `<span class="t">${t}</span>`; $("#" + id).title = t; }
 $("#connect").onclick = async () => { try { const d = await connect(); showEmu(false); await open(d); } catch (e) { status(e.message, true); } };   // a real FM-1: no emulator beside it
 $("#sim").onclick = async () => { showEmu(true); const t = await (await fetch("params.json")).json(); const d = new Sim(t); window.sim = d; await open(d); await pressOn(); startTwin({ mute: false, back: true }); };
 
@@ -425,13 +425,13 @@ document.addEventListener("keydown", (e) => {                 // Ctrl or Cmd + Z
   if (k === "z") { e.preventDefault(); (e.shiftKey ? redo : undo)(); } else if (k === "y") { e.preventDefault(); redo(); }
 });
 $("#reset").onclick = () => {                                 // the piece from nothing: the layers silent, the drum tracks on no machine (one undo step)
-  if (!confirm("Clear this piece? The pad, bells and bass go silent and every drum track goes to Off. You can undo it.")) return;
-  for (const n of ["Pad", "Bells", "Bass", "T1 machine", "T2 machine", "T3 machine", "T4 machine", "T5 machine", "T6 machine"]) setValue(by.get(n).i, 0, true);
-  status("Piece cleared.");
+  if (!confirm("Clear this patch? The pad, lead and bass go silent and every drum track goes to Off. You can undo it.")) return;
+  for (const n of ["Pad", "Lead", "Bass", "T1 machine", "T2 machine", "T3 machine", "T4 machine", "T5 machine", "T6 machine"]) setValue(by.get(n).i, 0, true);
+  status("Patch cleared.");
 };
-$("#save").onclick = () => {   // a piece as JSON: the settings by name (so a later firmware can still read it)
+$("#save").onclick = () => {   // a patch as JSON: the settings by name (so a later firmware can still read it)
   const o = { kharayo: 1, settings: Object.fromEntries(table.params.filter((p) => !p.global && !p.retired).map((p) => [p.name, vals[p.i]])) };
-  const name = ($("#pname").value || "piece") + ".kharayo.json";
+  const name = ($("#pname").value || "patch") + ".kharayo.json";
   if (window.KhNative?.save) { window.KhNative.save(name, JSON.stringify(o, null, 1)); return; }      // the Android app: the system's file picker
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: "application/json" }));
   a.download = name; a.click();
@@ -546,13 +546,13 @@ async function reloadValues() {                                         // after
 let pieceNames = [];                                                    // the pieces' names as the device has them ("" before they are read, or on an older firmware)
 function showPieces() {                                                 // the selector's entries, and the name of the piece playing in the text field
   const sel = $("#piece"), at = +sel.value || 0;
-  sel.textContent = ""; for (let k = 0; k < table.npieces; k++) sel.append(new Option(`${k + 1}  ${pieceNames[k] || "Piece " + (k + 1)}`, k));
+  sel.textContent = ""; for (let k = 0; k < table.npieces; k++) sel.append(new Option(`${k + 1}  ${pieceNames[k] || "Patch " + (k + 1)}`, k));
   sel.value = at; $("#pname").value = pieceNames[at] || "";
 }
-$("#pname").title = "The piece's name, shown on the FM-1 too. Empty: its own name.";
+$("#pname").title = "The patch's name, shown on the FM-1 too. Empty: its own name.";
 $("#pname").onchange = async (e) => {                                   // renaming: the device keeps it (saved with the project)
   const k = +$("#piece").value, text = e.target.value.replace(/[^\x20-\x7E]/g, "").slice(0, 11);
-  try { const r = P.parse(await dev.ask(P.pieceName(k, text))); if (!r || r.cmd !== "name") throw new Error("This firmware cannot rename pieces: install the latest."); pieceNames[k] = r.name; status(`Piece ${k + 1} is now ${r.name}.`); }
+  try { const r = P.parse(await dev.ask(P.pieceName(k, text))); if (!r || r.cmd !== "name") throw new Error("This firmware cannot rename patches: install the latest."); pieceNames[k] = r.name; status(`Piece ${k + 1} is now ${r.name}.`); }
   catch (err) { status(err.message, true); }
   showPieces();
 };

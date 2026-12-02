@@ -11,8 +11,8 @@
  <h1>KHARAYO</h1>
  <div id="conn"><button id="connect" class="primary"></button><button id="sim" class="quiet">Try without a device</button></div>
  <div id="tools" hidden>
-  <select id="piece" title="Piece on the device" aria-label="Piece"></select>
-  <input id="pname" type="text" placeholder="piece name" size="12" aria-label="Piece name">
+  <select id="piece" title="Patch on the device" aria-label="Patch"></select>
+  <input id="pname" type="text" placeholder="patch name" size="12" aria-label="Patch name">
   <button id="save" class="quiet"></button><button id="loadb" class="quiet"></button><input id="load" type="file" accept=".json" hidden>
   <button id="mixt" class="quiet m" aria-expanded="false" title="Show the levels and mutes"></button><button id="undo" class="quiet" disabled></button><button id="redo" class="quiet" disabled></button>
   <button id="reset" class="quiet"></button>
@@ -21,7 +21,7 @@
   <button id="lbtn" class="quiet" title="Hear the FM-1 through this computer, over its USB audio. The browser asks to use a microphone: to it, the FM-1 is one."></button>
   <select id="lin" aria-label="Audio input" title="The audio input that is the FM-1" hidden></select>
   <span id="lctl" hidden><input id="lvol" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Listening volume">
-   <span id="meter" aria-hidden="true"><i></i><i></i></span><select id="rmode" aria-label="What Record saves" title="Master: the stereo mix. Stems: 11 files, each part dry on its own (pad, bells, bass, the six drum tracks). The FM-1 reconnects over USB when you change this."><option value="0">Master</option><option value="1">Stems</option></select><button id="rbtn" class="quiet"></button></span>
+   <span id="meter" aria-hidden="true"><i></i><i></i></span><select id="rmode" aria-label="What Record saves" title="Master: the stereo mix. Stems: 11 files, each part dry on its own (pad, lead, bass, the six drum tracks). The FM-1 reconnects over USB when you change this."><option value="0">Master</option><option value="1">Stems</option></select><button id="rbtn" class="quiet"></button></span>
  </div>
  <span id="status">Connect over USB (Chrome or Edge). The settings are read from the device.</span>
 </header>

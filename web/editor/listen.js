@@ -57,7 +57,7 @@ export function wavBlob(chunks, rate, meta, ch = [0, 1]) {
 // The stems (the FM-1's USB audio setting "USB audio" = Stems): 11 channels, each part dry on its own. A file each: the pad and the
 // bells in stereo, the bass and the six drum tracks in mono.
 export const STEM_CHANNELS = 11;
-export const STEMS = [["Pad", [0, 1]], ["Bells", [2, 3]], ["Bass", [4]], ...[1, 2, 3, 4, 5, 6].map((t) => [`T${t}`, [4 + t]])];
+export const STEMS = [["Pad", [0, 1]], ["Lead", [2, 3]], ["Bass", [4]], ...[1, 2, 3, 4, 5, 6].map((t) => [`T${t}`, [4 + t]])];
 // -> [{ name: "<base> - Pad.wav", blob }, ...]; tracks: six names ("Kick", or "" for a track with no machine: no file)
 export function stemFiles(chunks, rate, meta, base, tracks = []) {
   const got = chunks.length ? chunks[0].length : 0;

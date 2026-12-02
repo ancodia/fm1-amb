@@ -170,7 +170,7 @@ static void voice_name(int kind, int i, char *b)
     b[k] = 0;
 }
 
-/* the whole name, for the list on the screen and the editor's menu: "Kick", "Kick - Night Bus", "Metal 2 - Garden" (the track's number,
+/* the whole name, for the list on the screen and the editor's menu: "Kick", "Kick - PATCH5", "Metal 2 - PATCH1" (the track's number,
  * when the piece has more than one of the machine); a pad, bells or bass voice: its piece. max: the buffer's size (24 is enough) */
 #define VOICE_LABEL 24
 static void voice_label(int kind, int i, char *b, int max)

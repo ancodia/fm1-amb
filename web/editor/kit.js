@@ -78,7 +78,7 @@ export function euclid(k, n, rot) {
 }
 export const allMask = (n) => (1 << n) - 1;
 // a track's pattern as the device plays it now (before it varies): {len, hits, acc, custom}. `custom` (true/false) overrides: the
-// patterns drawn play when Drum mode is Custom or Hits is 0.
+// patterns drawn play when Drum mode is Fixed or Hits is 0.
 export const isCustom = (val) => val("Drum mode") === 1 || val("Hits") === 0;
 export function pattern(val, t, custom = isCustom(val)) {
   const n = val(`T${t} steps`), all = allMask(n);
@@ -101,43 +101,43 @@ export function lockStep(val, t, s, follow) {
 export function fromString(s) { let hits = 0, acc = 0; [...s].slice(0, 16).forEach((c, i) => { if (c === "x" || c === "X") hits |= 1 << i; if (c === "X") acc |= 1 << i; }); return { hits, acc, len: Math.min(s.length, 16) }; }
 
 // ---- the starting kits. Each track: the machine and what differs from its voice (and the track's level, place, sends), and
-// optionally a pattern: a string for the drawn one (x hit, X accent), `gen: [hits at Hits 100, turn]` for the generated one.
+// optionally a pattern: a string for the fixed one (x hit, X accent), `gen: [hits at Hits 100, turn]` for the generated one.
 const T = (machine, o = {}) => ({ machine, ...o });
 export const KITS = [
-  { name: "Soft pulse", blurb: "The original: a soft thump and two hats.", tracks: [
+  { name: "KIT1", blurb: "A soft thump and two hats.", tracks: [
     T(1, { level: 100, reverb: 10, echo: 0, pattern: "X...x...X...x...", gen: [5, 0], steps: 16 }),
     T(3, { level: 20, pan: 40, reverb: 20, echo: 8, chokes: 3, pattern: "..x...x...x.", gen: [7, 2], steps: 12 }),
     T(3, { decay: -1, level: 14, pan: -30, reverb: 20, echo: 8, pattern: "......x", gen: [3, 3], steps: 7 }),
     T(0), T(0), T(0)] },
-  { name: "Deep and dry", blurb: "A low, tight kick, a soft snare and a muted tom. Little reverb.", tracks: [
+  { name: "KIT2", blurb: "A low, tight kick, a soft snare and a muted tom. Little reverb.", tracks: [
     T(1, { pitch: 33, decay: 700, sweep: 30, "sweep t": 8, colour: 15, shape: 25, level: 100, reverb: 4, pattern: "X.......x.x.....", gen: [5, 0], steps: 16 }),
     T(3, { pitch: 66, decay: 40, colour: 40, shape: 70, level: 18, pan: 35, reverb: 6, chokes: 3, pattern: "..x...x...x...x.", gen: [7, 2], steps: 16 }),
     T(3, { decay: 180, level: 12, pan: -30, reverb: 8, pattern: ".......x........", gen: [3, 3], steps: 16 }),
     T(2, { pitch: 50, decay: 150, colour: 55, shape: 60, tone: 45, level: 45, reverb: 8, pattern: "....x.......x...", gen: [2, 4], steps: 16 }),
     T(5, { pitch: 45, follow: 1, decay: 320, sweep: 18, "sweep t": 20, colour: 20, shape: 0, level: 50, pan: 20, reverb: 10, pattern: "..............x.", gen: [1, 14], steps: 16 }),
     T(0)] },
-  { name: "Glass percussion", blurb: "Tuned, ringing hits that follow the chord. Lots of space.", tracks: [
+  { name: "KIT3", blurb: "Tuned, ringing hits that follow the chord. Lots of space.", tracks: [
     T(5, { pitch: 72, follow: 1, decay: 700, colour: 25, shape: 35, level: 55, reverb: 40, echo: 20, pattern: "x..x..x...x..", gen: [5, 0], steps: 13 }),
     T(4, { pitch: 84, decay: 900, colour: 45, shape: 55, level: 35, pan: 40, reverb: 45, echo: 25, pattern: ".x...x...x......", gen: [3, 1], steps: 16 }),
     T(4, { pitch: 96, decay: 120, colour: 30, shape: 80, level: 25, pan: -40, reverb: 30, echo: 15, pattern: "..x.....x..", gen: [4, 2], steps: 11 }),
     T(3, { pitch: 79, decay: 500, colour: 70, shape: 25, tone: 80, level: 14, pan: 25, reverb: 50, pattern: "x.......x.......", gen: [2, 0], steps: 16 }),
     T(5, { pitch: 79, follow: 1, decay: 1200, colour: 10, shape: 0, level: 40, reverb: 45, pattern: "........x.......", gen: [1, 8], steps: 16 }),
     T(0)] },
-  { name: "Tonal mallets", blurb: "Four pitched mallets on the chord, each on its own cycle, with a soft kick and a shaker.", tracks: [
+  { name: "KIT4", blurb: "Four pitched mallets on the chord, each on its own cycle, with a soft kick and a shaker.", tracks: [
     T(5, { pitch: 48, follow: 1, decay: 500, colour: 35, shape: 15, level: 60, pan: -30, reverb: 25, pattern: "x...x.....x.....", gen: [4, 0], steps: 16 }),
     T(5, { pitch: 55, follow: 1, decay: 420, colour: 35, shape: 15, level: 55, pan: -10, reverb: 25, pattern: "..x.....x...", gen: [3, 1], steps: 12 }),
     T(5, { pitch: 60, follow: 1, decay: 360, colour: 35, shape: 15, level: 55, pan: 10, reverb: 25, pattern: "x....x..x.", gen: [4, 2], steps: 10 }),
     T(5, { pitch: 67, follow: 1, decay: 300, colour: 35, shape: 15, level: 50, pan: 30, reverb: 25, pattern: "..x...x", gen: [3, 3], steps: 7 }),
     T(1, { pitch: 36, follow: 1, decay: 350, level: 50, reverb: 10, pattern: "X.......", gen: [1, 0], steps: 8 }),
     T(6, { decay: 60, colour: 20, shape: 0, tone: 80, level: 20, pan: 25, reverb: 15, pattern: "..x...x.", gen: [2, 2], steps: 8 })] },
-  { name: "Dusty clap", blurb: "A low kick, a layered clap, a hat, a shaker, a snare and a rim.", tracks: [
+  { name: "KIT5", blurb: "A low kick, a layered clap, a hat, a shaker, a snare and a rim.", tracks: [
     T(1, { pitch: 38, decay: 300, sweep: 18, colour: 40, shape: 30, level: 90, reverb: 8, pattern: "X.....x...x.....", gen: [5, 0], steps: 16 }),
     T(6, { decay: 220, colour: 45, shape: 70, tone: 55, level: 55, reverb: 30, echo: 12, pattern: "....x.......x...", gen: [2, 4], steps: 16 }),
     T(3, { decay: 50, level: 18, pan: 40, reverb: 15, pattern: "..x...x...x...x.", gen: [7, 2], steps: 16 }),
     T(6, { decay: 70, colour: 20, shape: 0, tone: 85, level: 22, pan: 30, reverb: 15, pattern: "x.x.x.x.x.x.x.xx", gen: [9, 0], steps: 16 }),
     T(2, { pitch: 55, decay: 120, colour: 50, shape: 70, level: 30, reverb: 20, pattern: ".......x.......x", gen: [2, 7], steps: 16 }),
     T(5, { pitch: 76, decay: 40, colour: 40, shape: 40, level: 30, pan: -25, reverb: 12, pattern: "..x....x........", gen: [2, 2], steps: 16 })] },
-  { name: "Minimal", blurb: "A thump and one hat. Nothing else.", tracks: [
+  { name: "KIT6", blurb: "A thump and one hat. Nothing else.", tracks: [
     T(1, { level: 100, reverb: 10, pattern: "X.......x.......", gen: [2, 0], steps: 16 }),
     T(3, { level: 20, pan: 40, reverb: 20, echo: 8, pattern: "..x...x...x...x.", gen: [4, 2], steps: 16 }),
     T(0), T(0), T(0), T(0)] },
@@ -174,7 +174,7 @@ export function renderKit(host, a) {
 
   // the mode
   const top = el("div", "kit-top"), tg = el("span", "tg");
-  const modeBtns = ["Generated", "Custom"].map((n, k) => { const b = el("button", "", n); b.type = "button";
+  const modeBtns = ["Generated", "Fixed"].map((n, k) => { const b = el("button", "", n); b.type = "button";
     b.onclick = () => { put("Drum mode", k); if (!k && val("Hits") === 0) put("Hits", 35); }; tg.append(b); return b; });
   const newB = el("button", "quiet", icon("dice", 14) + "New pattern");
   newB.type = "button"; newB.title = "Makes new patterns for every track that is on: steps, hits and turn drawn from its machine. Undo brings the old ones back. (The panel's SEL does this too.)";
@@ -182,12 +182,12 @@ export function renderKit(host, a) {
   const note = el("span", "kit-note");
   const copyB = el("button", "quiet", icon("load", 14) + "Copy generated into custom"), clearB = el("button", "quiet", icon("reset", 14) + "Clear custom");
   copyB.type = clearB.type = "button";
-  copyB.title = "Writes the rings you see into the drawn patterns, so you can change them. The device then plays them as drawn.";
-  clearB.title = "Empties every drawn pattern.";
+  copyB.title = "Writes the rings you see into the fixed patterns, so you can change them. The device then plays them as written.";
+  clearB.title = "Empties every fixed pattern.";
   copyB.onclick = copyGenerated;
   clearB.onclick = () => { put("Drum mode", 1); for (let t = 1; t <= NTRACKS; t++) writeMasks(t, 0, 0); };
   top.append(tg, newB, copyB, clearB, note); host.append(top);
-  if (a.regen) { const v = a.control({ n: "Drum vary", l: "Vary", f: "pct", h: "How much the generated patterns change bar by bar. 0 holds still." }, "--pulse"); v.classList.add("kit-vary"); host.append(v); }
+  if (a.regen) { const v = a.control({ n: "Drum mutate", l: "Mutate", f: "pct", h: "How much the generated patterns change bar by bar. 0 holds still." }, "--pulse"); v.classList.add("kit-vary"); host.append(v); }
   const modeDraw = () => { const c = isCustom(val); modeBtns.forEach((b, k) => b.setAttribute("aria-pressed", String(c === !!k)));
     note.textContent = c ? (val("Drum mode") === 1 ? "Playing the patterns you draw. Hits does nothing here." : "Hits is 0: playing the patterns you draw. Raise Hits for generated ones.") : "The device makes the rings from Hits and varies them as it plays. Click a step to draw your own."; };
   reg("Drum mode", modeDraw); reg("Hits", modeDraw);
@@ -205,7 +205,7 @@ export function renderKit(host, a) {
   for (let t = 1; t <= NTRACKS; t++) {
     const row = el("div", "kit-row"), head = el("button", "kit-head"), cs = [], steps = el("div", "kit-steps");
     head.type = "button"; head.onclick = () => { sel = t; drawSel(); soundCard(); };
-    const mute = el("button", "kit-mute"); mute.type = "button"; mute.title = "Mute this track (on the FM-1: hold EDIT and press its top-row key). Not saved with the piece.";
+    const mute = el("button", "kit-mute"); mute.type = "button"; mute.title = "Mute this track (on the FM-1: hold EDIT and press its top-row key). Not saved with the patch.";
     mute.onclick = () => put(`T${t} mute`, val(`T${t} mute`) ? 0 : 1);
     for (let s = 0; s < 16; s++) {
       const b = el("button", "kit-cell"); b.type = "button"; b.setAttribute("aria-label", `Track ${t} step ${s + 1}`);

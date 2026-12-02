@@ -31,12 +31,12 @@ volatile uint8_t en_drum_len[EN_NDRUM] = {16, 12, 7, 16, 16, 16};
     {"T" #n " hits hi", 0, 255, hhi}, {"T" #n " acc lo", 0, 255, alo}, {"T" #n " acc hi", 0, 255, ahi}, {"T" #n " steps", 1, 16, steps}, \
     {"T" #n " gen hits", 0, 16, ghits}, {"T" #n " gen turn", 0, 15, gturn}
 static const en_param_t PARAMS[P_NPARAMS] = {
-    {"Pad", 0, 100, 60},      {"Bells", 0, 100, 65},    {"Bass", 0, 100, 45},     {"Pulse", 0, 100, 40},
+    {"Pad", 0, 100, 60},      {"Lead", 0, 100, 65},    {"Bass", 0, 100, 45},     {"Drums", 0, 100, 40},
     {"Density", 0, 100, 40},  {"Evolve", 0, 100, 35},   {"Drift", 0, 100, 25},    {"Hits", 0, 100, 35},
     {"Echo", 0, 100, 45},     {"Echo time", 0, 5, 3},   {"Reverb", 0, 100, 65},   {"Size", 0, 100, 80},
-    {"Bright", 0, 100, 40},   {"Swell", 0, 100, 60},    {"Bell tone", 0, 100, 50}, {"Motion", 0, 100, 50},
+    {"Bright", 0, 100, 40},   {"Swell", 0, 100, 60},    {"Lead tone", 0, 100, 50}, {"Motion", 0, 100, 50},
     {"Tune", -50, 50, 0},     {"MIDI out", 0, 1, 1},    {"Tempo", 30, 200, 72},   {"Root", 0, 11, 2},
-    {"Mode", 0, EN_NMODES - 1, 1}, {"Bell oct", -2, 2, 0}, {"Pad tone", 0, 1, 0},
+    {"Mode", 0, EN_NMODES - 1, 1}, {"Lead oct", -2, 2, 0}, {"Pad tone", 0, 1, 0},
     {"Bass oct", -1, 2, 0},   {"Glide", 0, 100, 20},    {"Fifth", 0, 100, 35},
     {"Swing", 0, 100, 0},     {"Hats", 0, 100, 50},
     /* remote-only: the sound's own settings, each default the constant it replaced */
@@ -50,27 +50,27 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Wow", 0, 20, 3},
     {"Echo>plate", 0, 100, 35}, {"Echo ret", 0, 150, 75}, {"Plex ret", 0, 150, 30}, {"Plate ret", 0, 200, 130},
     {"Drive", 10, 150, 36},
-    {"Bell idx", 0, 100, 15}, {"Bell idx+", 10, 120, 65}, {"Bell fade", 10, 2000, 350}, {"Bell fade+", 0, 6000, 2600},
-    {"Bell ring", 10, 100, 42}, {"Bell tilt", -100, 200, 60}, {"Strike", 1, 100, 4}, {"Strike+", 0, 100, 56},
-    {"Bell 8ve", 0, 60, 8}, {"Humanize", 0, 1000, 260},
-    {"Loop1 pan", -100, 100, -60}, {"Loop2 pan", -100, 100, 35}, {"Loop3 pan", -100, 100, 70}, {"Loop4 pan", -100, 100, -25},
-    {"Loop1 reg", 36, 96, 72}, {"Loop2 reg", 36, 96, 67}, {"Loop3 reg", 36, 96, 79}, {"Loop4 reg", 36, 96, 62},
-    {"Loop1 idx", 20, 300, 100}, {"Loop2 idx", 20, 300, 55}, {"Loop3 idx", 20, 300, 150}, {"Loop4 idx", 20, 300, 80},
-    {"Loop1 dec", 20, 300, 100}, {"Loop2 dec", 20, 300, 135}, {"Loop3 dec", 20, 300, 75}, {"Loop4 dec", 20, 300, 160},
-    {"Loop1 rat", -2, 2, 0}, {"Loop2 rat", -2, 2, 0}, {"Loop3 rat", -2, 2, 1}, {"Loop4 rat", -2, 2, -1},
+    {"Lead idx", 0, 100, 15}, {"Lead idx+", 10, 120, 65}, {"Lead fade", 10, 2000, 350}, {"Lead fade+", 0, 6000, 2600},
+    {"Lead ring", 10, 100, 42}, {"Lead tilt", -100, 200, 60}, {"Strike", 1, 100, 4}, {"Strike+", 0, 100, 56},
+    {"Lead 8ve", 0, 60, 8}, {"Jitter", 0, 1000, 260},
+    {"Lane1 pan", -100, 100, -60}, {"Lane2 pan", -100, 100, 35}, {"Lane3 pan", -100, 100, 70}, {"Lane4 pan", -100, 100, -25},
+    {"Lane1 reg", 36, 96, 72}, {"Lane2 reg", 36, 96, 67}, {"Lane3 reg", 36, 96, 79}, {"Lane4 reg", 36, 96, 62},
+    {"Lane1 idx", 20, 300, 100}, {"Lane2 idx", 20, 300, 55}, {"Lane3 idx", 20, 300, 150}, {"Lane4 idx", 20, 300, 80},
+    {"Lane1 dec", 20, 300, 100}, {"Lane2 dec", 20, 300, 135}, {"Lane3 dec", 20, 300, 75}, {"Lane4 dec", 20, 300, 160},
+    {"Lane1 rat", -2, 2, 0}, {"Lane2 rat", -2, 2, 0}, {"Lane3 rat", -2, 2, 1}, {"Lane4 rat", -2, 2, -1},
     {"Ratio 1", 50, 800, 100}, {"Ratio 2", 50, 800, 200}, {"Ratio 3", 50, 800, 300}, {"Ratio 4", 50, 800, 350}, {"Ratio 5", 50, 800, 477},
     {"Pad rise", 10, 60, 40}, {"Pad hang", 40, 85, 55}, {"Pad fall", 60, 100, 90}, {"Pad breath", 10, 120, 40},
     {"Formant Q1", 10, 100, 45}, {"Formant Q2", 10, 100, 30}, {"Formant 2", 0, 100, 50}, {"Pad body", 0, 100, 45},
     {"Wave tri", 0, 200, 140}, {"Wave saw", 0, 200, 45}, {"Wave sine", 0, 200, 60},
-    {"Rhodes idx", 0, 40, 4}, {"Rhodes br", 0, 40, 10}, {"Rhodes sw", 0, 40, 10}, {"Rhodes 2nd", 0, 60, 12},
+    {"FM keys idx", 0, 40, 4}, {"FM keys br", 0, 40, 10}, {"FM keys sw", 0, 40, 10}, {"FM keys 2nd", 0, 60, 12},
     {"Pad cut", 200, 4000, 700}, {"Pad spread", 0, 100, 100}, {"Pad low", 36, 60, 48}, {"Pad high", 65, 90, 77},
     {"Kick lvl", 0, 200, 100}, {"Closed lvl", 0, 200, 20}, {"Open lvl", 0, 200, 14}, {"Hat metal", 0, 100, 50},
     {"Hat noise", 0, 100, 60},
-    {"Bass rest", 0, 100, 30}, {"Loop rest", 0, 100, 15}, {"Arc time", 5, 120, 35},
+    {"Bass skip", 0, 100, 30}, {"Lead skip", 0, 100, 15}, {"Period", 5, 120, 35},
     {"Move I", 0, 100, 40}, {"Move II", 0, 100, 20}, {"Move III", 0, 100, 10}, {"Move IV", 0, 100, 30},
     {"Move V", 0, 100, 30}, {"Move VI", 0, 100, 30}, {"Move VII", 0, 100, 4},
     {"Ctl chan", 1, 16, 16}, {"CC out", 0, 1, 1},
-    {"Mute pad", 0, 1, 0}, {"Mute bells", 0, 1, 0}, {"Mute bass", 0, 1, 0}, {"Mute pulse", 0, 1, 0},
+    {"Mute pad", 0, 1, 0}, {"Mute lead", 0, 1, 0}, {"Mute bass", 0, 1, 0}, {"Mute drums", 0, 1, 0},
     {"Drum mode", 0, 1, 0},
     /*  machine pitch follow decay sweep sweept colour shape tone level pan rev echo chokes note  hlo hhi alo ahi steps ghits gturn
      *  T1 the thump, T2 the closed hat (it chokes T3), T3 the open hat: what the Pulse layer always played; T4..T6 are off */
@@ -81,34 +81,34 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     TRK(5, 0, 64, 0, 250, 10, 12, 40, 40, 50, 50, 20, 20, 10, 0, 39, 0, 0, 0, 0, 16, 0, 0),
     TRK(6, 0, 72, 0, 120, 10, 12, 50, 50, 50, 50, -20, 20, 10, 0, 37, 0, 0, 0, 0, 16, 0, 0),
     {"Audio out", 0, 1, 0},
-    {"Drum vary", 0, 100, 35}, {"Drum seed", 0, 9999, 0},
+    {"Drum mutate", 0, 100, 35}, {"Drum seed", 0, 9999, 0},
     {"Fade in", 0, 32, 8},
     {"T1 mute", 0, 1, 0}, {"T2 mute", 0, 1, 0}, {"T3 mute", 0, 1, 0}, {"T4 mute", 0, 1, 0}, {"T5 mute", 0, 1, 0}, {"T6 mute", 0, 1, 0},
     {"USB audio", 0, 1, 0},
-    {"Clock in", 0, 1, 1}, {"Pad in", 0, 2, 1}, {"Bells in", 0, 2, 1}, {"Bass in", 0, 2, 1}, {"Drums in", 0, 1, 1},
+    {"Clock in", 0, 1, 1}, {"Pad in", 0, 2, 1}, {"Lead in", 0, 2, 1}, {"Bass in", 0, 2, 1}, {"Drums in", 0, 1, 1},
     {"Stutter", 0, 1, 0}, {"Stutter depth", 0, 100, 100}, {"Stutter rate", 0, 3, 0}, {"Stutter build", 0, 16, 6}, {"Stutter step", 0, 40, 12},
     {"Drum wait", -1, 32, -1}, {"Drum stagger", -1, 8, -1},
-    {"Stutter pad", 0, 1, 0}, {"Stutter bells", 0, 1, 0}, {"Stutter bass", 0, 1, 0}, {"Stutter drums", 0, 63, 63},
+    {"Stutter pad", 0, 1, 0}, {"Stutter lead", 0, 1, 0}, {"Stutter bass", 0, 1, 0}, {"Stutter drums", 0, 63, 63},
     {"Vowel from", 0, 5, 0}, {"Vowel to", 0, 5, 3}, {"Vibrato", 0, 40, 0}, {"Vib rate", -1, 100, -1},
     {"Bass wave", 0, 3, 0}, {"Bass cut", 0, 100, 100}, {"Bass res", 0, 100, 0}, {"Bass filt env", 0, 100, 0}, {"Bass drive", 0, 100, 0},
-    {"Bell op3 rat", 0, 100, 50}, {"Bell op3 lvl", 0, 100, 0}, {"Bell noise", 0, 100, 0},
+    {"Lead op3 rat", 0, 100, 50}, {"Lead op3 lvl", 0, 100, 0}, {"Lead noise", 0, 100, 0},
     {"T1 filter", -100, 100, 0}, {"T1 crush", 0, 100, 0}, {"T2 filter", -100, 100, 0}, {"T2 crush", 0, 100, 0}, {"T3 filter", -100, 100, 0}, {"T3 crush", 0, 100, 0},
     {"T4 filter", -100, 100, 0}, {"T4 crush", 0, 100, 0}, {"T5 filter", -100, 100, 0}, {"T5 crush", 0, 100, 0}, {"T6 filter", -100, 100, 0}, {"T6 crush", 0, 100, 0},
     {"Lock follow", 0, 1, 0}, {"Variety", 0, 100, 0}, {"Autoplay", 0, 1, 1},
     {"Bass mode", 0, 3, 0}, {"Bass rate", 0, 3, 1}, {"Bass shape", 0, 3, 0}, {"Bass range", 1, 3, 1}, {"Bass density", 0, 100, 50},
-    {"Bass gate", 5, 100, 60}, {"Bass gate var", 0, 100, 0}, {"Bass timing", 0, 40, 0}, {"Bass vel var", 0, 100, 0}, {"Bass wander", 0, 100, 0}, {"Backdrop", 0, 2, 0},
+    {"Bass gate", 5, 100, 60}, {"Bass gate var", 0, 100, 0}, {"Bass timing", 0, 40, 0}, {"Bass vel var", 0, 100, 0}, {"Bass walk", 0, 100, 0}, {"Visual", 0, 2, 0},
     {"Bass steps", 1, 16, 16}, {"Bass rotate", 0, 15, 0}, {"Bass accent", 0, 100, 8}, {"Bass leap", 0, 100, 50},
     {"Osc2 level", 0, 100, 0}, {"Osc2 shape", 0, 300, 200}, {"Osc2 oct", -2, 2, 1}, {"Osc detune", 0, 100, 7},
     {"Osc1 warp", 0, 100, 50}, {"Osc2 warp", 0, 100, 50},
-    {"Drum rest", 0, 100, 15},
-    {"Drop-outs", 0, 100, 0}, {"Drop length", 0, 4, 2}, {"Drop random", 0, 100, 0}, {"Drop layers", 0, 7, 7}, {"Drop drums", 0, 63, 63},
+    {"Drum skip", 0, 100, 15},
+    {"Dropout", 0, 100, 0}, {"Dropout length", 0, 4, 2}, {"Dropout random", 0, 100, 0}, {"Dropout layers", 0, 7, 7}, {"Dropout drums", 0, 63, 63},
     {"Auto stutter", 0, 1, 0}, {"Auto every", 1, 16, 4}, {"Auto chance", 0, 100, 100}, {"Auto length", 0, 5, 2}, {"Auto random", 0, 100, 0},
 };
 static const char *const MACHINE_NAME[DM_N] = {"Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"};
 const char *en_machine_name(int m) { return MACHINE_NAME[(unsigned)m < DM_N ? m : 0]; }
 const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 
-/* the pieces: eight recipes for the whole garden (the FM-1's PRESETS, the web app's cards). Tune and
+/* the pieces: eight recipes for the whole universe (the FM-1's PRESETS, the web app's cards). Tune and
  * MIDI out are taken from here by neither: they belong to the player, not the piece */
 /*                     Pad Bel Bas Pul  Den Evo Dri Hit  Ech ET Rev Siz  Bri Swe Ton Mot  Tun MI Tem Rt Md Oc  PT  BO Gli Fif  Swi Hat
  * (PT: the pad's colour, 0 Rhodes, 1 Voices; BO: the bass's octave) */
@@ -116,14 +116,14 @@ static const struct {
     const char *name;
     int8_t v[P_NRECIPE];
 } PIECES[EN_NPIECES] = {
-    {"Garden",       {60, 65, 45, 40, 40, 35, 25, 35, 45, 3, 65, 80, 40, 60, 50, 50, 0, 1, 72, 2, 1, 0, 0, 0, 20, 35, 0, 50}},
-    {"Departures",   {35, 75, 0, 0, 35, 30, 40, 0, 30, 3, 70, 85, 20, 55, 5, 40, 0, 1, 60, 1, 0, -1, 0, 0, 30, 25, 0, 40}},
-    {"Voices",       {85, 0, 25, 0, 30, 30, 50, 0, 20, 5, 80, 90, 67, 70, 30, 55, 0, 1, 56, 5, 5, 0, 1, -1, 45, 30, 0, 40}},
-    {"Afternoon",    {50, 65, 35, 25, 55, 45, 20, 30, 50, 2, 60, 75, 60, 50, 60, 55, 0, 1, 84, 7, 3, 0, 0, 0, 15, 40, 15, 65}},
-    {"Night Bus",    {45, 55, 55, 60, 45, 50, 15, 55, 55, 1, 55, 70, 35, 40, 75, 70, 0, 1, 96, 9, 5, 0, 0, 0, 10, 45, 30, 70}},
-    {"Shoreline",    {40, 60, 30, 0, 30, 40, 40, 0, 85, 4, 55, 95, 30, 80, 0, 85, 0, 1, 64, 4, 6, 0, 0, 0, 40, 20, 0, 30}},
-    {"Glass",        {35, 80, 30, 20, 60, 55, 25, 25, 45, 2, 65, 80, 55, 45, 90, 50, 0, 1, 76, 3, 7, 1, 0, 1, 10, 30, 10, 85}},
-    {"Tides",        {55, 60, 40, 35, 45, 75, 10, 40, 50, 3, 65, 85, 60, 60, 55, 95, 0, 1, 70, 10, 4, 0, 1, 0, 25, 55, 10, 50}},
+    {"PATCH1",       {60, 65, 45, 40, 40, 35, 25, 35, 45, 3, 65, 80, 40, 60, 50, 50, 0, 1, 72, 2, 1, 0, 0, 0, 20, 35, 0, 50}},
+    {"PATCH2",       {35, 75, 0, 0, 35, 30, 40, 0, 30, 3, 70, 85, 20, 55, 5, 40, 0, 1, 60, 1, 0, -1, 0, 0, 30, 25, 0, 40}},
+    {"PATCH3",       {85, 0, 25, 0, 30, 30, 50, 0, 20, 5, 80, 90, 67, 70, 30, 55, 0, 1, 56, 5, 5, 0, 1, -1, 45, 30, 0, 40}},
+    {"PATCH4",        {50, 65, 35, 25, 55, 45, 20, 30, 50, 2, 60, 75, 60, 50, 60, 55, 0, 1, 84, 7, 3, 0, 0, 0, 15, 40, 15, 65}},
+    {"PATCH5",       {45, 55, 55, 60, 45, 50, 15, 55, 55, 1, 55, 70, 35, 40, 75, 70, 0, 1, 96, 9, 5, 0, 0, 0, 10, 45, 30, 70}},
+    {"PATCH6",        {40, 60, 30, 0, 30, 40, 40, 0, 85, 4, 55, 95, 30, 80, 0, 85, 0, 1, 64, 4, 6, 0, 0, 0, 40, 20, 0, 30}},
+    {"PATCH7",        {35, 80, 30, 20, 60, 55, 25, 25, 45, 2, 65, 80, 55, 45, 90, 50, 0, 1, 76, 3, 7, 1, 0, 1, 10, 30, 10, 85}},
+    {"PATCH8",        {55, 60, 40, 35, 45, 75, 10, 40, 50, 3, 65, 85, 60, 60, 55, 95, 0, 1, 70, 10, 4, 0, 1, 0, 25, 55, 10, 50}},
 };
 
 /* each piece's drum kit: the editor's starting kits (kits.h, made from web/editor/kit.js by tools/gen_kits.mjs) */
@@ -211,7 +211,7 @@ void en_param_text(int i, int v, char *b)
     else if (i == P_STRATE)
         s = v == 3 ? "1/4" : v == 2 ? "1/3" : v == 1 ? "1/2" : "Auto";
     else if (i == P_PADIN || i == P_BELLIN || i == P_BASSIN)
-        s = v == 2 ? "Guide" : v ? "Play" : "Off";
+        s = v == 2 ? "Follow" : v ? "Play" : "Off";
     else if (i == P_DRUMIN)
         s = v ? "Play" : "Off";
     else if ((i == P_DWAIT || i == P_DSTAG) && v < 0)
@@ -243,17 +243,17 @@ void en_param_text(int i, int v, char *b)
     else if (i == P_STDRUMS && !(v & 63))
         s = "None";
     else if (i == P_PADTONE)
-        s = v ? "Voices" : "Rhodes";
+        s = v ? "Formant" : "FM keys";
     else if (i == P_MODE)
         s = EN_MODE_NAME[(unsigned)v < EN_NMODES ? v : 0];
     else if (i == P_ROOT)
         s = EN_NOTE_NAME[(unsigned)v < 12u ? v : 0];
     else if (i == P_DMODE)
-        s = v ? "Drawn" : "Generated";
+        s = v ? "Fixed" : "Generated";
     else if (i == P_ENTER && v == 0)
         s = "Off";
     else if (i == P_HITS && v == 0)
-        s = "Custom";                            /* the drawn patterns */
+        s = "Fixed";                             /* the drawn patterns */
     else if (i >= P_DTRK && i <= P_DEND && (i - P_DTRK) % DP_N == DP_MACH)
         s = en_machine_name(v);
     if (s) {
@@ -629,7 +629,7 @@ static uint32_t rnd(void)                       /* Marsaglia's xorshift (Xorshif
 }
 static float frand(void) { return (float)(rnd() >> 8) * (1.0f / 16777216.0f); }
 static int irand(int n) { return n > 0 ? (int)((rnd() >> 8) % (uint32_t)n) : 0; }
-/* the drums' own dice (xorshift as above): their living patterns do not stir the garden's, so a piece's loops and rests
+/* the drums' own dice (xorshift as above): their living patterns do not stir the universe's, so a piece's loops and rests
  * do not depend on how much the drums vary */
 static uint32_t drng = 0x2545F491u;
 static uint32_t drnd(void)
@@ -644,15 +644,15 @@ static float dfrand(void) { return (float)(drnd() >> 8) * (1.0f / 16777216.0f); 
 static int dirand(int n) { return n > 0 ? (int)((drnd() >> 8) % (uint32_t)n) : 0; }
 
 /* ---- notes in: a layer's MIDI channel (pad 1, bells 2, bass 3, drums 10) takes the layer over while notes come ----
- * own[l]: notes came in on the layer's channel lately (the layer's setting is Play or Guide); it goes back to the garden 4 s after the
- * last note ends. Play: the layer is a sound module (the garden's own notes stop, nothing it plays goes out). Guide: the notes steer
- * the garden (the pad's chord, the bells' notes, the bass's root), which plays on. The drums are by track (drum_own_left). */
+ * own[l]: notes came in on the layer's channel lately (the layer's setting is Play or Guide); it goes back to the universe 4 s after the
+ * last note ends. Play: the layer is a sound module (the universe's own notes stop, nothing it plays goes out). Guide: the notes steer
+ * the universe (the pad's chord, the bells' notes, the bass's root), which plays on. The drums are by track (drum_own_left). */
 static uint8_t own[4];
 static int32_t own_left[4], drum_own_left[6];
 static uint32_t held[3][4];                      /* the notes held on the pad's, bells' and bass's channels */
 static uint8_t from_midi;                        /* a note being played from MIDI in: it does not go out again */
 volatile uint8_t en_own;                         /* bit l: layer l is played or guided from MIDI in (the screen shows it) */
-#define OWN_MODE(l) (own[l] ? par[P_PADIN + (l)] : 0)    /* 0 the garden's, 1 played, 2 guided */
+#define OWN_MODE(l) (own[l] ? par[P_PADIN + (l)] : 0)    /* 0 the universe's, 1 played, 2 guided */
 #define OWN_PLAY(l) (OWN_MODE(l) == 1)
 #define OWN_GUIDE(l) (OWN_MODE(l) == 2)
 static int held_any(int l) { return (held[l][0] | held[l][1] | held[l][2] | held[l][3]) != 0u; }
@@ -689,7 +689,7 @@ static void midi(uint32_t st, uint32_t d1, uint32_t d2)
     if (from_midi && on)
         return;                                  /* what came in is not sent back */
     if (on && l >= 0 && l < 3 && OWN_PLAY(l))
-        return;                                  /* a layer played from MIDI in: the garden's notes are not */
+        return;                                  /* a layer played from MIDI in: the universe's notes are not */
     if (par[P_MIDI] && !(on && l >= 0 && layer_muted(l)))   /* a muted layer plays no new notes */
         en_midi_out(st, d1, d2);
 }
@@ -733,7 +733,7 @@ static void mods_step(uint32_t n)
 static float motion;                            /* 0..1: Motion */
 
 /* ---------------------------------------------------------------- pad --- */
-/* Breathing voices, as the sung tape loops of Music for Airports' "2/1": each voice swells in, hangs
+/* Breathing voices: each voice swells in, hangs
  * and fades on its own cycle (unequal lengths, set by Swell), taking its note of the chord as it
  * starts, so the chord forms and dissolves rather than sitting there. The timbre: two saws a few
  * cents apart through two formant band-passes, a vowel that Bright moves from "oo" through "ah" to
@@ -2812,7 +2812,7 @@ static void own_refresh(void)
     en_own = m;
 }
 
-static void own_release(int l)                   /* the layer goes back to the garden */
+static void own_release(int l)                   /* the layer goes back to the universe */
 {
     int i;
     own[l] = 0;
@@ -2913,7 +2913,7 @@ static void note_in(int ch, int note, int vel)
             int i;
             for (i = 0; i < EN_NPAD; i++)
                 if (!pad[i].pl && pad[i].t < br_hang)
-                    pad[i].t = br_hang;          /* the garden's own voices fall away */
+                    pad[i].t = br_hang;          /* the universe's own voices fall away */
         }
         own_refresh();
     }
@@ -2948,7 +2948,7 @@ static void note_in(int ch, int note, int vel)
     }
 }
 
-static void own_step(uint32_t n)                 /* a layer goes back to the garden when its notes have stopped for a while */
+static void own_step(uint32_t n)                 /* a layer goes back to the universe when its notes have stopped for a while */
 {
     int l, d;
     for (l = 0; l < 3; l++) {
@@ -3034,7 +3034,7 @@ static void drain(void)
                 }
             } else {
                 int l;
-                for (l = 0; l < 3; l++)          /* a stop: the layers go back to the garden */
+                for (l = 0; l < 3; l++)          /* a stop: the layers go back to the universe */
                     if (own[l])
                         own_release(l);
                 if (en_playing)
@@ -3068,7 +3068,7 @@ const int8_t *en_scope_buf(uint32_t *w) { *w = scope_w; return scope_buf; }
 void en_stems(int on) { stems_on = (uint8_t)(on != 0); stems_made = 0; }
 const int16_t *en_stems_out(void) { return stems_on && stems_made ? stem_out : 0; }
 
-/* the pad's bus: a 12 dB low-pass, darker than it sounds on paper (Brian Eno darkened everything: the
+/* the pad's bus: a 12 dB low-pass, darker than it sounds on paper (darkened on purpose: the
  * Synthi's filter below half, then tape). No chorus: a modulated delay against pure tones beats (on
  * the FM-1's speaker above all), and that read as pulsing. The width comes from the voices' places,
  * the echo's two heads and the plate. */
@@ -3129,7 +3129,7 @@ static void render_pad(uint32_t n)
                 float br;
                 pad_coefs(v, i);
                 br = breath(v->t);
-                tgt = br * v->peak * (v->pl ? 1.0f : pad_gain) * v->hf;     /* (a played note sounds when the garden rests too) */
+                tgt = br * v->peak * (v->pl ? 1.0f : pad_gain) * v->hf;     /* (a played note sounds when the universe rests too) */
                 /* the Rhodes blooms: more overtones as the breath swells (index in turns) */
                 idx = (rh_i0 + rh_ib * bright * 0.01f + rh_is * br) * (1.0f + 0.4f * arcm);
             }

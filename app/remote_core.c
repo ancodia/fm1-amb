@@ -46,7 +46,7 @@
 #define RC_LOCKS 64                      /* step locks one LOCKSET may carry */
 
 enum { RC_GLOBAL, RC_MACRO, RC_PAD, RC_BELLS, RC_BASS, RC_PULSE, RC_SPACE, RC_GEN, RC_GLITCH, RC_NGROUPS };
-static const char *const RC_GROUP_NAME[RC_NGROUPS] = {"Global", "Macro", "Pad", "Bells", "Bass", "Drums", "FX", "Gen", "Glitch"};
+static const char *const RC_GROUP_NAME[RC_NGROUPS] = {"Global", "Macro", "Pad", "Lead", "Bass", "Drums", "FX", "Gen", "Glitch"};
 
 /* a setting that is not part of a piece: the player's (the editor leaves it out of a piece's file) */
 static int rc_global(int p) { return p == P_TUNE || p == P_MIDI || p == P_CTLCH || p == P_CCOUT || p == P_AOUT || p == P_ENTER || p == P_USBAUDIO || p == P_AUTOPLAY || p == P_BACKDROP || (p >= P_CLKIN && p <= P_GLOBAL_END) || (p >= P_MPAD && p <= P_MPULSE) || (p >= P_DMUTE && p <= P_DMUTE_END); }

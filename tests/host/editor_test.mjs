@@ -133,11 +133,11 @@ check(TRACK_NOTE.every((v, i) => v === byName.get(`T${i + 1} note`).def), "the t
   check(dv.getInt16(44 + 4, true) === 32767 && dv.getInt16(44 + 6, true) === 32767 && dv.getInt16(44 + 10, true) === -32767 && dv.getInt16(44 + 2, true) === 16384, "the WAV samples, clipped");
   {   // a tagged recording: still a valid WAV (the audio first), with title and cover in tags after it
     const cover = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 1, 2, 3);
-    const t = new Uint8Array(await wavBlob([[Float32Array.of(0, 1, -1), Float32Array.of(0.5, 2, -2)]], 44100, { title: "Night Bus", artist: "KHARAYO", date: "2026-11-30", cover }).arrayBuffer()), tv = new DataView(t.buffer);
+    const t = new Uint8Array(await wavBlob([[Float32Array.of(0, 1, -1), Float32Array.of(0.5, 2, -2)]], 44100, { title: "PATCH5", artist: "KHARAYO", date: "2026-11-30", cover }).arrayBuffer()), tv = new DataView(t.buffer);
     const ids = []; for (let o = 12; o + 8 <= t.length;) { const n = tv.getUint32(o + 4, true); ids.push(String.fromCharCode(...t.slice(o, o + 4))); o += 8 + n + (n & 1); }
     check(tv.getUint32(4, true) === t.length - 8 && ids.join() === "fmt ,data,LIST,id3 ", "a tagged WAV: its RIFF size and chunk order (" + ids.join() + ")");
     const txt = new TextDecoder("latin1").decode(t);
-    check(txt.includes("INAM") && txt.includes("Night Bus") && txt.includes("TIT2") && txt.includes("APIC") && txt.includes("image/png") && txt.includes("ID3"), "a tagged WAV: title, ID3 and the cover");
+    check(txt.includes("INAM") && txt.includes("PATCH5") && txt.includes("TIT2") && txt.includes("APIC") && txt.includes("image/png") && txt.includes("ID3"), "a tagged WAV: title, ID3 and the cover");
     check(dv.getUint32(40, true) === 12 && tv.getUint32(40, true) === 12, "tags leave the audio as it was");
   }
   {   // stems: 11 channels, a file each; a channel picked into a mono or stereo WAV; fewer channels than 11: refused
@@ -147,11 +147,11 @@ check(TRACK_NOTE.every((v, i) => v === byName.get(`T${i + 1} note`).def), "the t
     check(mv.getUint16(22, true) === 1 && mv.getUint32(40, true) === 6 && mv.getInt16(44, true) === Math.round(0.2 * 32767), "a mono WAV of one channel");
     const st = new Uint8Array(await wavBlob([chunk], 44100, null, [2, 3]).arrayBuffer()), sv = new DataView(st.buffer);
     check(sv.getUint16(22, true) === 2 && sv.getInt16(44, true) === Math.round(0.1 * 32767) && sv.getInt16(46, true) === Math.round(0.15 * 32767), "a stereo WAV of channels 3 and 4 (the bells)");
-    const files = stemFiles([chunk], 44100, { title: "Night Bus", artist: "KHARAYO" }, "Night Bus", ["1 Kick", "", "3 Metal", "", "", ""]);
-    check(STEM_CHANNELS === 11 && STEMS.length === 9 && files.map((f) => f.name).join("|") === "Night Bus - Pad.wav|Night Bus - Bells.wav|Night Bus - Bass.wav|Night Bus - T1 1 Kick.wav|Night Bus - T3 3 Metal.wav",
-      "the stems' files: pad, bells, bass and the tracks that have a machine (" + files.map((f) => f.name).join("|") + ")");
+    const files = stemFiles([chunk], 44100, { title: "PATCH5", artist: "KHARAYO" }, "PATCH5", ["1 Kick", "", "3 Metal", "", "", ""]);
+    check(STEM_CHANNELS === 11 && STEMS.length === 9 && files.map((f) => f.name).join("|") === "PATCH5 - Pad.wav|PATCH5 - Lead.wav|PATCH5 - Bass.wav|PATCH5 - T1 1 Kick.wav|PATCH5 - T3 3 Metal.wav",
+      "the stems' files: pad, lead, bass and the tracks that have a machine (" + files.map((f) => f.name).join("|") + ")");
     const drum = new Uint8Array(await files[3].blob.arrayBuffer());
-    check(new DataView(drum.buffer).getUint16(22, true) === 1 && new TextDecoder("latin1").decode(drum).includes("Night Bus - T1 1 Kick"), "a drum stem is mono and tagged with its own title");
+    check(new DataView(drum.buffer).getUint16(22, true) === 1 && new TextDecoder("latin1").decode(drum).includes("PATCH5 - T1 1 Kick"), "a drum stem is mono and tagged with its own title");
     let refused = ""; try { stemFiles([[Float32Array.of(0), Float32Array.of(0)]], 44100, null, "x"); } catch (e) { refused = e.message; }
     check(/gave 2 audio channels; the stems need 11/.test(refused), "a browser that gives only two channels: refused, not saved wrong (" + refused + ")");
   }
@@ -212,9 +212,9 @@ check(TRACK_NOTE.every((v, i) => v === byName.get(`T${i + 1} note`).def), "the t
 }
 { // a piece's name
   const dv = new Sim(table), ask = async (f) => P.parse(await dv.ask(f));
-  check((await ask(P.pieceName(0))).name === "Garden", "NAME asks for a piece's name");
+  check((await ask(P.pieceName(0))).name === "PATCH1", "NAME asks for a piece's name");
   check((await ask(P.pieceName(0, "My one"))).name === "My one" && (await ask(P.pieceName(0))).name === "My one", "NAME sets it");
-  check((await ask(P.pieceName(0, ""))).name === "Garden", "an empty name is the piece's own");
+  check((await ask(P.pieceName(0, ""))).name === "PATCH1", "an empty name is the piece's own");
   check((await ask(P.pieceName(9))).code === 3 && (await ask(P.pieceName(1, "ABCDEFGHIJKL"))).code === 2, "a piece that is not there, a name that is too long: errors");
 }
 { // the player's own sounds: saved, listed first in the library, applied, renamed, deleted; a drum's go on any track

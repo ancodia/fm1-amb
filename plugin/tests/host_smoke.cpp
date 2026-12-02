@@ -76,7 +76,7 @@ int main(int argc, char **argv) {
     pp->get_value(pl, inf.id, &v); CHECK(v == 77);
     // a state of an older build (fewer settings) and of a newer one (more) still loads; the first settings are kept
     for (int cnt : {278, 300}) {
-        std::vector<int32_t> w = {0x31424D41, 0, cnt};
+        std::vector<int32_t> w = {0x5952484B, 0, cnt};
         for (int i = 0; i < cnt; i++) w.push_back(i == 0 ? 55 : 0);
         Buf o; o.d.assign((char *)w.data(), (char *)w.data() + w.size() * 4);
         clap_istream_t is2 = {&o, is.read};

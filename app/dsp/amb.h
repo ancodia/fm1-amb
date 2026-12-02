@@ -1,12 +1,11 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Charles Vestal */
-/* The instrument: a generative ambient garden. Four layers draw on one pool of notes (a scale:
+/* The instrument: a generative ambient universe. Four layers draw on one pool of notes (a scale:
  * the root plus up to eleven more pitch classes) and one chord that drifts slowly through it:
  *
- *   PAD     four breathing voices: each swells in, hangs and fades on its own cycle (unequal lengths,
- *           as the loops of Music for Airports), taking its note of the chord as it starts, so the
- *           chord forms and dissolves. Two colours, by piece: a filtered Rhodes (FM, blooming brighter
- *           as it swells) or Voices (saws through two formants, as "2/1"); then a soft low-pass and an
+ *   PAD     four breathing voices: each swells in, hangs and fades on its own cycle (unequal lengths), taking its note of the chord as it starts, so the
+ *           chord forms and dissolves. Two colours, by piece: a filtered FM keys sound (FM, blooming brighter
+ *           as it swells) or Formant (saws through two formants); then a soft low-pass and an
  *           ensemble chorus. The chord moves every DRIFT (20 s .. 5 min): voices on shared
  *           notes hold, the others breathe in anew.
  *   BELLS   soft two-operator FM bells played by four tape loops of unequal length (13, 17, 23, 29
@@ -93,7 +92,7 @@ enum {
     P_DMUTE_END = P_DMUTE + 5,
     P_USBAUDIO,                                       /* the USB audio input: 0 the stereo master, 1 the stems, one channel each (en_stems); global */
     P_CLKIN,                                          /* MIDI clock, start, stop and song position in: 0 ignored, 1 followed; global */
-    P_PADIN, P_BELLIN, P_BASSIN,                      /* a layer's notes in, on its MIDI out channel (1, 2, 3): 0 off, 1 played (the layer is a sound module), 2 guide (the notes steer the garden); global */
+    P_PADIN, P_BELLIN, P_BASSIN,                      /* a layer's notes in, on its MIDI out channel (1, 2, 3): 0 off, 1 played (the layer is a sound module), 2 guide (the notes steer the universe); global */
     P_DRUMIN,                                         /* the drum tracks' notes in (channel 10, a track's Note): 0 off, 1 played; global */
     P_STUTTER,                                        /* the stutter held (0/1): the player's, never saved; the panel's SEL + GLO sets it too */
     P_STDEPTH, P_STRATE, P_STBUILD, P_STSTEP,         /* the stutter's: how many tracks (%), the division (0 auto, 1 halves, 2 thirds, 3 quarters), steps to full, a repeat's velocity step (%); global */
@@ -138,7 +137,7 @@ void en_param_text(int i, int v, char *buf);   /* the value as the screen shows 
 void en_init(void);
 void en_set(int param, int value);
 void en_pool(uint32_t pool);                   /* the scale, relative to the root (bit 0 always set) */
-void en_play(int on);                          /* the garden grows / rests (the tails ring on) */
+void en_play(int on);                          /* the universe grows / rests (the tails ring on) */
 void en_next(void);                            /* the next chord: on the next bar (now while resting) */
 void en_freeze(int on);
 void en_seed(uint32_t s);                      /* stir some entropy into the generators */

@@ -43,7 +43,7 @@ class MainActivity : Activity() {
             val a = JSONArray(json)
             link.send(ByteArray(a.length()) { a.getInt(it).toByte() })
         }
-        @JavascriptInterface fun save(name: String, text: String) {      // "Save piece": the system's file picker
+        @JavascriptInterface fun save(name: String, text: String) {      // "Save patch": the system's file picker
             pendingSave = text
             runOnUiThread {
                 startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, name), SAVE)
@@ -99,7 +99,7 @@ class MainActivity : Activity() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.host != "appassets.androidplatform.net"
         }
         web.webChromeClient = object : WebChromeClient() {
-            override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {   // "Load piece"
+            override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {   // "Load patch"
                 chooser?.onReceiveValue(null); chooser = cb
                 startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), LOAD)
                 return true

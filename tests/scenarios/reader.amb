@@ -3,7 +3,7 @@
 wait 200
 listen
 wait 100
-said Song page: Tempo 72, Density 40, Evolve 35, Drift 39 seconds. Piece Garden, D Dorian, growing
+said Song page: Tempo 72, Density 40, Evolve 35, Drift 39 seconds. Patch PATCH1, D Dorian, running
 # (the garden follows, queued: the chord, how far to the next, the scale from the root up)
 listen
 where
@@ -11,7 +11,7 @@ said Scale D, E, F, G, A, B, C
 # a page settles before it is said
 tap ENV
 wait 300
-said Pad page: Level 60, Swell 60, Bright 40, Colour Rhodes
+said Pad page: Level 60, Swell 60, Bright 40, Type FM keys
 tap GLO
 wait 300
 said Setup page: Tune 0, Ctl ch 16, Speaker On, Lights On
@@ -37,7 +37,7 @@ said Song page
 spin K4 20
 wait 300
 said Drift 1 minute 8 seconds
-# HOME + SELECT: the tempo (the Garden's first knob says it)
+# HOME + SELECT: the tempo (the universe's first knob says it)
 press HOME
 turn SELECT 2 200
 release HOME
@@ -53,48 +53,48 @@ said ADDED C#
 tapkey b3
 said REMOVED C#
 tapkey w5
-said THE ROOT STAYS (SETUP)
+said THE KEY STAYS (SONG)
 # the encoders: the mode, the piece (with its key and tempo)
 turn ALGO 1
 said MODE Phrygian
 turn ALGO -1
 said MODE Dorian
 turn PRESET 1
-said PIECE Departures, C# Ionian, tempo 60
+said PATCH PATCH2, C# Ionian, tempo 60
 wait 300
 unsaid Level
 turn PRESET -1
-said PIECE Garden, D Dorian, tempo 74
+said PATCH PATCH1, D Dorian, tempo 74
 wait 300
 # the buttons' messages, said once
 tap REC
-said FREEZE ON
+said HOLD ON
 tap REC
-said FREEZE OFF
+said HOLD OFF
 tap PLAY
-said RESTING
+said STOPPED
 wait 300
-unsaid GROWING
+unsaid RUNNING
 tap PLAY
-said GROWING
+said RUNNING
 wait 300
-unsaid RESTING
+unsaid STOPPED
 tap OCT+
-said BELL OCTAVE +1
+said LEAD OCTAVE +1
 tap OCT-
-said BELL OCTAVE 0
+said LEAD OCTAVE 0
 tap EDIT
 said NEXT CHORD ON THE BAR
 # a help card: its button, then its lines
 press SAVE
 wait 1000
-said SAVE button. SAVES ALL EIGHT PIECES. KEEP HOLDING: CLEAR THE PIECE, THEN EDIT TO CONFIRM
+said SAVE button. SAVES ALL EIGHT PATCHES. KEEP HOLDING: CLEAR THE PATCH, THEN EDIT TO CONFIRM
 release SAVE
 tap SAVE
 said SAVED
 press REC
 wait 1000
-said REC button. FREEZE: THE CHORD HOLDS AND THE REVERB RINGS ON. AGAIN: THAW
+said REC button. HOLD: THE CHORD STAYS AND THE REVERB RINGS ON. AGAIN: RELEASE
 release REC
 wait 100
 # the chord moving by itself: queued (said after what is being said)
@@ -103,7 +103,7 @@ said Chord
 # held to the end, SAVE asks to clear the piece; another button says no
 press SAVE
 wait 1700
-said CLEAR PIECE? EDIT: YES
+said CLEAR PATCH? EDIT: YES
 release SAVE
 tap SAVE
 said NOT CLEARED
@@ -114,9 +114,9 @@ wait 20
 said Tempo EXT
 midi FC 00 00
 wait 300
-said RESTING
+said STOPPED
 wait 1000
 said Tempo 74
 # WHERE: everything again
 where
-said Song page: Tempo 74, Density 40, Evolve 35, Drift 1 minute 8 seconds. Piece Garden, D Dorian, resting
+said Song page: Tempo 74, Density 40, Evolve 35, Drift 1 minute 8 seconds. Patch PATCH1, D Dorian, stopped

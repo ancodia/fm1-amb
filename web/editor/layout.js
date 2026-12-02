@@ -40,15 +40,15 @@ export const FMT = {
   onoff: (v) => (v ? "On" : "Off"),
   bars: (v) => (v ? v + (v === 1 ? " bar" : " bars") : "Off"),
   barsz: (v) => v + (v === 1 ? " bar" : " bars"),
-  mask3: (v) => { const n = [0, 1, 2].filter((k) => v >> k & 1).length; return n === 3 ? "All" : n === 0 ? "None" : ["Pad", "Bells", "Bass"].filter((_, k) => v >> k & 1).join(", "); },
+  mask3: (v) => { const n = [0, 1, 2].filter((k) => v >> k & 1).length; return n === 3 ? "All" : n === 0 ? "None" : ["Pad", "Lead", "Bass"].filter((_, k) => v >> k & 1).join(", "); },
   mask6: (v) => { const n = [0, 1, 2, 3, 4, 5].filter((k) => v >> k & 1).length; return n === 6 ? "All" : n === 0 ? "None" : n + " of 6"; },
-  tone: (v) => (v ? "Voices" : "Rhodes"),
+  tone: (v) => (v ? "Formant" : "FM keys"),
   chan: (v) => "Ch " + v,
   semi60: (v) => (v - 60 > 0 ? "+" : "") + (v - 60) + " semitones",
   ratio4: (v) => "×" + n1(0.5 + v * 0.04, 2),
   bursts: (v) => (v > 66 ? "3 bursts" : v > 33 ? "2 bursts" : "1 burst"),
   chokes: (v) => (v ? "Track " + v : "Nothing"),
-  playin: (v) => ["Off", "Play", "Guide"][v] ?? v,
+  playin: (v) => ["Off", "Play", "Follow"][v] ?? v,
   drumin: (v) => (v ? "Play" : "Off"),
   tonefx: (v) => (v < 0 ? "Low-pass " + -v : v > 0 ? "High-pass " + v : "Off"),
   vowel: (v) => ["oo", "oh", "ah", "eh", "ee", "ih"][v] ?? v,
@@ -68,7 +68,7 @@ export const FMT = {
   steps: (v) => (v === 0 ? "At once" : v + (v === 1 ? " step" : " steps")),
 };
 // The settings whose choice is a short list, drawn as a select (not a slider): [fmt, values]
-export const CHOICE = { vowel: ["oo", "oh", "ah", "eh", "ee", "ih"], wave: ["Sine", "Triangle", "Saw", "Square"], strate: ["Auto", "1/2", "1/3", "1/4"], playin: ["Off", "Play", "Guide"], backdrop: ["Moving", "Still", "Off"], bmode: ["Drone", "Arp", "Pattern", "Pulse"], brate: ["1/4", "1/8", "1/8T", "1/16"], bshape: ["Up", "Down", "Up-down", "Random"], dlen: ["1/2 bar", "1 bar", "2 bars", "4 bars", "8 bars"], alen: ["1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars"], lkfollow: ["Steps", "Hits"], drumin: ["Off", "Play"], mode: MODES, root: NOTES, etime: ETIMES, chokes: ["None", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
+export const CHOICE = { vowel: ["oo", "oh", "ah", "eh", "ee", "ih"], wave: ["Sine", "Triangle", "Saw", "Square"], strate: ["Auto", "1/2", "1/3", "1/4"], playin: ["Off", "Play", "Follow"], backdrop: ["Moving", "Still", "Off"], bmode: ["Drone", "Arp", "Pattern", "Pulse"], brate: ["1/4", "1/8", "1/8T", "1/16"], bshape: ["Up", "Down", "Up-down", "Random"], dlen: ["1/2 bar", "1 bar", "2 bars", "4 bars", "8 bars"], alen: ["1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars"], lkfollow: ["Steps", "Hits"], drumin: ["Off", "Play"], mode: MODES, root: NOTES, etime: ETIMES, chokes: ["None", "Track 1", "Track 2", "Track 3", "Track 4", "Track 5", "Track 6"] };
 // "Auto" (follow Size) is the setting's lowest value
 export const AUTO = new Set(["Echo fb", "Plate dec"]);
 
@@ -81,38 +81,38 @@ export const KIT_NAMES = ["Drum mode", "Drum seed", ...[1, 2, 3, 4, 5, 6].map((t
 // c(name, label, fmt, help)
 const c = (n, l, f, h, o) => ({ n, l, f, h, o });
 export const LAYERS = [
-  { id: "song", name: "Song", icon: "song", blurb: "Key, tempo and how the piece unfolds.", cards: [
+  { id: "song", name: "Song", icon: "song", blurb: "Key, tempo and how the patch unfolds.", cards: [
     { t: "Key & Tempo", h: "", c: [
       c("Tempo", "Tempo", "bpm", "The speed of the drums and the delay timing."),
       c("Root", "Key", "root", "The home note of the scale."),
-      c("Mode", "Scale", "mode", "The notes the chords and bells choose from.")] },
-    { t: "Generative", h: "How busy and how changing the piece is.", c: [
+      c("Mode", "Scale", "mode", "The notes the chords and the lead choose from.")] },
+    { t: "Generative", h: "How busy and how changing the patch is.", c: [
       c("Density", "Density", "pct", "How many notes the generative parts play."),
       c("Evolve", "Evolve", "pct", "How often chords and patterns change."),
-      c("Drift", "Drift", "drift", "How slowly the piece wanders. Longer is calmer."),
+      c("Drift", "Drift", "drift", "How slowly the patch drifts. Longer is calmer."),
       c("Motion", "Motion", "pct", "How much the sounds move in the stereo field.")] },
-    { t: "Piece change", h: "How a new piece comes in. None of these are saved with a piece.", c: [
-      c("Fade in", "Fade in", "bars", "A new piece comes in over this many bars, the drums one track at a time. 0 is at once."),
-      c("Drum wait", "Drum wait", "barsz", "Bars of the new piece before the first drum track comes in. Auto follows Fade in.", { auto: "Auto" }),
+    { t: "Patch change", h: "How a new patch comes in. None of these are saved with a patch.", c: [
+      c("Fade in", "Fade in", "bars", "A new patch comes in over this many bars, the drums one track at a time. 0 is at once."),
+      c("Drum wait", "Drum wait", "barsz", "Bars of the new patch before the first drum track comes in. Auto follows Fade in.", { auto: "Auto" }),
       c("Drum stagger", "Stagger", "barsz", "Bars between one drum track coming in and the next. 0 brings them in together. Auto follows Fade in.", { auto: "Auto" })] },
     { t: "Chord weights", h: "How likely the chord is to move to each degree of the scale.", c:
       ["I", "II", "III", "IV", "V", "VI", "VII"].map((r) => c("Move " + r, r, "x10", "")) , bars: true },
     { t: "Rest chance", h: "How often a part sits a chord out.", c: [
-      c("Drum rest", "Drums", "pct", "The chance, each bar and with Evolve, that the drums sit out a few bars. 15 is as it always was."),
-      c("Bass rest", "Bass", "pct", "The chance the bass skips a chord."),
-      c("Loop rest", "Bells", "pct", "The chance a bell loop skips a note."),
-      c("Arc time", "Swell cycle", "sec", "How long the long swell of the piece takes to turn, in seconds.")] },
-    { t: "Drop-outs", h: "Now and then a part drops out for a while and comes back, the way a player would. Never more than half of the chosen parts at once.", c: [
-      c("Drop-outs", "Chance", "pct", "The chance, each bar, that one of the chosen parts drops out. 0 is off."),
-      c("Drop length", "Length", "dlen", "How long it is gone.", { choice: true }),
-      c("Drop random", "Random", "pct", "0 starts on the bar line and lasts the length. More varies the length and starts on a later beat."),
-      c("Drop layers", "Layers", "mask3", "Which of the pad, bells and bass can drop out.", { mask: 3 }),
-      c("Drop drums", "Drum tracks", "mask6", "Which of the six drum tracks can drop out.", { mask: true })] },
+      c("Drum skip", "Drums", "pct", "The chance, each bar and with Evolve, that the drums sit out a few bars. 15 is as it always was."),
+      c("Bass skip", "Bass", "pct", "The chance the bass skips a chord."),
+      c("Lead skip", "Lead", "pct", "The chance a lead lane skips a note."),
+      c("Period", "Period", "sec", "How long the long swell of the patch takes to turn, in seconds.")] },
+    { t: "Dropout", h: "Now and then a part drops out for a while and comes back, the way a player would. Never more than half of the chosen parts at once.", c: [
+      c("Dropout", "Chance", "pct", "The chance, each bar, that one of the chosen parts drops out. 0 is off."),
+      c("Dropout length", "Length", "dlen", "How long it is gone.", { choice: true }),
+      c("Dropout random", "Random", "pct", "0 starts on the bar line and lasts the length. More varies the length and starts on a later beat."),
+      c("Dropout layers", "Layers", "mask3", "Which of the pad, lead and bass can drop out.", { mask: 3 }),
+      c("Dropout drums", "Drum tracks", "mask6", "Which of the six drum tracks can drop out.", { mask: true })] },
   ] },
   { id: "pad", name: "Pad", icon: "pad", blurb: "The slow chords.", cards: [
     { t: "Sound", h: "", voice: 0, c: [
       c("Pad", "Level", "raw", ""),
-      c("Pad tone", "Type", "tone", "Voices is a choir. Rhodes is an electric piano.", { toggle: true }),
+      c("Pad tone", "Type", "tone", "Formant is a vocal pad. FM keys is an electric-piano sound.", { toggle: true }),
       c("Bright", "Brightness", "raw", "Opens the filter."),
       c("Swell", "Swell", "raw", "How long each chord takes to swell up.")] },
     { t: "Envelope", h: "Each chord breathes in and out.", env: true, c: [
@@ -120,7 +120,7 @@ export const LAYERS = [
       c("Pad rise", "Attack", "pct", "How far through the breath it is fully up."),
       c("Pad hang", "Hold", "pct", "Where it starts to fall."),
       c("Pad fall", "Release", "pct", "Where it has fully faded.")] },
-    { t: "Choir", h: "Used when the type is Voices.", only: "voices", c: [
+    { t: "Formant", h: "Used when the type is Formant.", only: "voices", c: [
       c("Wave tri", "Triangle", "pct", ""),
       c("Wave saw", "Saw", "pct", ""),
       c("Wave sine", "Sine", "pct", ""),
@@ -128,47 +128,47 @@ export const LAYERS = [
       c("Formant Q2", "Formant 2 Q", "x100", "How sharply the second vowel is picked out."),
       c("Formant 2", "Formant 2 mix", "pct", "How much of the second vowel is mixed in."),
       c("Pad body", "Body", "pct", "Low weight in the voices.")] },
-    { t: "E-piano", h: "Used when the type is Rhodes.", only: "rhodes", c: [
-      c("Rhodes idx", "FM index", "x100", "The bark of the keys at rest."),
-      c("Rhodes br", "Index ← Bright", "x100", "How much Brightness adds bark."),
-      c("Rhodes sw", "Index ← Swell", "x100", "How much bark comes with each breath."),
-      c("Rhodes 2nd", "2nd harmonic", "pct", "A higher tone that adds sparkle.")] },
+    { t: "FM keys", h: "Used when the type is FM keys.", only: "rhodes", c: [
+      c("FM keys idx", "FM index", "x100", "The bark of the keys at rest."),
+      c("FM keys br", "Index ← Bright", "x100", "How much Brightness adds bark."),
+      c("FM keys sw", "Index ← Swell", "x100", "How much bark comes with each breath."),
+      c("FM keys 2nd", "2nd harmonic", "pct", "A higher tone that adds sparkle.")] },
     { t: "Filter & Width", h: "", c: [
       c("Pad cut", "Cutoff", "hz", "Lower is darker."),
       c("Pad spread", "Width", "pct", "How far the four voices spread left and right.")] },
     { t: "Range", h: "", c: [
       c("Pad low", "Low note", "note", ""),
       c("Pad high", "High note", "note", "")] },
-    { t: "Vowels", h: "Used when the type is Voices. The colour knob sweeps from one vowel to the other, through the ones between.", only: "voices", c: [
+    { t: "Vowels", h: "Used when the type is Formant. The type knob sweeps from one vowel to the other, through the ones between.", only: "voices", c: [
       c("Vowel from", "Vowel from", "vowel", "The vowel at the dark end of the colour sweep.", { choice: true }),
       c("Vowel to", "Vowel to", "vowel", "The vowel at the bright end.", { choice: true }),
       c("Vibrato", "Vibrato", "raw", "How far the pitch wavers, in cents. 0 is steady."),
       c("Vib rate", "Vib rate", "hz10", "How fast it wavers. Auto gives each voice its own rate.", { auto: "Auto" })] },
   ] },
-  { id: "bells", name: "Bells", icon: "bells", blurb: "Notes that ring and fade.", cards: [
+  { id: "bells", name: "Lead", icon: "bells", blurb: "Notes that ring and fade (the lead).", cards: [
     { t: "Sound", h: "", voice: 1, c: [
-      c("Bells", "Level", "raw", ""),
-      c("Bell tone", "Damping", "raw", "Low is glassy and bright. High is soft and round."),
-      c("Bell oct", "Octave", "oct", "")] },
-    { t: "Strike", h: "How the bell is hit.", c: [
-      c("Bell idx", "FM index", "x100", "Brightness once the bell has settled."),
-      c("Bell idx+", "Strike index", "x10", "Extra brightness in the first moment."),
-      c("Bell fade", "Index decay", "ms", "The shortest time the extra brightness takes to fade."),
-      c("Bell fade+", "Index decay +", "ms", "More fade time, added for soft bells."),
-      c("Strike", "Attack", "strike", "The speed of the hit on a sharp bell."),
-      c("Strike+", "Attack +", "strike", "Extra attack time on soft bells.")] },
+      c("Lead", "Level", "raw", ""),
+      c("Lead tone", "Damping", "raw", "Low is glassy and bright. High is soft and round."),
+      c("Lead oct", "Octave", "oct", "")] },
+    { t: "Strike", h: "How the note is struck.", c: [
+      c("Lead idx", "FM index", "x100", "Brightness once the note has settled."),
+      c("Lead idx+", "Strk idx", "x10", "Extra brightness in the first moment."),
+      c("Lead fade", "Index decay", "ms", "The shortest time the extra brightness takes to fade."),
+      c("Lead fade+", "Index decay +", "ms", "More fade time, added for soft notes."),
+      c("Strike", "Attack", "strike", "The speed of the hit on a sharp note."),
+      c("Strike+", "Attack +", "strike", "Extra attack time on soft notes.")] },
     { t: "Decay", h: "", c: [
-      c("Bell ring", "Decay", "s10", "How long a middle bell rings."),
-      c("Bell tilt", "Decay tilt", "tilt", "Higher bells ring shorter with more tilt.")] },
-    { t: "Humanize", h: "", c: [
-      c("Bell 8ve", "Octave chance", "pct", "The chance a bell is joined by one an octave up."),
-      c("Humanize", "Timing", "human", "How late a bell may land.")] },
-    { t: "Op 3", h: "A third operator bends the bell's modulator, and a burst of noise can sit on the strike.", c: [
-      c("Bell op3 rat", "Op 3 ratio", "ratio4", "How fast the third operator runs against the modulator."),
-      c("Bell op3 lvl", "Op 3 level", "pct", "How far it bends the bell. 0 is off."),
-      c("Bell noise", "Strike noise", "pct", "A few milliseconds of noise on the strike. 0 is off.")] },
-    { t: "Loops", h: "Four loops of different lengths, each with its own place and tone.", loops: true, c: [] },
-    { t: "FM ratios", h: "The five ratios the bells choose between. 1.00 is plain; others are metallic or hollow.", c:
+      c("Lead ring", "Decay", "s10", "How long a middle note rings."),
+      c("Lead tilt", "Decay tilt", "tilt", "Higher notes ring shorter with more tilt.")] },
+    { t: "Jitter", h: "", c: [
+      c("Lead 8ve", "Octave chance", "pct", "The chance a note is joined by one an octave up."),
+      c("Jitter", "Timing", "human", "How late a note may land.")] },
+    { t: "Op 3", h: "A third operator bends the lead's modulator, and a burst of noise can sit on the strike.", c: [
+      c("Lead op3 rat", "Op 3 ratio", "ratio4", "How fast the third operator runs against the modulator."),
+      c("Lead op3 lvl", "Op 3 level", "pct", "How far it bends the note. 0 is off."),
+      c("Lead noise", "Strike noise", "pct", "A few milliseconds of noise on the strike. 0 is off.")] },
+    { t: "Lanes", h: "Four lanes of different lengths, each with its own place and tone.", loops: true, c: [] },
+    { t: "FM ratios", h: "The five ratios the lead chooses between. 1.00 is plain; others are metallic or hollow.", c:
       [1, 2, 3, 4, 5].map((i) => c("Ratio " + i, "Ratio " + i, "ratio", "")) },
   ] },
   { id: "bass", name: "Bass", icon: "bass", blurb: "The low note under each chord.", cards: [
@@ -194,7 +194,7 @@ export const LAYERS = [
     { t: "Bass feel", h: "Makes the sequenced bass less exact.", c: [
       c("Bass timing", "Timing", "ms", "Each note lands up to this late, at random."),
       c("Bass vel var", "Velocity", "pct", "Each note's level varies by up to this much."),
-      c("Bass wander", "Wander", "pct", "The chance a note strays: dropped, an octave off, or a neighbour in the scale.")] },
+      c("Bass walk", "Walk", "pct", "The chance a note strays: dropped, an octave off, or a neighbour in the scale.")] },
     { t: "Osc 1", h: "The main tone, with an octave below and above it.", scope: "osc1", c: [
       c("Bass wave", "Wave", "wave", "The shape of the main tone: sine, triangle, saw or square.", { choice: true }),
       c("Bass sine", "Level", "pct", "How loud the main tone is, whatever its wave."),
@@ -219,9 +219,9 @@ export const LAYERS = [
   ] },
   { id: "pulse", name: "Drums", icon: "pulse", blurb: "Six drum tracks.", cards: [
     { t: "Groove", h: "", c: [
-      c("Pulse", "Level", "raw", ""),
+      c("Drums", "Level", "raw", ""),
       c("Hits", "Hits", "raw", "How full the generated patterns are. 0 plays the patterns you draw."),
-      c("Drum vary", "Variation", "pct", "How much the generated patterns change bar by bar. 0 holds still."),
+      c("Drum mutate", "Mutate", "pct", "How much the generated patterns change bar by bar. 0 holds still."),
       c("Swing", "Swing", "swing", "How late the off-beats land."),
       c("Hats", "Hat tone", "raw", "Hat brightness and length, on tracks set to follow it."),
       c("Hat choke", "Choke", "ms", "How fast a hit cuts the track it chokes.")] },
@@ -255,15 +255,15 @@ export const LAYERS = [
       c("Plex ret", "Return", "pct", "")] },
     { t: "Output", h: "", c: [c("Drive", "Drive", "x100", "Gentle saturation on the way out.")] },
   ] },
-  { id: "glitch", name: "Glitch", icon: "glitch", blurb: "Effects that chop and mangle the sound.", cards: [
+  { id: "glitch", name: "Stutter", icon: "glitch", blurb: "Effects that chop and mangle the sound.", cards: [
     { t: "Stutter", h: "Repeats the drum hits inside a step while held. SEL + GLO on the panel does the same.", hold: "Stutter", c: [
       c("Stutter depth", "Depth", "pct", "How many of the drum tracks stutter."),
       c("Stutter rate", "Rate", "strate", "How finely a hit is split. Auto goes finer the longer it is held."),
-      c("Stutter build", "Build-up", "steps", "Steps to reach full depth."),
-      c("Stutter step", "Velocity step", "pct", "How much louder or softer each repeat is.")] },
-    { t: "Stutter on", h: "Which parts the stutter takes. The bells re-strike their last note, the bass and the pad are chopped open and shut, the drum tracks repeat their hits.", cont: true, c: [
+      c("Stutter build", "Build", "steps", "Steps to reach full depth."),
+      c("Stutter step", "Vel step", "pct", "How much louder or softer each repeat is.")] },
+    { t: "Stutter on", h: "Which parts the stutter takes. The lead re-strikes its last note, the bass and the pad are chopped open and shut, the drum tracks repeat their hits.", cont: true, c: [
       c("Stutter pad", "Pad", "onoff", "", { toggle: true }),
-      c("Stutter bells", "Bells", "onoff", "", { toggle: true }),
+      c("Stutter lead", "Lead", "onoff", "", { toggle: true }),
       c("Stutter bass", "Bass", "onoff", "", { toggle: true }),
       c("Stutter drums", "Drum tracks", "mask6", "Which of the six drum tracks stutter.", { mask: true })] },
     { t: "Auto stutter", h: "The stutter by itself: each period it may come, ending on the bar line like a fill into the downbeat.", c: [
@@ -279,29 +279,29 @@ export const LAYERS = [
       c("MIDI out", "MIDI out", "onoff", "Sends the generated notes out over MIDI.", { toggle: true }),
       c("Ctl chan", "Control ch", "chan", "The MIDI channel the editor and your DAW use to change settings."),
       c("CC out", "CC out", "onoff", "Sends panel changes out so the editor and DAW lanes follow.", { toggle: true })] },
-    { t: "MIDI in", h: "Each part listens on the channel it sends on: pad 1, bells 2, bass 3, drums 10. The first note takes a part over; it goes back to its own playing a few seconds after the notes stop.", c: [
+    { t: "MIDI in", h: "Each part listens on the channel it sends on: pad 1, lead 2, bass 3, drums 10. The first note takes a part over; it goes back to its own playing a few seconds after the notes stop.", c: [
       c("Clock in", "Clock in", "onoff", "Follows MIDI clock: tempo, start, stop and song position.", { toggle: true }),
-      c("Pad in", "Pad in", "playin", "Play: the pad plays your notes. Guide: held notes are the chord. Off: ignored."),
-      c("Bells in", "Bells in", "playin", "Play: each note strikes a bell. Guide: held notes are the notes the bells choose from. Off: ignored."),
-      c("Bass in", "Bass in", "playin", "Play: the bass plays your notes. Guide: your note is its root. Off: ignored."),
+      c("Pad in", "Pad in", "playin", "Play: the pad plays your notes. Follow: held notes are the chord. Off: ignored."),
+      c("Lead in", "Lead in", "playin", "Play: each note strikes the lead. Follow: held notes are the notes the lead chooses from. Off: ignored."),
+      c("Bass in", "Bass in", "playin", "Play: the bass plays your notes. Follow: your note is its root. Off: ignored."),
       c("Drums in", "Drums in", "drumin", "Play: a note matching a track's Note plays that track at your velocity. Off: ignored.")] },
     { t: "Start-up & screen", h: "", c: [
       c("Autoplay", "Autoplay", "onoff", "Starts playing when the FM-1 is switched on. Off waits for PLAY.", { toggle: true }),
-      c("Backdrop", "Backdrop", "backdrop", "The mandala behind the screen, here and on the FM-1. Moving drifts slowly; Still holds one picture (nothing redraws while idle); Off is a plain background.", { choice: true })] },
+      c("Visual", "Visual", "backdrop", "The mandala behind the screen, here and on the FM-1. Moving drifts slowly; Still holds one picture (nothing redraws while idle); Off is a plain background.", { choice: true })] },
     { t: "Audio out", h: "The sound always goes over USB-C as a USB audio input.", c: [
       c("Audio out", "Output", "onoff", "USB only turns the speaker and headphones off while a computer is connected. Unplugged, the speaker plays again.", { toggle: true, names: ["Speaker + USB", "USB only"] }),
-      c("USB audio", "USB audio", "onoff", "Stereo is the mix. Stems is 11 dry channels: pad, bells, bass and the six drum tracks. The FM-1 reconnects over USB when this changes.", { toggle: true, names: ["Stereo", "Stems (11 ch)"] })] },
+      c("USB audio", "USB audio", "onoff", "Stereo is the mix. Stems is 11 dry channels: pad, lead, bass and the six drum tracks. The FM-1 reconnects over USB when this changes.", { toggle: true, names: ["Stereo", "Stems (11 ch)"] })] },
   ] },
 ];
 
 // The per-loop table (Bells): rows of settings, one column per loop
 export const LOOPS = [
-  ["Loop{n} pan", "Pan", "pan"], ["Loop{n} reg", "Pitch", "note"], ["Loop{n} idx", "FM index", "x100"],
-  ["Loop{n} dec", "Decay", "x100"], ["Loop{n} rat", "Ratio shift", "shift"],
+  ["Lane{n} pan", "Pan", "pan"], ["Lane{n} reg", "Pitch", "note"], ["Lane{n} idx", "FM index", "x100"],
+  ["Lane{n} dec", "Decay", "x100"], ["Lane{n} rat", "Ratio shift", "shift"],
 ];
 
-export const MUTES = [["Mute pad", "Pad", "pad"], ["Mute bells", "Bells", "bells"], ["Mute bass", "Bass", "bass"], ["Mute pulse", "Drums", "pulse"]];
-export const LEVELS = ["Pad", "Bells", "Bass", "Pulse"];
+export const MUTES = [["Mute pad", "Pad", "pad"], ["Mute lead", "Lead", "bells"], ["Mute bass", "Bass", "bass"], ["Mute drums", "Drums", "pulse"]];
+export const LEVELS = ["Pad", "Lead", "Bass", "Drums"];
 
 // Every name the layout places (cards' controls and the loop table's)
 export function placed() {

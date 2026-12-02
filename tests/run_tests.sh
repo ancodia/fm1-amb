@@ -45,7 +45,7 @@ fi
 for s in tests/scenarios/*.amb; do
     n=$(basename "$s" .amb)
     mkdir -p "$B/scenarios/$n"
-    run "scenario-$n" $B/host/amb_host "$s" "$B/scenarios/$n"
+    run "scenario-$n" $B/host/kharayo_host "$s" "$B/scenarios/$n"
 done
 run stems $PY tests/host/stems_check.py $B/scenarios/stems
 [ $FAIL -eq 0 ] && echo "all tests passed" || echo "TESTS FAILED"

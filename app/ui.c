@@ -4,7 +4,7 @@
  * simulator includes it too.
  *
  *   keys           the scale: each key adds or removes its note from the pool (the root stays)
- *   PLAY           the garden grows / rests        ARP   the next chord, now
+ *   PLAY           the universe grows / rests        ARP   the next chord, now
  *   REC            FREEZE: the chord holds, the reverb rings on    OCT- / OCT+   the bells' octave
  *   ENV            the pad's colour: Rhodes / Voices (lit: Voices), kept with the piece
  *   SELECT tempo   ALGORITHM mode (loads a pool)   PRESETS the piece (Root is on the Setup page)
@@ -17,14 +17,14 @@
 #include "menu.gen.h"                      /* MENU_NGEN: the pages made from the editor's cards (tools/gen_menu.mjs) */
 /* the pages: the panel's own (a button each for the layers; the rest under them), then the ones made from the editor's cards, so a
  * sound's every setting can be set here. SELECT moves along a level, SEL goes into a page's menu, SEL twice goes back up. */
-enum { V_GARDEN, V_PAD, V_PAD2, V_BELLS, V_BELLS2, V_BASS, V_BASS2, V_PULSE, V_KIT, V_DRUM, V_SPACE, V_SETUP,
+enum { V_UNIVERSE, V_PAD, V_PAD2, V_BELLS, V_BELLS2, V_BASS, V_BASS2, V_DRUMS, V_KIT, V_DRUM, V_FX, V_SETUP,
        V_DSND1, V_DSND2, V_DMIX, V_DFX,         /* under Drum: the track's sound (what its machine has), its mix, and its tone, crush and stutter */
        V_STEP, V_STEP2, V_STEP3,                /* while a step key is held on the Kit pages: that step's own sound (not in the tree: parent -2) */
        V_NHAND, NVIEWS = V_NHAND + MENU_NGEN };
-static const char *const VIEW_NAME[V_NHAND] = {"Song", "Pad", "Pad voice", "Bells", "Bell voice", "Bass", "Bass voice", "Drums", "Kit", "Pattern",
+static const char *const VIEW_NAME[V_NHAND] = {"Song", "Pad", "Pad voice", "Lead", "Lead voice", "Bass", "Bass voice", "Drums", "Kit", "Pattern",
                                                "FX", "Setup", "Sound", "Sound 2", "Mix", "Track FX", "Step", "Step 2", "Step 3"};
 /* each page's parent page (-1: a top level one) */
-static const int8_t VIEW_PARENT[V_NHAND] = {-1, -1, V_PAD, -1, V_BELLS, -1, V_BASS, -1, V_PULSE, V_KIT, -1, -1, V_DRUM, V_DRUM, V_DRUM, V_DRUM, -2, -2, -2};
+static const int8_t VIEW_PARENT[V_NHAND] = {-1, -1, V_PAD, -1, V_BELLS, -1, V_BASS, -1, V_DRUMS, V_KIT, -1, -1, V_DRUM, V_DRUM, V_DRUM, V_DRUM, -2, -2, -2};
 /* a layer's first page has its button; the others (VB_NONE) are reached through the menu (SEL), SELECT, or SEL and OCT+ / OCT- */
 #define VB_NONE 0xFFu
 static const uint8_t VIEW_BTN[V_NHAND] = {B_HOME, B_ENV, VB_NONE, B_ARP, VB_NONE, B_LFO, VB_NONE, B_SEQ, VB_NONE, VB_NONE, B_FX, B_GLO,
@@ -74,13 +74,13 @@ static const uint16_t VIEW_KNOB[V_NHAND][4] = {
 #include "menu.gen.h"
 static const char *const KNOB_LABEL[V_NHAND][4] = {
     {"Tempo", "Density", "Evolve", "Drift"},
-    {"Level", "Swell", "Bright", "Colour"},
+    {"Level", "Swell", "Bright", "Type"},
     {"Voice", "Attack", "Release", "Cutoff"},
-    {"Level", "Tone", "Octave", "Decay"},
-    {"Voice", "FM index", "Idx decay", "Strike"},
+    {"Level", "Damping", "Octave", "Decay"},
+    {"Voice", "FM index", "Idx decay", "Strk idx"},
     {"Level", "Octave", "Glide", "Fifth"},
     {"Voice", "Level", "Sub", "Release"},
-    {"Level", "Hits", "Swing", "Vary"},
+    {"Level", "Hits", "Swing", "Mutate"},
     {"Track", "Type", "Voice", "Hits"},
     {"Steps", "Turn", "Chokes", "MIDI note"},
     {"Delay", "Reverb", "Size", "Drive"},
@@ -98,12 +98,12 @@ static const char *const KNOB_LABEL[V_NHAND][4] = {
 static const char *const KNOB_HINT[V_NHAND][4] = {
     {0, 0, 0, 0},
     {0, 0, 0, 0},
-    {"COPIES A PIECE'S PAD SOUND IN", "WHERE THE ATTACK ENDS", "WHERE THE RELEASE ENDS", "FILTER CUTOFF: LOW IS DARK"},
-    {0, 0, 0, "HOW LONG THE BELLS DECAY"},
-    {"COPIES A PIECE'S BELLS IN", "BRIGHTNESS ONCE THE BELL SETTLES", "HOW QUICKLY THE INDEX DECAYS", "EXTRA BRIGHTNESS IN THE STRIKE"},
+    {"COPIES A PATCH'S PAD SOUND IN", "WHERE THE ATTACK ENDS", "WHERE THE RELEASE ENDS", "FILTER CUTOFF: LOW IS DARK"},
+    {0, 0, 0, "HOW LONG THE LEAD DECAYS"},
+    {"COPIES A PATCH'S LEAD IN", "BRIGHTNESS ONCE THE NOTE SETTLES", "HOW QUICKLY THE INDEX DECAYS", "EXTRA BRIGHTNESS IN THE STRIKE"},
     {0, 0, 0, 0},
-    {"COPIES A PIECE'S BASS IN", "THE MAIN TONE'S LEVEL", "THE OCTAVE BELOW IT", "HOW LONG IT TAILS OFF"},
-    {0, "0 PLAYS YOUR DRAWN PATTERNS", "HOW LATE THE OFF BEATS LAND", "HOW MUCH PATTERNS MOVE"},
+    {"COPIES A PATCH'S BASS IN", "THE MAIN TONE'S LEVEL", "THE OCTAVE BELOW IT", "HOW LONG IT TAILS OFF"},
+    {0, "0 PLAYS YOUR FIXED PATTERNS", "HOW LATE THE OFF BEATS LAND", "HOW MUCH PATTERNS MOVE"},
     {"WHICH DRUM YOU ARE SETTING UP", "THE KIND OF DRUM TO CHOOSE FROM", "COPIES A DRUM SOUND INTO IT", "MOST HITS IT PLAYS, AT HITS 100"},
     {"THE LENGTH OF ITS LOOP", "HOW FAR THE GENERATED PATTERN TURNS", "A HIT HERE CUTS THIS TRACK SHORT", "THE NOTE IT SENDS ON CHANNEL 10"},
     {"HOW MUCH IS SENT TO THE DELAY", "HOW MUCH IS SENT TO THE REVERB", "ALSO SETS THE TAILS ON AUTO", "GENTLE SATURATION ON THE WAY OUT"},
@@ -269,7 +269,7 @@ static int menu_top(int v)                        /* the top level page a page i
 /* a page that lists the pages below it (FX: its effects), with a cursor: SELECT moves the cursor, SEL goes into the row. A card that goes on over two pages
  * (Reverb, Reverb 2) is one row. */
 static int view_cont(int v) { return v >= V_NHAND && MENU_GEN[v - V_NHAND].cont; }
-static int view_list(int v) { return v == V_SPACE; }
+static int view_list(int v) { return v == V_FX; }
 static int list_nth(int p, int n)                 /* the page of the n-th row of the list of page p, or -1 */
 {
     int w;
@@ -851,7 +851,7 @@ static void toggle_note(int pc)                 /* a key: its note in or out of 
     int rel = (pc - proj.par[P_ROOT] + 12) % 12;
     uint32_t p = proj.pool ^ (1u << rel);
     if (rel == 0) {
-        warn("THE ROOT STAYS", "(SETUP)");
+        warn("THE KEY STAYS", "(SONG)");
         return;
     }
     if (pool_count(p) < 3) {
@@ -887,7 +887,7 @@ static void set_piece(int i)                    /* the piece playing kept as it 
     project_apply();
     en_seed(plat_ms());
     en_regrow();
-    say_as("PIECE", piece_name(proj.piece), 0);
+    say_as("PATCH", piece_name(proj.piece), 0);
     sp_piece();                                  /* a screen reader: the piece with its key and tempo */
     mark_dirty();
 }
@@ -1076,7 +1076,7 @@ static void clear_piece(void)
     say("CLEARED", piece_name(proj.piece));
 }
 
-static const char *const LAYER[4] = {"PAD", "BELLS", "BASS", "DRUMS"};
+static const char *const LAYER[4] = {"PAD", "LEAD", "BASS", "DRUMS"};
 static void mute_layer(int l)                    /* EDIT + a layer's button: that layer's mute */
 {
     knob_set(P_MPAD + l, !proj.par[P_MPAD + l]);
@@ -1146,15 +1146,15 @@ static void button(int b)
         sp_tp.play_t = plat_ms();
         if (en_playing) {
             en_play(0);
-            say("RESTING", 0);
+            say("STOPPED", 0);
         } else {
             en_seed(plat_ms());
             en_play(1);
-            say("GROWING", 0);
+            say("RUNNING", 0);
         }
         break;
     case B_REC:
-        say("FREEZE", en_frozen ? "OFF" : "ON");
+        say("HOLD", en_frozen ? "OFF" : "ON");
         en_freeze(!en_frozen);                   /* the engine takes it at its next block */
         break;
     case B_OCTDN: case B_OCTUP:
@@ -1162,7 +1162,7 @@ static void button(int b)
         {
             char t[8];
             en_param_text(P_BOCT, proj.par[P_BOCT], t);
-            say("BELL OCTAVE", t);
+            say("LEAD OCTAVE", t);
         }
         break;
     case B_SAVE:
@@ -1170,7 +1170,7 @@ static void button(int b)
             ui.dirty = 0;
             say("SAVED", 0);
         } else {
-            warn("NOT SAVED", "FLASH ERROR");
+            warn("SAVE FAILED", 0);
         }
         break;
     default: break;
@@ -1403,7 +1403,7 @@ static void input(void)
         if (btn >> B_HOME & 1u) {
             turn(EN_SELECT, P_TEMPO, e);
             ui.btn_used |= 1u << B_HOME;
-            if (ui.view == V_GARDEN) {           /* Tempo is the Garden's first knob */
+            if (ui.view == V_UNIVERSE) {           /* Tempo is the Universe's first knob */
                 ui.touched = 0;
                 ui.touch_until = plat_ms() + 1200u;
             } else {
@@ -1438,7 +1438,7 @@ static void input(void)
         ui.help = 0;
         ui.confirm = 1;
         ui.confirm_t = plat_ms();
-        warn("CLEAR PIECE?", "EDIT: YES");
+        warn("CLEAR PATCH?", "EDIT: YES");
     }
     for (i = 0; i < 4; i++)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0) {
@@ -1451,7 +1451,7 @@ static void input(void)
 }
 
 /* ------------------------------------------------------------- screen --- */
-/* three bands: the header (28 px), the garden (144), the knobs (68) */
+/* three bands: the header (28 px), the universe (144), the knobs (68) */
 #define HDR_H 28
 #define MAIN_Y 28
 #define MAIN_H 144
@@ -1912,7 +1912,7 @@ static void draw_header(void)
     cv_blit(0, 0);
 }
 
-/* the garden: the scale as a ring of twelve, the chord lit in it; the four bell loops around it, each
+/* the universe: the scale as a ring of twelve, the chord lit in it; the four bell loops around it, each
  * a ring of its steps with its notes on it and its playhead going round; the three pulses on the
  * right, the four layers' levels on the left */
 #define CX 120
@@ -1927,7 +1927,7 @@ static void polar(int32_t cx, int32_t cy, float r, int i, int n, int32_t *x, int
     *y = cy - (int32_t)(sy + (sy < 0.0f ? -0.5f : 0.5f));
 }
 
-static const char *chord_now(char *nm)          /* the chord's name, as the garden shows it ("Em7") */
+static const char *chord_now(char *nm)          /* the chord's name, as the universe shows it ("Em7") */
 {
     int pcs[EN_NPAD + 1], k;
     pcs[0] = en_chord_root;
@@ -2029,7 +2029,7 @@ static void draw_pulse(void)                     /* right: a ring a track (the f
     }
 }
 
-/* a button's card (help_tick): its name, then what it does, in the garden's place. A line starting with a
+/* a button's card (help_tick): its name, then what it does, in the universe's place. A line starting with a
  * space goes on from the one before (a screen reader joins them: sp_line) */
 #define HELP_LINES 4
 static const char *const BTN_LABEL[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ",
@@ -2040,18 +2040,18 @@ static int help_lines(int b, const char *l[HELP_LINES])
 #define L(t) (l[n++] = (t))
     switch (b) {
     case B_HOME: L("THE SONG"); L("TEMPO, EVOLVE, MOTION, DRIFT"); L("+ SELECT: TEMPO"); break;
-    case B_ENV: L("THE PAD"); L("LEVEL, SWELL, BRIGHT,"); L("COLOUR. SEL+OCT: VOICES"); break;
-    case B_ARP: L("THE BELLS"); L("LEVEL, DENSITY, TONE,"); L("OCTAVE. SEL+OCT: VOICES"); break;
+    case B_ENV: L("THE PAD"); L("LEVEL, SWELL, BRIGHT,"); L("TYPE. SEL+OCT: VOICES"); break;
+    case B_ARP: L("THE LEAD"); L("LEVEL, DAMPING, DECAY,"); L("SKIP. SEL+OCT: PAGES"); break;
     case B_LFO: L("THE BASS"); L("LEVEL, OCTAVE, GLIDE, FIFTH"); L("SEL+OCT: VOICES"); break;
-    case B_SEQ: L("THE DRUMS"); L("LEVEL, HITS (0: DRAWN), SWING,"); L("VARY. SEL+OCT: ALL THE PAGES"); L("KIT KEYS: STEPS. HOLD ONE: ITS OWN SOUND"); break;
+    case B_SEQ: L("THE DRUMS"); L("LEVEL, HITS (0: FIXED), SWING,"); L("MUTATE. SEL+OCT: ALL THE PAGES"); L("KIT KEYS: STEPS. HOLD ONE: ITS OWN SOUND"); break;
     case B_FX: L("THE FX"); L("DELAY, DELAY TIME, REVERB,"); L("SIZE"); L("KEEP HOLDING: NEW PATTERNS"); break;
-    case B_GLO: L("SETUP"); L("ROOT, TUNE, SPEAKER, LIGHTS"); L("SEL + GLO HELD: STUTTER"); L("+ LAYER BUTTON OR BLACK KEY: SOLO"); break;
+    case B_GLO: L("SETUP"); L("TUNE, CTL CH, SPEAKER, LIGHTS"); L("SEL + GLO HELD: STUTTER"); L("+ LAYER BUTTON OR BLACK KEY: SOLO"); break;
     case B_EDIT: L("THE NEXT CHORD, ON THE BAR"); L("+ F3: UNDO. + G3: REDO"); L("+ A BLACK KEY: MUTE A TRACK"); L("+ ENV, ARP, LFO, SEQ: MUTE"); break;
-    case B_REC: L("FREEZE: THE CHORD HOLDS"); L(" AND THE REVERB RINGS ON"); L("AGAIN: THAW"); break;
-    case B_OCTDN: L("THE BELLS AN OCTAVE DOWN"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT+, 5 S: UPDATE MODE"); break;
-    case B_OCTUP: L("THE BELLS AN OCTAVE UP"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT-, 5 S: UPDATE MODE"); break;
+    case B_REC: L("HOLD: THE CHORD STAYS"); L(" AND THE REVERB RINGS ON"); L("AGAIN: RELEASE"); break;
+    case B_OCTDN: L("THE LEAD AN OCTAVE DOWN"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT+, 5 S: UPDATE MODE"); break;
+    case B_OCTUP: L("THE LEAD AN OCTAVE UP"); L("WITH SEL: ALL THE PAGES"); L("WITH OCT-, 5 S: UPDATE MODE"); break;
     case B_SEL: L("THE MENUS"); L("CLICK: INTO A PAGE'S MENU"); L("TWICE: BACK. + A BLACK KEY:"); L(" THAT DRUM TRACK"); break;
-    case B_SAVE: L("SAVES ALL EIGHT PIECES"); L("KEEP HOLDING: CLEAR THE PIECE,"); L(" THEN EDIT TO CONFIRM"); break;
+    case B_SAVE: L("SAVES ALL EIGHT PATCHES"); L("KEEP HOLDING: CLEAR THE PATCH,"); L(" THEN EDIT TO CONFIRM"); break;
     default: break;
     }
 #undef L
@@ -2150,7 +2150,7 @@ static void draw_voice_list(int k)
     char t[28], u[28];
     knob_range(k, &lo, &hi);
     {
-        const char *a = drum ? "DRUM SOUND FOR TRACK " : voice_kind(k) == VK_PAD ? "PAD VOICE" : voice_kind(k) == VK_BELLS ? "BELL VOICE" : "BASS VOICE";
+        const char *a = drum ? "DRUM SOUND FOR TRACK " : voice_kind(k) == VK_PAD ? "PAD VOICE" : voice_kind(k) == VK_BELLS ? "LEAD VOICE" : "BASS VOICE";
         int32_t x = cv_text(10, 1, &FONT_XS, a, K_DIM);
         if (drum) {
             u[0] = (char)('1' + ui.track);
@@ -2253,7 +2253,7 @@ static int scope_for(int v)
     const int t = menu_top(v);
     if (kit_view(v))
         return 6 + ui.track;
-    return t == V_PAD ? 2 : t == V_BELLS ? 3 : t == V_BASS ? 4 : t == V_PULSE ? 5 : 1;
+    return t == V_PAD ? 2 : t == V_BELLS ? 3 : t == V_BASS ? 4 : t == V_DRUMS ? 5 : 1;
 }
 static void draw_scope(void)
 {
@@ -2311,7 +2311,7 @@ static void draw_main(void)
 {
     uint32_t h = hash(2166136261u, pool_abs() | (uint32_t)proj.par[P_ROOT] << 12 | (uint32_t)en_frozen << 16 | proj.piece << 24 |
                                         (uint32_t)en_playing << 17 | (uint32_t)proj.par[P_MODE] << 20), i;
-    if (ui.frame % 3u)                           /* the garden moves slowly: 20 frames a second is plenty */
+    if (ui.frame % 3u)                           /* the universe moves slowly: 20 frames a second is plenty */
         return;
     if (ui.help) {
         h = hash(hash(0x48454C50u, ui.help), mdl_n << 2 | (uint32_t)proj.par[P_BACKDROP]);
@@ -2381,7 +2381,7 @@ static void draw_main(void)
             cv_blit(0, MAIN_Y);
             return;
         }
-        if (tk >= 0 && view_hint(ui.view, tk)) {     /* the garden, and the hint for the knob that is turned */
+        if (tk >= 0 && view_hint(ui.view, tk)) {     /* the universe, and the hint for the knob that is turned */
             draw_ring();
             draw_meters();
             draw_pulse();
@@ -2529,7 +2529,7 @@ static void leds(void)
 }
 
 /* AUTOSAVE: a few seconds after a change, while resting and quiet, nothing touched (a flash erase
- * silences the audio for a moment: never while the garden grows; SAVE saves then) */
+ * silences the audio for a moment: never while the universe grows; SAVE saves then) */
 #define AUTOSAVE_QUIET 4000u
 static void autosave(void)
 {
@@ -2545,9 +2545,9 @@ static void autosave(void)
 /* ------------------------------------------------------ screen reader --- */
 /* The screen as text for a screen reader on the computer (announce.c; fm1-reader): a page once it settles,
  * with its knobs; a knob's value as it turns; a help card as it comes up; the chord as it moves (queued: the
- * garden moves it by itself, every 20 s at the quickest); growing and resting from MIDI, and a MIDI clock
+ * universe moves it by itself, every 20 s at the quickest); growing and resting from MIDI, and a MIDI clock
  * arriving or going; what a button did (say). WHERE (the reader asks, or it has just started listening) is
- * the whole screen in two: the page, its knobs and the header, then the garden (the chord, the scale).
+ * the whole screen in two: the page, its knobs and the header, then the universe (the chord, the scale).
  * Nothing is built while no reader listens. */
 static struct {
     uint8_t view, help, ext, started;
@@ -2632,7 +2632,7 @@ static void sp_chord_q(int root, const char *q)   /* "E minor 7" */
         }
     sp_cat(q);
 }
-static void sp_chord(void)                     /* the chord in the middle of the garden */
+static void sp_chord(void)                     /* the chord in the middle of the universe */
 {
     char nm[16];
     const char *q = chord_now(nm), *r = EN_NOTE_NAME[en_chord_root % 12u];
@@ -2655,7 +2655,7 @@ static void sp_page(int all)
     }
     if (!all)
         return;
-    sp_cat(". Piece ");
+    sp_cat(". Patch ");
     sp_cat(piece_name(proj.piece));
     sp_cat(", ");
     sp_cat(EN_NOTE_NAME[proj.par[P_ROOT]]);
@@ -2663,11 +2663,11 @@ static void sp_page(int all)
     sp_cat(mode_name());
     if (en_ext) {
         sp_cat(", tempo EXT");
-    } else if (ui.view != V_GARDEN) {          /* (the Garden's first knob says it) */
+    } else if (ui.view != V_UNIVERSE) {          /* (the Universe's first knob says it) */
         sp_cat(", tempo ");
         sp_int((uint32_t)proj.par[P_TEMPO]);
     }
-    sp_cat(sp_tp.playing ? ", growing" : ", resting");
+    sp_cat(sp_tp.playing ? ", running" : ", stopped");
     if (ui.dirty)
         sp_cat(", not saved yet");
     if (ui.view == V_SETUP) {
@@ -2681,9 +2681,9 @@ static void sp_page(int all)
     }
 }
 
-/* the garden: the chord and how far to the next, the scale from the root up ("F and F sharp": one letter's
+/* the universe: the chord and how far to the next, the scale from the root up ("F and F sharp": one letter's
  * two notes joined, so they are heard as two), the pulse sitting out */
-static void sp_garden(void)
+static void sp_universe(void)
 {
     uint32_t ap = pool_abs();
     int i, last = -1;
@@ -2692,7 +2692,7 @@ static void sp_garden(void)
     sp_cat("Chord ");
     sp_chord();
     if (en_frozen) {
-        sp_cat(", frozen");
+        sp_cat(", held");
     } else {
         sp_cat(", next chord ");
         sp_int((uint32_t)(fm_clampf(en_drift, 0.0f, 1.0f) * 100.0f + 0.5f));
@@ -2708,7 +2708,7 @@ static void sp_garden(void)
         }
     }
     if (en_pulse_rest && proj.par[P_PULSE])
-        sp_cat(". Drums resting");
+        sp_cat(". Drums skipping");
 }
 
 /* a help card: its button, then its lines ("ENV button. THE PAD. LEVEL, SWELL, BRIGHT, COLOUR") */
@@ -2734,11 +2734,11 @@ static void sp_help(void)
         sp_line(l[k]);
 }
 
-static void sp_piece_text(void)                /* "PIECE Departures, C# Ionian, tempo 60" */
+static void sp_piece_text(void)                /* "PATCH PATCH2, C# Ionian, tempo 60" */
 {
     sp_n = 0;
     sp_buf[0] = 0;
-    sp_cat("PIECE ");
+    sp_cat("PATCH ");
     sp_cat(piece_name(proj.piece));
     sp_cat(", ");
     sp_cat(EN_NOTE_NAME[proj.par[P_ROOT]]);
@@ -2795,7 +2795,7 @@ static void speak(void)
         } else {
             sp_page(1);
             ann_say(sp_buf, 0, ANN_NOW);
-            sp_garden();
+            sp_universe();
         }
         ann_say(sp_buf, 0, 0);
         sp_said = 0;
@@ -2808,7 +2808,7 @@ static void speak(void)
     }
     if (en_playing != sp_tp.playing && now - sp_tp.play_t > 150u) {   /* MIDI start / stop */
         sp_tp.playing = en_playing;
-        ann_say(en_playing ? "GROWING" : "RESTING", 0, 0);
+        ann_say(en_playing ? "RUNNING" : "STOPPED", 0, 0);
     }
     if (en_ext != sp.ext) {                           /* a MIDI clock arrived, or stopped */
         sp.ext = en_ext;
@@ -2869,11 +2869,11 @@ static void sp_print(const char *kind, const char *t) { printf("%s\t%s\n", kind,
 static void speak_dump(void)
 {
     static const char *const MSG[][2] = {{"UPDATE MODE IN", "3.."}, {"UPDATE MODE", "CANCELLED"},
-                                         {"NEXT CHORD", "ON THE BAR"}, {"NEXT CHORD", 0}, {"RESTING", 0},
-                                         {"GROWING", 0}, {"FREEZE", "ON"}, {"FREEZE", "OFF"}, {"SAVED", 0}, {"CLEARED", "GARDEN"},
+                                         {"NEXT CHORD", "ON THE BAR"}, {"NEXT CHORD", 0}, {"STOPPED", 0},
+                                         {"RUNNING", 0}, {"HOLD", "ON"}, {"HOLD", "OFF"}, {"SAVED", 0}, {"CLEARED", "PATCH1"},
                                          {"UNDO", "3 CHANGES"}, {"REDO", "1 CHANGE"}};
-    static const char *const WARN[][2] = {{"THE ROOT STAYS", "(SETUP)"}, {"3 NOTES", "AT LEAST"},
-                                          {"NOT SAVED", "FLASH ERROR"}, {"CLEAR PIECE?", "EDIT: YES"}, {"NOT CLEARED", 0},
+    static const char *const WARN[][2] = {{"THE KEY STAYS", "(SONG)"}, {"3 NOTES", "AT LEAST"},
+                                          {"SAVE FAILED", 0}, {"CLEAR PATCH?", "EDIT: YES"}, {"NOT CLEARED", 0},
                                           {"NOTHING TO", "UNDO"}, {"NOTHING TO", "REDO"}};
     project_t keep = proj;
     uint8_t keep_view = ui.view, keep_help = ui.help, keep_dirty = ui.dirty, keep_play = sp_tp.playing;
@@ -2916,7 +2916,7 @@ static void speak_dump(void)
         proj.par[P_ROOT] = (int16_t)(x * 5 % 12);
         sp_page(1);
         sp_print("WHERE", sp_buf);
-        sp_garden();
+        sp_universe();
         sp_print("WHERE", sp_buf);
     }
     proj = keep;
@@ -2963,7 +2963,7 @@ static void speak_dump(void)
     for (x = -2; x <= 2; x++) {
         char o[8];
         en_param_text(P_BOCT, x, o);
-        msg_text("BELL OCTAVE", o, t);
+        msg_text("LEAD OCTAVE", o, t);
         sp_print("MSG", t);
     }
     for (x = 30; x <= 120; x += 45) {

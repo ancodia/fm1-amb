@@ -3,13 +3,13 @@
 // device answers with these, and the tests hold them to the firmware's own output. The real device answers over SysEx.
 import { MACHINES, MACHINE_INFO } from "./kit.js";
 
-export const KINDS = ["Pad", "Bells", "Bass", "Drums"];
+export const KINDS = ["Pad", "Lead", "Bass", "Drums"];
 
 // ---- the library: what a voice is made of, by setting name ([first, last] of a run of settings). A drum voice's are the track's
 // sound (machine .. tone, the two sends, the MIDI note); its level, place, choke and pattern stay.
 const SPANS = [
   [["Pad tone", "Pad tone"], ["Bright", "Bright"], ["Swell", "Swell"], ["Pad rise", "Pad high"], ["Vowel from", "Vib rate"]],
-  [["Bell tone", "Bell tone"], ["Bell oct", "Bell oct"], ["Bell idx", "Humanize"], ["Loop1 pan", "Loop4 rat"], ["Ratio 1", "Ratio 5"], ["Bell op3 rat", "Bell noise"]],
+  [["Lead tone", "Lead tone"], ["Lead oct", "Lead oct"], ["Lead idx", "Jitter"], ["Lane1 pan", "Lane4 rat"], ["Ratio 1", "Ratio 5"], ["Lead op3 rat", "Lead noise"]],
   [["Bass oct", "Fifth"], ["Bass sine", "Bass verb"], ["Bass wave", "Bass drive"]],
 ];
 const DRUM_SPANS = [["machine", "tone"], ["reverb", "echo"], ["note", "note"]];
@@ -53,7 +53,7 @@ export function library(table, kind) {
   }
   return list.map((e) => ({ ...e, name: voiceName(table, kind, e) }));
 }
-// the whole name, as the firmware's voice_label: "Kick", "Kick - Night Bus", "Metal 2 - Garden" (the track's number when the piece has more than one of the machine)
+// the whole name, as the firmware's voice_label: "Kick", "Kick - PATCH5", "Metal 2 - PATCH1" (the track's number when the piece has more than one of the machine)
 function voiceName(table, kind, e) {
   if (kind !== 3) return table.pieces[e.piece].name.slice(0, 23);
   if (e.piece < 0) return MACHINES[e.track];

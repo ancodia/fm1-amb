@@ -118,9 +118,9 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | # | Setting | Group | Range | Default | CC | NRPN |
 |---|---|---|---|---|---|---|
 | 0 | Pad | Pad | 0..100 | 60 | 2 | 0/0 |
-| 1 | Bells | Bells | 0..100 | 65 | 3 | 0/1 |
+| 1 | Lead | Lead | 0..100 | 65 | 3 | 0/1 |
 | 2 | Bass | Bass | 0..100 | 45 | 4 | 0/2 |
-| 3 | Pulse | Drums | 0..100 | 40 | 5 | 0/3 |
+| 3 | Drums | Drums | 0..100 | 40 | 5 | 0/3 |
 | 4 | Density | Macro | 0..100 | 40 | 8 | 0/4 |
 | 5 | Evolve | Macro | 0..100 | 35 | 9 | 0/5 |
 | 6 | Drift | Macro | 0..100 | 25 | 11 | 0/6 |
@@ -131,14 +131,14 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 11 | Size | FX | 0..100 | 80 | 16 | 0/11 |
 | 12 | Bright | Macro | 0..100 | 40 | 17 | 0/12 |
 | 13 | Swell | Macro | 0..100 | 60 | 18 | 0/13 |
-| 14 | Bell tone | Bells | 0..100 | 50 | 19 | 0/14 |
+| 14 | Lead tone | Lead | 0..100 | 50 | 19 | 0/14 |
 | 15 | Motion | Macro | 0..100 | 50 | 20 | 0/15 |
 | 16 | Tune | Global | -50..50 | 0 | 21 | 0/16 |
 | 17 | MIDI out | Global | 0..1 | 1 | 22 | 0/17 |
 | 18 | Tempo | Macro | 30..200 | 72 | 23 | 0/18 |
 | 19 | Root | Macro | 0..11 | 2 | 24 | 0/19 |
 | 20 | Mode | Macro | 0..7 | 1 | 25 | 0/20 |
-| 21 | Bell oct | Bells | -2..2 | 0 | 26 | 0/21 |
+| 21 | Lead oct | Lead | -2..2 | 0 | 26 | 0/21 |
 | 22 | Pad tone | Pad | 0..1 | 0 | 27 | 0/22 |
 | 23 | Bass oct | Bass | -1..2 | 0 | 28 | 0/23 |
 | 24 | Glide | Bass | 0..100 | 20 | 29 | 0/24 |
@@ -171,41 +171,41 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 51 | Plex ret | FX | 0..150 | 30 | 94 | 0/51 |
 | 52 | Plate ret | FX | 0..200 | 130 | 95 | 0/52 |
 | 53 | Drive | FX | 10..150 | 36 | 96 | 0/53 |
-| 54 | Bell idx | Bells | 0..100 | 15 | 97 | 0/54 |
-| 55 | Bell idx+ | Bells | 10..120 | 65 | 102 | 0/55 |
-| 56 | Bell fade | Bells | 10..2000 | 350 | 103 | 0/56 |
-| 57 | Bell fade+ | Bells | 0..6000 | 2600 | 104 | 0/57 |
-| 58 | Bell ring | Bells | 10..100 | 42 | 105 | 0/58 |
-| 59 | Bell tilt | Bells | -100..200 | 60 | 106 | 0/59 |
-| 60 | Strike | Bells | 1..100 | 4 | 107 | 0/60 |
-| 61 | Strike+ | Bells | 0..100 | 56 | 108 | 0/61 |
-| 62 | Bell 8ve | Bells | 0..60 | 8 | 109 | 0/62 |
-| 63 | Humanize | Bells | 0..1000 | 260 | 110 | 0/63 |
-| 64 | Loop1 pan | Bells | -100..100 | -60 | 111 | 0/64 |
-| 65 | Loop2 pan | Bells | -100..100 | 35 | 112 | 0/65 |
-| 66 | Loop3 pan | Bells | -100..100 | 70 | 113 | 0/66 |
-| 67 | Loop4 pan | Bells | -100..100 | -25 | 114 | 0/67 |
-| 68 | Loop1 reg | Bells | 36..96 | 72 | 115 | 0/68 |
-| 69 | Loop2 reg | Bells | 36..96 | 67 | 116 | 0/69 |
-| 70 | Loop3 reg | Bells | 36..96 | 79 | 117 | 0/70 |
-| 71 | Loop4 reg | Bells | 36..96 | 62 | 118 | 0/71 |
-| 72 | Loop1 idx | Bells | 20..300 | 100 | 119 | 0/72 |
-| 73 | Loop2 idx | Bells | 20..300 | 55 | - | 0/73 |
-| 74 | Loop3 idx | Bells | 20..300 | 150 | - | 0/74 |
-| 75 | Loop4 idx | Bells | 20..300 | 80 | - | 0/75 |
-| 76 | Loop1 dec | Bells | 20..300 | 100 | - | 0/76 |
-| 77 | Loop2 dec | Bells | 20..300 | 135 | - | 0/77 |
-| 78 | Loop3 dec | Bells | 20..300 | 75 | - | 0/78 |
-| 79 | Loop4 dec | Bells | 20..300 | 160 | - | 0/79 |
-| 80 | Loop1 rat | Bells | -2..2 | 0 | - | 0/80 |
-| 81 | Loop2 rat | Bells | -2..2 | 0 | - | 0/81 |
-| 82 | Loop3 rat | Bells | -2..2 | 1 | - | 0/82 |
-| 83 | Loop4 rat | Bells | -2..2 | -1 | - | 0/83 |
-| 84 | Ratio 1 | Bells | 50..800 | 100 | - | 0/84 |
-| 85 | Ratio 2 | Bells | 50..800 | 200 | - | 0/85 |
-| 86 | Ratio 3 | Bells | 50..800 | 300 | - | 0/86 |
-| 87 | Ratio 4 | Bells | 50..800 | 350 | - | 0/87 |
-| 88 | Ratio 5 | Bells | 50..800 | 477 | - | 0/88 |
+| 54 | Lead idx | Lead | 0..100 | 15 | 97 | 0/54 |
+| 55 | Lead idx+ | Lead | 10..120 | 65 | 102 | 0/55 |
+| 56 | Lead fade | Lead | 10..2000 | 350 | 103 | 0/56 |
+| 57 | Lead fade+ | Lead | 0..6000 | 2600 | 104 | 0/57 |
+| 58 | Lead ring | Lead | 10..100 | 42 | 105 | 0/58 |
+| 59 | Lead tilt | Lead | -100..200 | 60 | 106 | 0/59 |
+| 60 | Strike | Lead | 1..100 | 4 | 107 | 0/60 |
+| 61 | Strike+ | Lead | 0..100 | 56 | 108 | 0/61 |
+| 62 | Lead 8ve | Lead | 0..60 | 8 | 109 | 0/62 |
+| 63 | Jitter | Lead | 0..1000 | 260 | 110 | 0/63 |
+| 64 | Lane1 pan | Lead | -100..100 | -60 | 111 | 0/64 |
+| 65 | Lane2 pan | Lead | -100..100 | 35 | 112 | 0/65 |
+| 66 | Lane3 pan | Lead | -100..100 | 70 | 113 | 0/66 |
+| 67 | Lane4 pan | Lead | -100..100 | -25 | 114 | 0/67 |
+| 68 | Lane1 reg | Lead | 36..96 | 72 | 115 | 0/68 |
+| 69 | Lane2 reg | Lead | 36..96 | 67 | 116 | 0/69 |
+| 70 | Lane3 reg | Lead | 36..96 | 79 | 117 | 0/70 |
+| 71 | Lane4 reg | Lead | 36..96 | 62 | 118 | 0/71 |
+| 72 | Lane1 idx | Lead | 20..300 | 100 | 119 | 0/72 |
+| 73 | Lane2 idx | Lead | 20..300 | 55 | - | 0/73 |
+| 74 | Lane3 idx | Lead | 20..300 | 150 | - | 0/74 |
+| 75 | Lane4 idx | Lead | 20..300 | 80 | - | 0/75 |
+| 76 | Lane1 dec | Lead | 20..300 | 100 | - | 0/76 |
+| 77 | Lane2 dec | Lead | 20..300 | 135 | - | 0/77 |
+| 78 | Lane3 dec | Lead | 20..300 | 75 | - | 0/78 |
+| 79 | Lane4 dec | Lead | 20..300 | 160 | - | 0/79 |
+| 80 | Lane1 rat | Lead | -2..2 | 0 | - | 0/80 |
+| 81 | Lane2 rat | Lead | -2..2 | 0 | - | 0/81 |
+| 82 | Lane3 rat | Lead | -2..2 | 1 | - | 0/82 |
+| 83 | Lane4 rat | Lead | -2..2 | -1 | - | 0/83 |
+| 84 | Ratio 1 | Lead | 50..800 | 100 | - | 0/84 |
+| 85 | Ratio 2 | Lead | 50..800 | 200 | - | 0/85 |
+| 86 | Ratio 3 | Lead | 50..800 | 300 | - | 0/86 |
+| 87 | Ratio 4 | Lead | 50..800 | 350 | - | 0/87 |
+| 88 | Ratio 5 | Lead | 50..800 | 477 | - | 0/88 |
 | 89 | Pad rise | Pad | 10..60 | 40 | - | 0/89 |
 | 90 | Pad hang | Pad | 40..85 | 55 | - | 0/90 |
 | 91 | Pad fall | Pad | 60..100 | 90 | - | 0/91 |
@@ -217,10 +217,10 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 97 | Wave tri | Pad | 0..200 | 140 | - | 0/97 |
 | 98 | Wave saw | Pad | 0..200 | 45 | - | 0/98 |
 | 99 | Wave sine | Pad | 0..200 | 60 | - | 0/99 |
-| 100 | Rhodes idx | Pad | 0..40 | 4 | - | 0/100 |
-| 101 | Rhodes br | Pad | 0..40 | 10 | - | 0/101 |
-| 102 | Rhodes sw | Pad | 0..40 | 10 | - | 0/102 |
-| 103 | Rhodes 2nd | Pad | 0..60 | 12 | - | 0/103 |
+| 100 | FM keys idx | Pad | 0..40 | 4 | - | 0/100 |
+| 101 | FM keys br | Pad | 0..40 | 10 | - | 0/101 |
+| 102 | FM keys sw | Pad | 0..40 | 10 | - | 0/102 |
+| 103 | FM keys 2nd | Pad | 0..60 | 12 | - | 0/103 |
 | 104 | Pad cut | Pad | 200..4000 | 700 | - | 0/104 |
 | 105 | Pad spread | Pad | 0..100 | 100 | - | 0/105 |
 | 106 | Pad low | Pad | 36..60 | 48 | - | 0/106 |
@@ -230,9 +230,9 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 110 | Open lvl | Drums | 0..200 | 14 | - | 0/110 |
 | 111 | Hat metal | Drums | 0..100 | 50 | - | 0/111 |
 | 112 | Hat noise | Drums | 0..100 | 60 | - | 0/112 |
-| 113 | Bass rest | Gen | 0..100 | 30 | - | 0/113 |
-| 114 | Loop rest | Gen | 0..100 | 15 | - | 0/114 |
-| 115 | Arc time | Gen | 5..120 | 35 | - | 0/115 |
+| 113 | Bass skip | Gen | 0..100 | 30 | - | 0/113 |
+| 114 | Lead skip | Gen | 0..100 | 15 | - | 0/114 |
+| 115 | Period | Gen | 5..120 | 35 | - | 0/115 |
 | 116 | Move I | Gen | 0..100 | 40 | - | 0/116 |
 | 117 | Move II | Gen | 0..100 | 20 | - | 0/117 |
 | 118 | Move III | Gen | 0..100 | 10 | - | 0/118 |
@@ -243,9 +243,9 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 123 | Ctl chan | Global | 1..16 | 16 | - | 0/123 |
 | 124 | CC out | Global | 0..1 | 1 | - | 0/124 |
 | 125 | Mute pad | Pad | 0..1 | 0 | - | 0/125 |
-| 126 | Mute bells | Bells | 0..1 | 0 | - | 0/126 |
+| 126 | Mute lead | Lead | 0..1 | 0 | - | 0/126 |
 | 127 | Mute bass | Bass | 0..1 | 0 | - | 0/127 |
-| 128 | Mute pulse | Drums | 0..1 | 0 | - | 1/0 |
+| 128 | Mute drums | Drums | 0..1 | 0 | - | 1/0 |
 | 129 | Drum mode | Drums | 0..1 | 0 | - | 1/1 |
 | 130 | T1 machine | Drums | 0..6 | 1 | - | 1/2 |
 | 131 | T1 pitch | Drums | 0..127 | 36 | - | 1/3 |
@@ -380,7 +380,7 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 260 | T6 gen hits | Drums | 0..16 | 0 | - | 2/4 |
 | 261 | T6 gen turn | Drums | 0..15 | 0 | - | 2/5 |
 | 262 | Audio out | Global | 0..1 | 0 | - | 2/6 |
-| 263 | Drum vary | Drums | 0..100 | 35 | - | 2/7 |
+| 263 | Drum mutate | Drums | 0..100 | 35 | - | 2/7 |
 | 264 | Drum seed | Drums | 0..9999 | 0 | - | 2/8 |
 | 265 | Fade in | Global | 0..32 | 8 | - | 2/9 |
 | 266 | T1 mute | Drums | 0..1 | 0 | - | 2/10 |
@@ -392,7 +392,7 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 272 | USB audio | Global | 0..1 | 0 | - | 2/16 |
 | 273 | Clock in | Global | 0..1 | 1 | - | 2/17 |
 | 274 | Pad in | Global | 0..2 | 1 | - | 2/18 |
-| 275 | Bells in | Global | 0..2 | 1 | - | 2/19 |
+| 275 | Lead in | Global | 0..2 | 1 | - | 2/19 |
 | 276 | Bass in | Global | 0..2 | 1 | - | 2/20 |
 | 277 | Drums in | Global | 0..1 | 1 | - | 2/21 |
 | 278 | Stutter | Glitch | 0..1 | 0 | - | 2/22 |
@@ -403,7 +403,7 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 283 | Drum wait | Global | -1..32 | -1 | - | 2/27 |
 | 284 | Drum stagger | Global | -1..8 | -1 | - | 2/28 |
 | 285 | Stutter pad | Glitch | 0..1 | 0 | - | 2/29 |
-| 286 | Stutter bells | Glitch | 0..1 | 0 | - | 2/30 |
+| 286 | Stutter lead | Glitch | 0..1 | 0 | - | 2/30 |
 | 287 | Stutter bass | Glitch | 0..1 | 0 | - | 2/31 |
 | 288 | Stutter drums | Glitch | 0..63 | 63 | - | 2/32 |
 | 289 | Vowel from | Drums | 0..5 | 0 | - | 2/33 |
@@ -415,9 +415,9 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 295 | Bass res | Drums | 0..100 | 0 | - | 2/39 |
 | 296 | Bass filt env | Drums | 0..100 | 0 | - | 2/40 |
 | 297 | Bass drive | Drums | 0..100 | 0 | - | 2/41 |
-| 298 | Bell op3 rat | Drums | 0..100 | 50 | - | 2/42 |
-| 299 | Bell op3 lvl | Drums | 0..100 | 0 | - | 2/43 |
-| 300 | Bell noise | Drums | 0..100 | 0 | - | 2/44 |
+| 298 | Lead op3 rat | Drums | 0..100 | 50 | - | 2/42 |
+| 299 | Lead op3 lvl | Drums | 0..100 | 0 | - | 2/43 |
+| 300 | Lead noise | Drums | 0..100 | 0 | - | 2/44 |
 | 301 | T1 filter | Drums | -100..100 | 0 | - | 2/45 |
 | 302 | T1 crush | Drums | 0..100 | 0 | - | 2/46 |
 | 303 | T2 filter | Drums | -100..100 | 0 | - | 2/47 |
@@ -442,8 +442,8 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 322 | Bass gate var | Bass | 0..100 | 0 | - | 2/66 |
 | 323 | Bass timing | Bass | 0..40 | 0 | - | 2/67 |
 | 324 | Bass vel var | Bass | 0..100 | 0 | - | 2/68 |
-| 325 | Bass wander | Bass | 0..100 | 0 | - | 2/69 |
-| 326 | Backdrop | Global | 0..2 | 0 | - | 2/70 |
+| 325 | Bass walk | Bass | 0..100 | 0 | - | 2/69 |
+| 326 | Visual | Global | 0..2 | 0 | - | 2/70 |
 | 327 | Bass steps | Drums | 1..16 | 16 | - | 2/71 |
 | 328 | Bass rotate | Drums | 0..15 | 0 | - | 2/72 |
 | 329 | Bass accent | Drums | 0..100 | 8 | - | 2/73 |
@@ -454,12 +454,12 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 334 | Osc detune | Drums | 0..100 | 7 | - | 2/78 |
 | 335 | Osc1 warp | Drums | 0..100 | 50 | - | 2/79 |
 | 336 | Osc2 warp | Drums | 0..100 | 50 | - | 2/80 |
-| 337 | Drum rest | Drums | 0..100 | 15 | - | 2/81 |
-| 338 | Drop-outs | Drums | 0..100 | 0 | - | 2/82 |
-| 339 | Drop length | Drums | 0..4 | 2 | - | 2/83 |
-| 340 | Drop random | Drums | 0..100 | 0 | - | 2/84 |
-| 341 | Drop layers | Drums | 0..7 | 7 | - | 2/85 |
-| 342 | Drop drums | Drums | 0..63 | 63 | - | 2/86 |
+| 337 | Drum skip | Drums | 0..100 | 15 | - | 2/81 |
+| 338 | Dropout | Drums | 0..100 | 0 | - | 2/82 |
+| 339 | Dropout length | Drums | 0..4 | 2 | - | 2/83 |
+| 340 | Dropout random | Drums | 0..100 | 0 | - | 2/84 |
+| 341 | Dropout layers | Drums | 0..7 | 7 | - | 2/85 |
+| 342 | Dropout drums | Drums | 0..63 | 63 | - | 2/86 |
 | 343 | Auto stutter | Drums | 0..1 | 0 | - | 2/87 |
 | 344 | Auto every | Drums | 1..16 | 4 | - | 2/88 |
 | 345 | Auto chance | Drums | 0..100 | 100 | - | 2/89 |
