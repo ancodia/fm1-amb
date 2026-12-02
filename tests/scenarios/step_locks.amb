@@ -6,8 +6,8 @@ press SEL
 tap OCT+
 release SEL
 wait 100
-expect view 8
-# drawn patterns (Hits 0), track 1 a kick of 16 steps, empty
+expect view 7
+# fixed patterns (Hits 0), track 1 a kick of 16 steps, empty
 midi BF 63 01
 midi BF 62 01
 midi BF 06 00
@@ -31,7 +31,7 @@ expect par145 17
 tapkey w2
 key w2 down
 wait 400
-expect view 16
+expect view 13
 shot step.png
 # the pitch knob (K2): the lock starts a click from the track's own pitch; the step gets its hit
 expect par131 36
@@ -44,7 +44,7 @@ wait 100
 expect lock65 40
 key w2 up
 wait 200
-expect view 8
+expect view 7
 expect par145 21
 expect nlocks 1
 # the step's lock is on step 2 of track 1: key = 2*32 + 1 = 65 (pitch); the page is gone, and the hold was not a tap
@@ -72,24 +72,24 @@ expect nlocks 0
 key w2 down
 key w5 down
 wait 400
-expect view 16
+expect view 13
 turn K3 2
 wait 100
 expect nlocks 2
 key w2 up
 key w5 up
 wait 200
-expect view 8
+expect view 7
 expect nlocks 2
 # Step 2 and 3: SELECT while held moves along them; Track at the lowest place takes the lock away
 key w2 down
 wait 400
 turn SELECT 1
-expect view 17
+expect view 14
 turn SELECT 1
-expect view 18
+expect view 15
 turn SELECT -2
-expect view 16
+expect view 13
 turn K1 1
 wait 100
 expect nlocks 3
@@ -98,4 +98,4 @@ wait 100
 expect nlocks 2
 key w2 up
 wait 100
-expect view 8
+expect view 7

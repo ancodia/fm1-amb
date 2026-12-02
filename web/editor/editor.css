@@ -162,3 +162,10 @@ button.hold { width: 100%; justify-content: center; margin: 4px 0 8px; padding: 
 #tools[hidden], #listen[hidden] { display: none; }
 
 .card canvas.scope { display: block; width: 100%; height: 56px; margin: 4px 0 8px; border-radius: 6px; background: color-mix(in srgb, var(--bg) 60%, transparent); }
+
+/* a layer's Deep cards: engine detail, set once, in a fold under the Play and Shape cards */
+details.deep { margin-top: 18px; border-top: 1px solid var(--line, #3a2f4d); padding-top: 10px; }
+details.deep > summary { cursor: pointer; font-weight: 600; color: var(--c); list-style-position: inside; padding: 6px 0; }
+details.deep > summary small { color: var(--dim); font-weight: 400; margin-left: 8px; }
+details.deep[open] > summary { margin-bottom: 10px; }
+.card.play { border-color: var(--c); }

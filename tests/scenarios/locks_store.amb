@@ -1,4 +1,4 @@
-# step locks are saved with the project and come back: a pitch lock (track 1, step 4: key 129), a velocity (step 8: 8*32+24 = 280), per piece
+# step locks are saved with the project and come back: a pitch lock (track 1, step 4: key 129), a velocity (step 8: 8*32+24 = 280), per patch
 wait 300
 expect nlocks 0
 lock 129 47
@@ -14,7 +14,7 @@ wait 300
 expect nlocks 2
 expect lock129 47
 expect lock280 20
-# another piece has its own, and the first still has its own on the way back
+# another patch has its own, and the first still has its own on the way back
 turn PRESET 2
 expect nlocks 0
 wait 50

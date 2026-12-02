@@ -1,4 +1,4 @@
-# the drum kit: the mode and a track's drawn pattern are set from the computer (NRPN), belong to the piece, and are saved
+# the drum kit: the mode and a track's fixed pattern are set from the computer (NRPN), belong to the patch, and are saved
 wait 300
 expect par129 0
 # Drum mode (setting 129: NRPN 1/1) to Custom
@@ -15,7 +15,7 @@ midi BF 06 00
 midi BF 26 15
 wait 100
 expect par211 21
-# another piece has its own: generated
+# another patch has its own: generated
 midi CF 02 00
 wait 200
 expect piece 2

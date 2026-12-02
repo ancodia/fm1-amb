@@ -1,0 +1,6 @@
+# the start-up screen: the mandala across the screen with the name (app_splash, fixed once at power-on), whatever Visual says
+wait 100
+splash
+shot splash.png
+wait 100
+expect view 0

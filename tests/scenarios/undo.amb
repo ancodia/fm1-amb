@@ -1,5 +1,5 @@
 # undo and redo: EDIT + the first white key undoes, EDIT + the second redoes; a sweep is one step; the scale's keys, a clear are steps too;
-# a CC is not kept; clearing the piece asks first
+# a CC is not kept; clearing the patch asks first
 wait 300
 tap ENV
 expect par0 60
@@ -68,7 +68,7 @@ press EDIT
 tapkey w0
 release EDIT
 expect par0 58
-# a piece change starts with no steps: undo says so and changes nothing
+# a patch change starts with no steps: undo says so and changes nothing
 turn PRESET 1
 press EDIT
 tapkey w0

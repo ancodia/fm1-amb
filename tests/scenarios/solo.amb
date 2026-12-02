@@ -38,4 +38,4 @@ wait 100
 expect view 0
 # a tap of GLO alone still opens Setup
 tap GLO
-expect view 11
+expect view 6

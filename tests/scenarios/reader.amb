@@ -4,14 +4,14 @@ wait 200
 listen
 wait 100
 said Song page: Tempo 72, Density 40, Evolve 35, Drift 39 seconds. Patch PATCH1, D Dorian, running
-# (the garden follows, queued: the chord, how far to the next, the scale from the root up)
+# (the universe follows, queued: the chord, how far to the next, the scale from the root up)
 listen
 where
 said Scale D, E, F, G, A, B, C
 # a page settles before it is said
 tap ENV
 wait 300
-said Pad page: Level 60, Swell 60, Bright 40, Type FM keys
+said Pad page: Level 60, Bright 40, Swell 60, Type FM keys
 tap GLO
 wait 300
 said Setup page: Tune 0, Ctl ch 16, Speaker On, Lights On
@@ -54,7 +54,7 @@ tapkey b3
 said REMOVED C#
 tapkey w5
 said THE KEY STAYS (SONG)
-# the encoders: the mode, the piece (with its key and tempo)
+# the encoders: the mode, the patch (with its key and tempo)
 turn ALGO 1
 said MODE Phrygian
 turn ALGO -1
@@ -100,7 +100,7 @@ wait 100
 # the chord moving by itself: queued (said after what is being said)
 wait 8000
 said Chord
-# held to the end, SAVE asks to clear the piece; another button says no
+# held to the end, SAVE asks to clear the patch; another button says no
 press SAVE
 wait 1700
 said CLEAR PATCH? EDIT: YES

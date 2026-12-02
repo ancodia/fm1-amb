@@ -1,28 +1,31 @@
-# the pulse's pages (Pulse, Kit, Drum) and the layers' voice pages: SEL + OCT steps through a layer's pages, OCT alone is still the
-# bells' octave, FX held makes new patterns, EDIT + a layer's button mutes it, a voice picked from the library
-# is copied into the layer
+# the drums' pages (Play, Kit, Groove, Step locks; Pattern, Sound ...) and the layers' voice pages: SEL + OCT steps through a layer's pages
+# (Play, Shape, Deep), OCT alone is still the lead's octave, FX held makes new patterns, EDIT + a layer's button mutes it, a voice picked
+# from the library is copied into the layer
 wait 300
 tap SEQ
-expect view 7
-# SEL held, OCT+ taps step through all the pages (Kit, Drum, Space); OCT- steps back
+expect view 4
+# SEL held, OCT+ taps step through all the pages (Play, then Shape: Kit, Groove, Step locks); OCT- steps back
 press SEL
 tap OCT+
-expect view 8
+expect view 7
 tap OCT+
-expect view 9
+expect view 52
 tap OCT+
-expect view 10
+expect view 53
 tap OCT-
-expect view 9
+expect view 52
 release SEL
 wait 100
 shot drum.png
+# the drums' button steps a depth: Shape, Deep, then Play again
 tap SEQ
-expect view 7
-# OCT alone: the bells' octave, and the page stays
+expect view 8
+tap SEQ
+expect view 4
+# OCT alone: the lead's octave, and the page stays
 tap OCT+
 expect par21 1
-expect view 7
+expect view 4
 tap OCT-
 expect par21 0
 # the SEL that stepped pages did not make new patterns
@@ -32,15 +35,15 @@ press FX
 wait 2200
 release FX
 wait 100
-expect view 7
+expect view 4
 expect par264 >0
 expect par129 0
 # a short FX press is the FX page, and makes no new patterns
 tap FX
-expect view 10
+expect view 5
 tap SEQ
-expect view 7
-# Hits 0: the drawn patterns; FX held then brings Hits back up so what it made is heard
+expect view 4
+# Hits 0: the fixed patterns; FX held then brings Hits back up so what it made is heard
 spin K2 -100
 expect par7 0
 press FX
@@ -51,7 +54,7 @@ expect par7 35
 press SEL
 tap OCT+
 release SEL
-expect view 8
+expect view 7
 spin K1 3
 expect par196 0
 spin K3 1
@@ -96,7 +99,7 @@ expect pool 0x6AD
 # the first six black keys are the drum tracks: SEL + key opens the Kit page with that track, EDIT + key mutes it, again unmutes
 press SEL
 tapkey b1
-expect view 8
+expect view 7
 tapkey b1
 expect par267 0
 release SEL
@@ -110,20 +113,21 @@ expect par266 1
 tapkey b0
 expect par266 0
 release EDIT
-expect view 8
+expect view 7
 expect pool 0x6AD
-# the pad's voice page: Voices (the third piece's pad) is the library's third entry
+# the pad's voice page (Pad > Shape > Sound): Formant (the third patch's pad) is the library's third entry
 tap ENV
 expect view 1
 press SEL
 tap OCT+
 release SEL
-expect view 2
+expect view 22
 spin K1 2
 expect par22 1
 expect par12 67
 wait 100
 shot padvoice.png
+tap ENV
 tap ENV
 expect view 1
 # the editor's commands: VOICE takes a library entry into the pad (and says so), REGEN makes new patterns, VOICES of a kind that is not there is an error
@@ -145,34 +149,32 @@ sysex F0 7D 41 06 F7
 wait 50
 expect_sysex F0 7D 41 06 F7
 expect par264 >0
-# wide knobs step by size: Pad voice > Cut (200..4000 Hz) moves tens of Hz a click, not one
+# wide knobs step by size: Pad > Sound > Cutoff (200..4000 Hz) moves tens of Hz a click, not one
 press SEL
 tap OCT+
 release SEL
-expect view 2
-spin K4 1
+expect view 22
+spin K2 1
 expect par104 >720
 expect par104 <780
-spin K4 10
+spin K2 10
 expect par104 >1200
-spin K4 -40
+spin K2 -40
 expect par104 200
 wait 100
 shot cut.png
 # the Drum page's Sound page: Decay steps by size, and Auto (-1) is below the lowest; its arc is a plain one, not a pan's
 tap SEQ
-expect view 7
+expect view 4
 press SEL
 tap OCT+
 release SEL
 spin K1 -9
-press SEL
-tap OCT+
-release SEL
-expect view 9
 tap SEL
 wait 600
-expect view 12
+expect view 8
+turn SELECT 1 100
+expect view 9
 spin K3 1
 expect par133 480
 spin K3 -60
@@ -186,14 +188,14 @@ wait 100
 shot decay.png
 # the Mix page (after Sound and Sound 2): the track's Pan
 turn SELECT 2 100
-expect view 14
+expect view 11
 spin K2 -3
 expect par140 -3
 wait 100
 shot kit_pan.png
-# the Pulse page: Vary is its fourth knob
+# the Drums' Play page: Mutate is its third knob
 tap SEQ
-spin K4 3
+spin K3 3
 expect par263 38
 wait 1500
 shot pulse.png
@@ -203,7 +205,7 @@ expect view 0
 press SEL
 tap OCT-
 release SEL
-expect view 64
+expect view 66
 press SEL
 tap OCT+
 release SEL
@@ -215,28 +217,29 @@ press GLO
 expect stutter 1
 expect par278 1
 wait 2000
-expect view 7
+expect view 4
 release GLO
 expect stutter 0
 expect par278 0
-expect view 7
+expect view 4
 release SEL
-expect view 7
+expect view 4
 expect par264 >0
-# THE STEP SEQUENCER: on the Kit and Drum pages the white keys are the steps of the selected track. Hits 0 plays the drawn patterns
+# THE STEP SEQUENCER: on the Kit and Drum pages the white keys are the steps of the selected track. Hits 0 plays the fixed patterns
 # (track 1's are the thump on 1, 5, 9, 13, accent on 1: 0x11 and 0x01 in the low byte)
 tap SEQ
 press SEL
 tapkey b0
 release SEL
-expect view 8
+expect view 7
+tap HOME
 tap SEQ
 spin K2 -100
 expect par7 0
 press SEL
 tap OCT+
 release SEL
-expect view 8
+expect view 7
 tapkey w2
 expect par145 21
 tapkey w2
@@ -247,17 +250,18 @@ expect par147 1
 wait 100
 leds
 shot steps.png
-# a step past the track's length does nothing
-press SEL
-tap OCT+
-release SEL
-expect view 9
+# a step past the track's length does nothing (SEL goes down to the Deep page it was last on, Mix; SELECT goes back to Pattern)
+tap SEL
+wait 600
+expect view 11
+turn SELECT -3 100
+expect view 8
 spin K1 -10
 tapkey w9
 expect par145 17
 expect par146 17
 spin K1 10
-# generated patterns: the first step press takes them into the drawn ones, and Hits goes to 0
+# generated patterns: the first step press takes them into the fixed ones, and Hits goes to 0
 tap SEQ
 spin K2 3
 expect par7 3

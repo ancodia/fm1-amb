@@ -1,4 +1,4 @@
-# Backdrop (setting 326, global): the mandala behind every screen. 0 moving (the default), 1 still, 2 off.
+# Visual (setting 326, global): the mandala behind every screen. 0 moving (the default), 1 still, 2 off.
 wait 1500
 expect par326 0
 wait 1000
@@ -23,7 +23,7 @@ sysex F0 7D 41 04 00 01 02 46 40 00 02 F7
 wait 300
 expect par326 2
 shot backdrop_off.png
-# saved with the device, not the piece: it survives a restart and a piece change
+# saved with the device, not the patch: it survives a restart and a patch change
 tap SAVE
 reboot
 wait 500

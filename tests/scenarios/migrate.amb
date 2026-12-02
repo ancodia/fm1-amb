@@ -1,5 +1,5 @@
 # a project saved by 0.9 before the layer pages (format 3) loads with its settings; the bass's and
-# the pulse's new ones come from each piece's recipe
+# the pulse's new ones come from each patch's recipe
 wait 300
 turn PRESET 4
 expect piece 4

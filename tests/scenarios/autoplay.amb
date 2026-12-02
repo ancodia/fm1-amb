@@ -1,4 +1,4 @@
-# Autoplay: on (the default) the FM-1 grows as soon as it is switched on; off, it waits for PLAY. A setting of the player's, not the piece's.
+# Autoplay: on (the default) the FM-1 runs as soon as it is switched on; off, it waits for PLAY. A setting of the player's, not the patch's.
 wait 300
 expect playing 1
 expect par315 1
@@ -11,7 +11,7 @@ reboot
 wait 500
 expect par315 0
 expect playing 0
-# PLAY starts it, and a piece change leaves the setting alone
+# PLAY starts it, and a patch change leaves the setting alone
 tap PLAY
 wait 300
 expect playing 1

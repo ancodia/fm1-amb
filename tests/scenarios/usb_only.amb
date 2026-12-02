@@ -25,7 +25,7 @@ wait 300
 peakreset
 wait 1500
 expect peak_db_max -90
-# back to the speaker: it is not a piece's setting, so it holds through a piece change and is saved as a global
+# back to the speaker: it is not a patch's setting, so it holds through a patch change and is saved as a global
 midi BF 63 02
 midi BF 62 06
 midi BF 06 00
@@ -37,7 +37,7 @@ wait 1500
 expect peak_db_min -40
 # the panel's Speaker knob (Setup, knob 3) is the same setting the other way round: Off is USB only
 tap GLO
-expect view 11
+expect view 6
 spin K3 -1
 expect par262 1
 spin K3 1

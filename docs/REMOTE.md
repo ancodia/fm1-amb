@@ -465,3 +465,4 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 345 | Auto chance | Drums | 0..100 | 100 | - | 2/89 |
 | 346 | Auto length | Drums | 0..5 | 2 | - | 2/90 |
 | 347 | Auto random | Drums | 0..100 | 0 | - | 2/91 |
+| 348 | Deep pages | Global | 0..1 | 1 | - | 2/92 |

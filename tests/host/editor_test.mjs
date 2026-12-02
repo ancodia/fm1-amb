@@ -268,4 +268,18 @@ check(near(osc(0.05, 300, 10), -0.7) && Math.abs(osc(0.5, 300, 10) - 0.1140) < 1
 check(near(osc(0.25, 0, 50), 1) && osc(0.25, 0, 20) !== 1, "a warped sine moves its peak");
 check(near(osc1(0, 0, 50, 0, 0, 0), 0) && near(osc1(0, 0, 50, 0, 1, 0), 1), "osc 1: the sub starts at its peak");
 check(FMT.warp(50) === "None" && FMT.wshape(150) === "Triangle → Saw 50%" && FMT.wshape(300) === "Square" && FMT.detune(7) === "±3.5 cents", "wave formats");
+{ // the layers: Song, Pad, Lead, Bass, Drums, FX, Setup (the FM-1's layer buttons), each Play, then Shape, then Deep
+  const ids = LAYERS.map((L) => L.id).join();
+  check(ids === "song,pad,lead,bass,drums,fx,setup", "the layers are in the order of the FM-1's buttons: " + ids);
+  let ok = true;
+  for (const L of LAYERS) {
+    const d = L.cards.map((k) => k.depth ?? "?");
+    const play = L.cards.filter((k) => k.depth === "play");
+    if (d.some((x) => !["play", "shape", "deep"].includes(x))) { ok = false; console.log("  card without a depth in", L.id); }
+    if (d[0] !== "play" || play.length !== 1) { ok = false; console.log("  " + L.id + ": one Play card, first"); }
+    if (d.join().replace(/shape,/g, "s,").indexOf("deep") >= 0 && d.lastIndexOf("shape") > d.indexOf("deep")) { ok = false; console.log("  " + L.id + ": Deep after Shape"); }
+    if (play[0] && play[0].c.length !== (L.id === "setup" ? 2 : 4)) { ok = false; console.log("  " + L.id + ": the Play card's settings"); }
+  }
+  check(ok, "each layer: a Play card first (four settings), then Shape cards, then Deep cards");
+}
 console.log(fails ? "EDITOR TESTS FAILED" : "editor ok"); process.exit(fails ? 1 : 0);

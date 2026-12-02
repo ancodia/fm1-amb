@@ -15,7 +15,7 @@ wait 100
 expect scope_src 5
 tap SEL
 wait 600
-expect view 8
+expect view 7
 expect scope_src 6
 tap FX
 wait 100

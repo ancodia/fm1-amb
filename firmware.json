@@ -10,7 +10,6 @@
   "install": "https://ancodia.github.io/kharayo/install/",
   "site": "https://ancodia.github.io/kharayo/",
   "source": "https://github.com/ancodia/kharayo",
-  "screenshot": "docs/img/screen-garden.png",
   "hardware": {
     "models": ["FM-1"],
     "flash": ["856014", "B36014"],

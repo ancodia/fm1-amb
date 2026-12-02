@@ -116,6 +116,7 @@ enum {
     P_DRREST,                                         /* the drums' chance (per mille per Evolve %, 15 as it was) to rest a few bars */
     P_DROP, P_DRLEN, P_DRRND, P_DRLAY, P_DRDRM,       /* drop-outs: the chance each bar one of the chosen parts drops out (%), for how long (1/2, 1, 2, 4, 8 bars), how loosely (%), which layers (bits: pad, bells, bass) and drum tracks (a mask of 6) */
     P_ASTUT, P_AEVERY, P_ACHANCE, P_ALEN, P_ARAND,    /* the stutter by itself: on/off, every how many bars it is due, the chance it comes (%: 100 regular), how long it lasts (1/16, 1/8, 1/4, 1/2, 1 bar, 2 bars), how loosely (%) */
+    P_DEEP,                                           /* the layer buttons also step into the Deep pages (1), or only Play and Shape (0); global */
     P_NPARAMS
 };
 /* a drum track's settings (offsets from its first), and what each means by machine (editor: web/editor/kit.js) */

@@ -11,7 +11,7 @@ reboot
 wait 300
 expect par133 900
 expect par129 0
-# a kit object of the build with 320 settings (160 in the kit) still loads whole: track 5's decay, a piece name, and a setting made since (its default)
+# a kit object of the build with 320 settings (160 in the kit) still loads whole: track 5's decay, a patch name, and a setting made since (its default)
 storekit1 2345
 reboot
 wait 300

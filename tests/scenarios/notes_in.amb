@@ -1,17 +1,17 @@
-# notes in: a layer listens on its MIDI out channel (pad 1, bells 2, bass 3, drums 10). Play: the layer is a sound module. Guide: the notes steer the garden.
+# notes in: a layer listens on its MIDI out channel (pad 1, lead 2, bass 3, drums 10). Play: the layer is a sound module. Follow: the notes steer the universe.
 wait 300
 tap PLAY
 wait 200
 expect playing 0
 expect own 0
-# the pad, Play (the default): a note on channel 1 sounds it even though the garden rests; the layer is taken over
+# the pad, Play (the default): a note on channel 1 sounds it even though the universe rests; the layer is taken over
 wait 20000
 expect pad_amp <3
 midi 90 3C 64
 wait 1500
 expect own 1
 expect pad_amp >8
-# the note ends: it falls; four seconds after, the pad is the garden's again
+# the note ends: it falls; four seconds after, the pad is the universe's again
 midi 80 3C 00
 wait 2500
 expect pad_amp <3
@@ -51,7 +51,7 @@ midi 90 3C 64
 wait 300
 expect own 0
 midi 80 3C 00
-# Guide (2): the notes held are the pad's chord, and the garden plays on
+# Follow (2): the notes held are the pad's chord, and the universe plays on
 midi BF 63 02
 midi BF 62 12
 midi BF 06 00
@@ -76,7 +76,7 @@ expect chordroot 4
 midi 80 40 00
 midi 80 43 00
 midi 80 47 00
-# the bells, Play: a note on channel 2 strikes a bell; the bells' loops stop meanwhile
+# the lead, Play: a note on channel 2 strikes a bell; the lead' loops stop meanwhile
 midi BF 63 02
 midi BF 62 12
 midi BF 06 00

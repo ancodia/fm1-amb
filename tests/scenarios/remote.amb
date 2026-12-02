@@ -23,7 +23,7 @@ expect par30 700
 midi BE 02 00
 wait 100
 expect par0 100
-# program change: the piece
+# program change: the patch
 midi CF 03 00
 wait 100
 expect piece 3
@@ -36,7 +36,7 @@ spin K1 -10
 wait 200
 expect par0 90
 expect_out USB BF 02 72
-# the piece chosen on the panel goes out as a program change (not for one the computer sent: it is not sent back)
+# the patch chosen on the panel goes out as a program change (not for one the computer sent: it is not sent back)
 out
 turn PRESET 1
 wait 200
@@ -49,13 +49,13 @@ expect piece 5
 expect_no_out USB CF 05 00
 midi CF 00 00
 wait 100
-# SysEx: HELLO (version 5, 348 settings, 28 in the recipes, 8 pieces, the piece playing, the table's hash: it changes with any setting's name, range or default;
+# SysEx: HELLO (version 5, 349 settings, 28 in the recipes, 8 patches, the patch playing, the table's hash: it changes with any setting's name, range or default;
 # tools/gen_editor_params.sh writes the same into web/editor/params.json)
 sysex_out
 sysex F0 7D 41 01 F7
 wait 50
-expect_sysex F0 7D 41 01 05 02 5C 00 1C 08 00 35 7D 68 0E F7
-# SET Bells (index 1) to 77: 77 + 2^20 as three 7-bit bytes is 40 00 4D
+expect_sysex F0 7D 41 01 05 02 5D 00 1C 08 00 0C 49 11 3A F7
+# SET Lead (index 1) to 77: 77 + 2^20 as three 7-bit bytes is 40 00 4D
 sysex F0 7D 41 04 00 01 00 01 40 00 4D F7
 wait 50
 expect par1 77

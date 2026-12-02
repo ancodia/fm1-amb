@@ -13,7 +13,7 @@ import { icon } from "./icons.js";
 import { osc, osc1 } from "./wave.js";
 
 const $ = (s) => document.querySelector(s);
-const COLOR = { glitch: "--glitch", song: "--song", pad: "--pad", bells: "--bells", bass: "--bass", pulse: "--pulse", space: "--space", device: "--device", other: "--other" };
+const COLOR = { song: "--song", pad: "--pad", lead: "--bells", bass: "--bass", drums: "--pulse", fx: "--space", setup: "--device", other: "--other" };
 let dev = null, table = null, by = new Map(), vals = [], refresh = new Map(), pending = new Map(), timer = 0, current = "song";
 let muteUser = [0, 0, 0, 0], solo = -1, untrackedSet = new Set();
 
@@ -250,7 +250,7 @@ function holdButton(name, color) {                  // a momentary switch: on wh
 }
 
 function card(L, k) {
-  const color = COLOR[L.id], c = el("section", "card"); c.style.setProperty("--c", `var(${color})`);
+  const color = COLOR[L.id], c = el("section", "card"); c.style.setProperty("--c", `var(${color})`); if (k.depth === "play") c.classList.add("play");
   const h = el("h3", "", `<span>${k.t}</span>`), rb = el("button", "", icon("reset", 14)); rb.title = "Reset this card to the defaults"; rb.type = "button";
   const names = (k.kit ? KIT_NAMES : k.c.map((x) => x.n)).concat(k.loops ? LOOPS.flatMap(([t]) => [1, 2, 3, 4].map((i) => t.replace("{n}", i))) : []);
   rb.onclick = () => names.forEach((n) => put(n, by.get(n).def));
@@ -293,7 +293,16 @@ function show(id) {
   const m = $("#main"); m.textContent = ""; refresh.forEach((fs, i) => refresh.set(i, fs.filter((f) => f.keep)));   // the cards' own refreshers go
   const h = el("h2", "", icon(L.icon, 26) + `<span>${L.name}</span>`); h.style.setProperty("--c", `var(${COLOR[L.id]})`);
   const b = el("p", "blurb", L.blurb), g = el("div", "cards");
-  m.append(h, b, g); for (const k of L.cards) g.append(card(L, k));
+  m.append(h, b, g);
+  // a layer is its Play card, then its Shape cards, then its Deep cards in a fold: the same three depths as the FM-1's layer button
+  for (const k of L.cards) if ((k.depth ?? "shape") !== "deep") g.append(card(L, k));
+  const deep = L.cards.filter((k) => k.depth === "deep");
+  if (deep.length) {
+    const f = el("details", "deep"), gd = el("div", "cards");
+    f.append(el("summary", "", `Deep <small>${deep.map((k) => k.t).join(", ")}</small>`), gd);
+    for (const k of deep) gd.append(card(L, k));
+    f.style.setProperty("--c", `var(${COLOR[L.id]})`); if (qs.has("deep")) f.open = true; m.append(f);   // (?deep: open, for the screenshots)
+  }
 }
 
 // ---- the mixer strip: the four layers' levels, mutes and solo
@@ -427,6 +436,7 @@ document.addEventListener("keydown", (e) => {                 // Ctrl or Cmd + Z
 $("#reset").onclick = () => {                                 // the piece from nothing: the layers silent, the drum tracks on no machine (one undo step)
   if (!confirm("Clear this patch? The pad, lead and bass go silent and every drum track goes to Off. You can undo it.")) return;
   for (const n of ["Pad", "Lead", "Bass", "T1 machine", "T2 machine", "T3 machine", "T4 machine", "T5 machine", "T6 machine"]) setValue(by.get(n).i, 0, true);
+  if (locks.size) setLocks([...locks.keys()].map((k) => [k, P.LOCK_NONE]));   // the step locks too, as the FM-1's clear does
   status("Patch cleared.");
 };
 $("#save").onclick = () => {   // a patch as JSON: the settings by name (so a later firmware can still read it)

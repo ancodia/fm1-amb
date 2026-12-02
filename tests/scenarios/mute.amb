@@ -1,4 +1,4 @@
-# a mute is a performance switch: set from the computer (NRPN 126, Mute bells), kept through a piece change, never saved
+# a mute is a performance switch: set from the computer (NRPN 126, Mute lead), kept through a patch change, never saved
 wait 300
 midi BF 63 00
 midi BF 62 7E

@@ -103,6 +103,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Drum skip", 0, 100, 15},
     {"Dropout", 0, 100, 0}, {"Dropout length", 0, 4, 2}, {"Dropout random", 0, 100, 0}, {"Dropout layers", 0, 7, 7}, {"Dropout drums", 0, 63, 63},
     {"Auto stutter", 0, 1, 0}, {"Auto every", 1, 16, 4}, {"Auto chance", 0, 100, 100}, {"Auto length", 0, 5, 2}, {"Auto random", 0, 100, 0},
+    {"Deep pages", 0, 1, 1},
 };
 static const char *const MACHINE_NAME[DM_N] = {"Off", "Kick", "Snare", "Metal", "FM", "Tone", "Noise"};
 const char *en_machine_name(int m) { return MACHINE_NAME[(unsigned)m < DM_N ? m : 0]; }
@@ -202,7 +203,7 @@ void en_param_text(int i, int v, char *b)
     const char *s = 0;
     if (i == P_ETIME)
         s = ETIME_NAME[(unsigned)v < 6u ? v : 0];
-    else if (i == P_MIDI || i == P_CLKIN || i == P_STUTTER || i == P_ASTUT)
+    else if (i == P_MIDI || i == P_CLKIN || i == P_STUTTER || i == P_ASTUT || i == P_DEEP)
         s = ONOFF[v ? 1 : 0];
     else if (i == P_DRLEN)
         s = v == 4 ? "8 bars" : v == 3 ? "4 bars" : v == 2 ? "2 bars" : v == 1 ? "1 bar" : "1/2 bar";

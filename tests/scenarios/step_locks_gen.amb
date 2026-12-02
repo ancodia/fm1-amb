@@ -1,4 +1,4 @@
-# step locks with generated patterns (Hits above 0): holding a step does not turn the patterns into drawn ones; Lock follow puts the lock on the hit
+# step locks with generated patterns (Hits above 0): holding a step does not turn the patterns into fixed ones; Lock follow puts the lock on the hit
 wait 300
 press SEQ
 release SEQ
@@ -6,7 +6,7 @@ press SEL
 tap OCT+
 release SEL
 wait 100
-expect view 8
+expect view 7
 # Hits 80 (setting 7), generated (Drum mode 0)
 sysex F0 7D 41 04 00 01 00 07 40 00 50 F7
 wait 100
@@ -20,7 +20,7 @@ expect par313 1
 # a rest has no hit to lock: no page, and nothing changes
 key w1 down
 wait 400
-expect view 8
+expect view 7
 key w1 up
 wait 100
 expect par7 80
@@ -28,14 +28,14 @@ expect nlocks 0
 # a hit: the page, a lock on the hit's number (hit 0: key 0*32 + 1), the patterns still generated
 key w0 down
 wait 400
-expect view 16
+expect view 13
 turn K2 1
 wait 100
 expect nlocks 1
 expect lock1 37
 key w0 up
 wait 200
-expect view 8
+expect view 7
 expect par7 80
 expect par129 0
 wait 50

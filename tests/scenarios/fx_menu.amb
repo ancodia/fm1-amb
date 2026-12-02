@@ -1,72 +1,44 @@
-# FX lists its effects (Delay, Reverb, Tape, Echoplex, Glitch): SELECT moves the cursor, SEL goes into the row, SEL twice comes back to the same row
+# FX: Play (Delay, Reverb, Size, Drive), then Shape (Delay, Reverb, Stutter) and Deep (Tape, Echo, Auto stutter); a card of two pages (Reverb, Reverb 2) is two pages of the depth
 wait 300
 tap FX
-expect view 10
-turn SELECT 2 100
-expect view 10
-tap SEL
-wait 600
-expect view 56
-# in an effect SELECT steps its pages
-turn SELECT 1 100
-expect view 57
-turn SELECT -1 100
-expect view 56
-tap SEL
-wait 100
-tap SEL
-wait 600
-expect view 10
-# the cursor is where it was left
-tap SEL
-wait 600
-expect view 56
-tap SEL
-wait 100
-tap SEL
-wait 600
-expect view 10
-# the end of the list: no wrap (Auto stutter is the last row), and one up from it Glitch
-turn SELECT 9 100
-expect view 10
-tap SEL
-wait 600
-expect view 60
-tap SEL
-wait 100
-tap SEL
-wait 600
-expect view 10
-turn SELECT -1 100
-tap SEL
-wait 600
-expect view 58
-spin K1 -10
-expect par279 90
-tap SEL
-wait 100
-tap SEL
-wait 600
-expect view 10
-# a card of two pages is one row (Reverb, Reverb 2): the cursor is on Reverb after coming back from the second
-turn SELECT -6 100
-turn SELECT 1 100
-tap SEL
-wait 600
-expect view 54
-turn SELECT 1 100
-expect view 55
-tap SEL
-wait 100
-tap SEL
-wait 600
-expect view 10
-tap SEL
-wait 600
-expect view 54
+expect view 5
 # FX's own knobs: the sends, Size and Drive
-tap FX
-expect view 10
 spin K4 -2
 expect par53 34
 shot fx_list.png
+# Shape: Delay first, then Reverb and its second page, Stutter and Stutter 2; SELECT goes round
+tap FX
+expect view 54
+turn SELECT 1 100
+expect view 55
+turn SELECT 1 100
+expect view 56
+turn SELECT 1 100
+expect view 57
+turn SELECT 1 100
+expect view 58
+turn SELECT 1 100
+expect view 54
+# SEL goes down to Deep (Tape, Echo, Auto stutter and its second page), SEL twice comes back to the Shape page it was on
+tap SEL
+wait 600
+expect view 59
+turn SELECT -1 100
+expect view 62
+tap SEL
+wait 100
+tap SEL
+wait 600
+expect view 54
+tap SEL
+wait 100
+tap SEL
+wait 600
+expect view 5
+# the Deep page it was last on comes back when the button steps down again
+tap FX
+expect view 54
+tap FX
+expect view 62
+tap FX
+expect view 5

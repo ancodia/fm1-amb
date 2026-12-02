@@ -8,6 +8,9 @@
 #include "amb.h"
 
 #define APP_NAME "KHARAYO"
+#define APP_TAGLINE "[tagline]"      /* under the name on the start-up screen (ui.c app_splash) */
+#define APP_SPLASH                       /* the start-up screen is the app's: the mandala and the name (fm1-base calls app_splash) */
+void app_splash(void);
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
 #ifdef APP_VERSION                       /* a release build passes its own (tools/build.py --release) */
 #define EN_VERSION APP_VERSION

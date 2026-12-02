@@ -3,7 +3,7 @@ wait 2000
 tap REC
 wait 50
 expect frozen 1
-shot frozen.png
+shot hold.png
 wait 3000
 tap REC
 wait 50
@@ -21,8 +21,8 @@ wait 50
 expect playing 0
 wait 50000
 expect pad_level <1
-shot resting.png
-# while resting, the change saves itself
+shot stopped.png
+# while stopped, the change saves itself
 wait 5000
 expect dirty 0
 expect store_writes >0
