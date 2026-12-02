@@ -15,10 +15,10 @@ A deep-purple screen with a peach accent, and a slowly evolving mandala turning 
 
 ![The editor on the Pad layer](docs/img/editor-pad.png)
 
-- **Try it in your browser** (no FM-1 needed): <https://ancodia.github.io/khr1/emu/>
-- **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://ancodia.github.io/khr1/install/>
-- **Read the manual**: <https://ancodia.github.io/khr1/manual/> (source: [docs/MANUAL.md](docs/MANUAL.md))
-- **Download the firmware file**: [releases](https://github.com/ancodia/khr1/releases)
+- **Try it in your browser** (no FM-1 needed): <https://ancodia.github.io/khr-1/emu/>
+- **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://ancodia.github.io/khr-1/install/>
+- **Read the manual**: <https://ancodia.github.io/khr-1/manual/> (source: [docs/MANUAL.md](docs/MANUAL.md))
+- **Download the firmware file**: [releases](https://github.com/ancodia/khr-1/releases)
 
 Installing it is at your own risk, though it's hard to get stuck: the web installer can put
 M-VAVE's own firmware back, and an FM-1 that fails to start twice comes up in a safe mode the
@@ -105,7 +105,7 @@ KHR-1 also tells the [FM-1 Screen Reader](https://charlesvestal.github.io/fm1-re
 shows, over USB: the page and its knobs, a knob's value as it turns, the patch, the chord as it moves,
 and what each button did.
 
-The [manual](https://ancodia.github.io/khr1/manual/) has the rest.
+The [manual](https://ancodia.github.io/khr-1/manual/) has the rest.
 
 ## Building and testing
 

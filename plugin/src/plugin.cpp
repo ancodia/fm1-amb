@@ -24,7 +24,7 @@ static const int kNP = sizeof kParams / sizeof kParams[0];
 static const clap_id kSendParam = 1000;          // "Send to FM-1 when the project opens"
 
 static const char *kFeatures[] = {CLAP_PLUGIN_FEATURE_NOTE_EFFECT, CLAP_PLUGIN_FEATURE_UTILITY, nullptr};
-static const clap_plugin_descriptor_t kDesc = {CLAP_VERSION, "dev.ancodia.khr1", "KHR-1", "ancodia", "https://github.com/ancodia/khr1", "", "",
+static const clap_plugin_descriptor_t kDesc = {CLAP_VERSION, "dev.ancodia.khr1", "KHR-1", "ancodia", "https://github.com/ancodia/khr-1", "", "",
                                                "0.1", "The KHR-1 FM-1's settings as parameters, and its editor", kFeatures};
 
 // KHR1_DEBUG=1: every setting the plug-in sends to the FM-1, and where it came from, in $XDG_RUNTIME_DIR/khr1-plugin.log (a DAW hides stderr)

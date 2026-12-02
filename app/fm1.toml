@@ -15,7 +15,7 @@ include = ["dsp"]
 o2 = ["dsp/amb.c"]             # the engine, at -O2
 # the site
 tagline = "[tagline]"
-repo = "https://github.com/ancodia/khr1"
+repo = "https://github.com/ancodia/khr-1"
 licence = "MPL-2.0"
 credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments)."
 
@@ -23,6 +23,6 @@ credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hü
 author = "Charles Vestal"
 description = "[one-line description]"
 tags = ["ambient", "generative", "fm"]
-install = "https://ancodia.github.io/khr1/install/"
-site = "https://ancodia.github.io/khr1/"
+install = "https://ancodia.github.io/khr-1/install/"
+site = "https://ancodia.github.io/khr-1/"
 screenshot = "docs/img/screen-universe.png"

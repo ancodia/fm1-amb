@@ -17,7 +17,7 @@ It was a **clean break**. AMB-1's saved patches on the FM-1 (the storage tags ch
 | flash magics `ENO1` / `AMK1` / `AML1` | `KHR1` / `KHK1` / `KHL1` |
 | JS bridge `ambSend` `ambRecv` `ambSet` `AmbNative` `AmbAudio` `ambOpened` | `khSend` `khRecv` `khSet` `KhNative` `KhAudio` `khOpened` |
 | localStorage `amb1.listenInput`, `amb1.table.*`, `eno-app-1`; service-worker cache `amb-editor-v2` | `khr1.listenInput`, `khr1.table.*`, `khr1-app-1`; `khr1-editor-v1` |
-| `charlesvestal.github.io/fm1-amb/`, `github.com/charlesvestal/fm1-amb` | `ancodia.github.io/khr1/`, `github.com/ancodia/khr1` |
+| `charlesvestal.github.io/fm1-amb/`, `github.com/charlesvestal/fm1-amb` | `ancodia.github.io/khr-1/`, `github.com/ancodia/khr-1` |
 | tagline and descriptions | `[tagline]`, `[one-line description]` (placeholders) |
 
 Kept: the `en_` prefix and the file names `amb.c` / `amb.h` / `amb_test.c` (internal), the engine's `P_*` setting names in code, `V_BELLS` / `P_BELLS` (internal), the credits to fm1-base, fm1-reader, FoMni-1 and Felucca (real upstreams, with their own URLs), and the package/author fields in `firmware.json` and `fm1.toml` (the author is still Charles Vestal there until you change it).
@@ -85,4 +85,4 @@ Where it differs from the proposal:
 ## Still to decide
 
 - The placeholders: `[tagline]`, `[one-line description]`, `[what it is: intro paragraph]`, `[credits: …]`, and the names PATCH1 to PATCH8 and KIT1 to KIT6.
-- The repository name (`ancodia/khr1`) and the author fields.
+- The repository name (`ancodia/khr-1`) and the author fields.

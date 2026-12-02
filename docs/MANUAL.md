@@ -32,7 +32,7 @@ and let it run.
 
 ## 1. Install
 
-To try KHR-1 first, open the [KHR-1 emulator](https://ancodia.github.io/khr1/emu/). It runs
+To try KHR-1 first, open the [KHR-1 emulator](https://ancodia.github.io/khr-1/emu/). It runs
 the same code in your browser, with sound, and you can play it with a mouse, a touch screen or the
 keyboard.
 
@@ -43,7 +43,7 @@ moves the editor too). With a real FM-1 connected there is no emulator: the page
 setting that comes from the computer shows its name and value on the FM-1's screen for a moment. (A change
 of many settings at once, such as a new patch, says nothing.)
 
-To install it, open the [web installer](https://ancodia.github.io/khr1/install/) in Chrome
+To install it, open the [web installer](https://ancodia.github.io/khr-1/install/) in Chrome
 or Edge. Connect the FM-1 with a USB data cable and press Install. Don't unplug it while it's
 writing. When it's done, the FM-1 restarts into KHR-1.
 
@@ -57,8 +57,8 @@ updater, M-UPGRADE, works too.
 <details><summary>Install from the command line</summary>
 
 Download the firmware file (for example `khr-1-1.0.fwsc`) from the
-[releases page](https://github.com/ancodia/khr1/releases), get the KHR-1 source from GitHub
-(`git clone --recursive https://github.com/ancodia/khr1`), install Python 3 with
+[releases page](https://github.com/ancodia/khr-1/releases), get the KHR-1 source from GitHub
+(`git clone --recursive https://github.com/ancodia/khr-1`), install Python 3 with
 `pip3 install mido python-rtmidi`, and run:
 
 ```
@@ -716,7 +716,7 @@ The script downloads M-VAVE's FM-1 firmware (V16 and V15) and JieLi's flash load
 against known fingerprints. It writes only the firmware area of the memory, never the bootloader or
 the FM-1's own settings, and checks everything it writes. Running it again is always safe. If it
 fails, copy everything in the Terminal window and
-[open an issue](https://github.com/ancodia/khr1/issues). If the FM-1 never shows up at all,
+[open an issue](https://github.com/ancodia/khr-1/issues). If the FM-1 never shows up at all,
 Felucca's [FM-1-transporter](https://github.com/kurogedelic/FM-1-transporter) (a small RP2040 board
 wired to the USB lines) can still reach it.
 

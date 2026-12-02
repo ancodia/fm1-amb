@@ -19,7 +19,7 @@ Branch `khr1`. Everything under "Done" is built and tested on the host (`sh test
 
 ## Next
 1. **Replace the placeholders**: `[tagline]`, `[one-line description]`, the intro paragraphs and credits in the README and manual, and the names PATCH1 to PATCH8 and KIT1 to KIT6.
-2. **Rename the repository** to `ancodia/khr1` (the links, the words URL and the Pages site point at it) and publish a new words file for the screen reader.
+2. **Rename the repository** to `ancodia/khr-1` (the links, the words URL and the Pages site point at it) and publish a new words file for the screen reader.
 3. **Play from the DAW**: each layer (pad, lead, bass, kit) gets a source: generated, MIDI, or both. Open question: the pad's channel-1 notes toggle the scale today; proposed: move that to the control channel when the pad is on MIDI or both.
 4. **Custom sounds and their menus**: a sound designer in the editor for any layer's voice, and the choice of which settings each page shows. The panel reads its menu through `view_layer` / `view_depth` / `menu_*` (`app/ui.c`), so a flash object written by the editor can replace the const table (a page's `cont` flag, which makes a second page of a card, is data too); the SysEx for it, and the flash format, are not designed yet.
 5. **The editor shows a dropped part** (Song, Arrange) dimmed.

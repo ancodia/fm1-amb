@@ -7,9 +7,9 @@
   "tagline": "[tagline]",
   "description": "[one-line description]",
   "tags": ["ambient", "generative", "fm"],
-  "install": "https://ancodia.github.io/khr1/install/",
-  "site": "https://ancodia.github.io/khr1/",
-  "source": "https://github.com/ancodia/khr1",
+  "install": "https://ancodia.github.io/khr-1/install/",
+  "site": "https://ancodia.github.io/khr-1/",
+  "source": "https://github.com/ancodia/khr-1",
   "screenshot": "docs/img/screen-universe.png",
   "hardware": {
     "models": ["FM-1"],
