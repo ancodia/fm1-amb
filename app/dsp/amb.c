@@ -42,7 +42,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     /* remote-only: the sound's own settings, each default the constant it replaced */
     {"Kick drop", 10, 60, 22}, {"Kick glide", 2, 100, 12}, {"Kick decay", 50, 2000, 450},
     {"Hat decay", 10, 400, 60}, {"Hat choke", 5, 100, 20},
-    {"Bass sine", 0, 100, 75}, {"Bass sub", 0, 100, 45}, {"Bass 2nd", 0, 60, 12}, {"Bass atk", 10, 8000, 2500},
+    {"Bass sine", 0, 100, 75}, {"Bass sub", 0, 100, 30}, {"Bass 2nd", 0, 60, 30}, {"Bass atk", 10, 8000, 2500},
     {"Bass rel", 50, 10000, 4000}, {"Bass verb", 0, 50, 8},
     {"Echo fb", -1, 95, -1},  {"Plate dec", -1, 995, -1}, {"Plate damp", 0, 95, 45}, {"Plate bw", 10, 100, 60},
     {"Plate mod", 0, 100, 100},
@@ -3183,11 +3183,13 @@ static void render_pad(uint32_t n)
     pad_bus(n);
 }
 
+#define BASS_GAIN 0.9f                         /* the bass layer's gain: it sat 3 to 17 dB under the pad at 0.42, thin on a small speaker */
+#define BASS_BITE 1.6f                         /* the oscillators' sum goes through a soft clip, always: its harmonics carry the bass where a small speaker can't */
 static void render_bass(uint32_t n)
 {
     uint32_t j;
     const int bpl = OWN_PLAY(2), seq = par[P_BMODE] != 0 && !bpl;     /* played from MIDI in: sounds while a note is held */
-    const float g = bass_vol * mute_g[2] * 0.42f,
+    const float g = bass_vol * mute_g[2] * BASS_GAIN,
                 tgt = bpl ? (held_any(2) ? 1.0f : 0.0f) : seq ? (en_playing && bass.gate ? bass.vel : 0.0f) : (en_playing && !bass.rest ? 1.0f : 0.0f),
                 rate = seq ? (tgt > 0.0f ? fm_maxf(bass_atk, 1.0f / (0.012f * EN_SR)) : fm_maxf(bass_rel, 1.0f / (0.3f * EN_SR)))   /* notes that speak, and end */
                            : tgt > 0.0f ? bass_atk : bass_rel;
@@ -3223,6 +3225,7 @@ static void render_bass(uint32_t n)
             if (ph2 >= 1.0f)
                 ph2 -= 1.0f;
         }
+        x = fm_tanhf(x * BASS_BITE) * (1.0f / BASS_BITE) * 1.25f;   /* (a little above unity: the soft clip takes the peaks) */
         ph += inc;
         if (ph >= 2.0f)                          /* two turns: the sub-octave's period */
             ph -= 2.0f;

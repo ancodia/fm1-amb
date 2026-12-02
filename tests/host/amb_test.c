@@ -1411,7 +1411,26 @@ int main(int argc, char **argv)
             r[c] = sqrtf(sum2);
             CHECK(!bad && peak < 1.0f, "bass osc %d: peak %f", c, (double)peak);
         }
-        CHECK(r[0] > 0.01f && r[1] > r[0] * 1.03f, "bass: Osc2 level 100 adds to the bass (%f against %f)", (double)r[1], (double)r[0]);
+        {   /* Bass 100, alone, with and without Drive 100: heard, and clear of the master's limit */
+            static const int D[2] = {0, 100};
+            float rm[2];
+            for (c = 0; c < 2; c++) {
+                int k2;
+                en_init();
+                for (k2 = 0; k2 < P_NPARAMS; k2++)
+                    en_set(k2, en_param_info(k2)->def);
+                en_set(P_PAD, 0), en_set(P_BELLS, 0), en_set(P_PULSE, 0), en_set(P_ECHO, 0), en_set(P_REVERB, 0);
+                en_set(P_BASS, 100), en_set(P_BDRIVE, D[c]);
+                en_play(1);
+                run(8.0f);
+                peak = sum2 = 0.0f;
+                run(8.0f);
+                rm[c] = sqrtf(sum2);
+                CHECK(!bad && peak < 0.9f, "bass 100, drive %d: peak %f stays clear of the limit", D[c], (double)peak);
+            }
+            CHECK(rm[0] > 0.01f, "bass at 100 is heard (%f)", (double)rm[0]);
+        }
+        CHECK(r[0] > 0.01f && r[1] > r[0] * 1.01f, "bass: Osc2 level 100 adds to the bass (a little: the oscillators pass a soft clip) (%f against %f)", (double)r[1], (double)r[0]);
         CHECK(fabsf(r[2] - r[1]) > r[1] * 0.0003f, "bass: the detune changes the sum (%f, %f)", (double)r[2], (double)r[1]);
         CHECK(fabsf(r[3] - r[0]) > r[0] * 0.03f, "bass: Osc1 warp 10 narrows the square (%f against %f)", (double)r[3], (double)r[0]);
     }

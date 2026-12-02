@@ -151,8 +151,8 @@ With generated patterns (Hits above 0) and `Lock follow` 0 (Steps), STEP is the 
 | 31 | Hat decay | Drums | 10..400 | 60 | 74 | 0/31 |
 | 32 | Hat choke | Drums | 5..100 | 20 | 75 | 0/32 |
 | 33 | Bass sine | Bass | 0..100 | 75 | 76 | 0/33 |
-| 34 | Bass sub | Bass | 0..100 | 45 | 77 | 0/34 |
-| 35 | Bass 2nd | Bass | 0..60 | 12 | 78 | 0/35 |
+| 34 | Bass sub | Bass | 0..100 | 30 | 77 | 0/34 |
+| 35 | Bass 2nd | Bass | 0..60 | 30 | 78 | 0/35 |
 | 36 | Bass atk | Bass | 10..8000 | 2500 | 79 | 0/36 |
 | 37 | Bass rel | Bass | 50..10000 | 4000 | 80 | 0/37 |
 | 38 | Bass verb | Bass | 0..50 | 8 | 81 | 0/38 |
