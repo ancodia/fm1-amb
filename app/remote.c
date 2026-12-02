@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Charles Vestal */
 /* Remote control on the device: a DAW or the editor sets any setting over USB (or the TRS jack, for CC), and sees
  * what the panel changes. The protocol is remote_core.c's. Part of the unity build, after ui.c (it sets settings as
- * the knobs do: knob_set, set_mode, set_piece).
+ * the knobs do: settings_put, set_piece).
  *
  *   in   on the control channel (P_CTLCH): CC (the CC map), NRPN (every setting), program change (the piece);
  *        SysEx F0 7D 41 .. F7 (any channel: SysEx has none)
@@ -14,17 +14,13 @@ static uint8_t rc_shadow_ok, rc_piece;           /* rc_piece: the piece the comp
 static int rc_cursor;
 static rc_nrpn_t rc_nr;
 
-static void remote_set(int p, int v, int say_it)   /* as a knob: kept, sent to the engine, marked unsaved */
+static void remote_set(int p, int v, int say_it, int live)   /* as a knob: kept, sent to the engine, marked unsaved (live: a lane, no undo step) */
 {
-    if (p == P_MODE)
-        set_mode(v);
-    else {
-        knob_set(p, v);
-        if (say_it && !rc_retired(p)) {          /* one setting from the computer: its name and value on the screen, as a knob's turn shows */
-            char t[12];
-            en_param_text(p, proj.par[p], t);
-            ui_say(en_param_info(p)->name, t);
-        }
+    settings_put(p, v, live);
+    if (say_it && p != P_MODE && !rc_retired(p)) {   /* one setting from the computer: its name and value on the screen, as a knob's turn shows (a mode says itself) */
+        char t[12];
+        en_param_text(p, proj.par[p], t);
+        ui_say(en_param_info(p)->name, t);
     }
     rc_shadow[p] = proj.par[p];                  /* it came from the computer: not sent back */
 }
@@ -38,16 +34,12 @@ static int remote_midi(uint32_t pkt)
         return 0;
     if ((st & 0xF0u) == 0xB0u) {
         if (rc_nrpn_cc(&rc_nr, (int)d1, (int)d2, &p, &v)) {
-            undo_off = 1;                        /* (a DAW's lane is not kept as undo steps) */
-            remote_set(p, v, 1);
-            undo_off = 0;
+            remote_set(p, v, 1, 1);              /* (a DAW's lane is not kept as undo steps) */
             return 1;
         }
         p = rc_param_of_cc((int)d1);
         if (p >= 0) {
-            undo_off = 1;
-            remote_set(p, rc_value_of_cc(p, (int)d2), 1);
-            undo_off = 0;
+            remote_set(p, rc_value_of_cc(p, (int)d2), 1, 1);
         }
         return p >= 0 || d1 == 99 || d1 == 98 || d1 == 6 || d1 == 38;
     }
@@ -241,17 +233,17 @@ int app_sysex(const uint8_t *p, uint32_t n)
     if (!rc_sysex(p, n, proj.par, rc_reply, &out_n, &rc_sets))
         return 0;
     for (i = 0; i < rc_sets.n; i++)
-        remote_set(rc_sets.p[i], rc_sets.v[i], rc_sets.n == 1);   /* (a bulk SET, a piece or the editor's twin, says nothing) */
+        remote_set(rc_sets.p[i], rc_sets.v[i], rc_sets.n == 1, 0);   /* (a bulk SET, a piece or the editor's twin, says nothing) */
     if (rc_sets.trig >= 0)
         en_trigger(rc_sets.trig, rc_sets.trig_vel);
     if (rc_sets.regen)
         regenerate();
     if (rc_sets.lcmd) {                           /* step locks: set as the panel would (a step turned on by one of them is the computer's to set), answered with all */
         int k;
-        undo_begin();
+        settings_batch_begin();
         for (k = 0; k < rc_sets.nl; k++)
             lock_write(rc_sets.lkey[k], rc_sets.lval[k]);
-        undo_end();
+        settings_batch_end();
         out_n = remote_locks(rc_reply);
         rc_lock_seen = rc_lock_sig();
     }

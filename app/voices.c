@@ -244,7 +244,7 @@ static int voice_current(int kind, int track)
     return -1;
 }
 
-static void knob_set(int k, int v);              /* ui.c: sets a setting as a knob does */
+static void settings_set(int k, int v);              /* ui.c: sets a setting as a knob does */
 
 /* take entry i into the layer (the drum track): 1 if there was such an entry */
 static int voice_apply(int kind, int i, int track)
@@ -257,6 +257,6 @@ static int voice_apply(int kind, int i, int track)
     voice_vals(kind, &v, a);
     n = voice_idx(kind, track, idx);
     for (k = 0; k < n; k++)
-        knob_set(idx[k], a[k]);
+        settings_set(idx[k], a[k]);
     return 1;
 }

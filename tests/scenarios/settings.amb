@@ -1,0 +1,25 @@
+# the settings module (app/settings.c), through its adapters: the panel, a SysEx SET (kept as an undo step) and a CC lane (not kept); a value out of range is clamped
+wait 300
+expect par0 60
+# SysEx SET of Pad (index 0) to 77: a step of its own
+sysex F0 7D 41 04 00 01 00 00 40 00 4D F7
+wait 50
+expect par0 77
+# a CC after it (64 of 127 is half of Pad's 0..100) is not kept
+midi BF 02 40
+wait 100
+expect par0 50
+# undo skips the CC (no step) and takes back the SET: Pad goes back to what it was before it
+press EDIT
+tapkey w0
+release EDIT
+expect par0 60
+# redo: the SET again
+press EDIT
+tapkey w1
+release EDIT
+expect par0 77
+# out of range (Pad 0..100): SET 5000 stops at 100
+sysex F0 7D 41 04 00 01 00 00 40 26 08 F7
+wait 50
+expect par0 100
