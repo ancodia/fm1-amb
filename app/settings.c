@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 Charles Vestal */
+ * Copyright (C) 2026 Charles Vestal
+ * Copyright (C) 2026 dregan.dev */
 /* KHR-1's settings: the one place a setting is read, ranged and written, whoever asks. Part of the unity build, included by ui.c.
  *
  *   settings_get / settings_range / settings_set   a knob (a setting, or a virtual knob: K_*): what it holds, its range, and a write that clamps,

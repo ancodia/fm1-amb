@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 Charles Vestal
+# Copyright (C) 2026 dregan.dev
 # The KHR-1 web app: the engine (app/dsp/amb.c, as on the FM-1) to WebAssembly, and the page.
 #   web/app/build.sh  ->  app/build/app/{index.html, worklet.js, amb.wasm}: a static folder, servable as is
 set -e

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 Charles Vestal */
+ * Copyright (C) 2026 Charles Vestal
+ * Copyright (C) 2026 dregan.dev */
 /* User sounds: voices the player made in the editor and saved in the device, for the pad, the bells, the bass and a drum track.
  * Part of the unity build, after project.c and before voices.c, which puts them first in each kind's library.
  *

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 Charles Vestal */
+ * Copyright (C) 2026 Charles Vestal
+ * Copyright (C) 2026 dregan.dev */
 /* What is on the flash: the formats of the stored objects (OBJ_PROJ, OBJ_KIT, OBJ_LOCK, app.h's store map) and their magics. Only project.c reads and
  * writes them (project_load / project_save, which turn them into and from project_t), and the host simulator's migration checks (host.c) make old ones.
  * The RAM side, project_t, is app.h's. */

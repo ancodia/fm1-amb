@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 Charles Vestal */
+ * Copyright (C) 2026 Charles Vestal
+ * Copyright (C) 2026 dregan.dev */
 /* The voice library: a voice is the group of settings that make a layer's sound (the pad's, the bells', the bass's) or one drum
  * track's. Every piece has its own; any voice of any piece can be taken into the piece playing, for the layer it came from or, for
  * a drum voice, any track. Picking copies the settings (levels, places and patterns stay); the engines are the same. Part of the

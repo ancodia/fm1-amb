@@ -21,7 +21,7 @@ It was a **clean break**. AMB-1's saved patches on the FM-1 (the storage tags ch
 | tagline | `dregan.dev` |
 | descriptions | `[one-line description]` (placeholder) |
 
-Kept: the `en_` prefix and the file names `amb.c` / `amb.h` / `amb_test.c` (internal), the engine's `P_*` setting names in code, `V_BELLS` / `P_BELLS` (internal), the credits to fm1-base, fm1-reader, FoMni-1 and Felucca (real upstreams, with their own URLs), and the package/author fields in `firmware.json` and `fm1.toml` (the author is still Charles Vestal there until you change it).
+Kept: the `en_` prefix and the file names `amb.c` / `amb.h` / `amb_test.c` (internal), the engine's `P_*` setting names in code, `V_BELLS` / `P_BELLS` (internal), the credits to fm1-base, fm1-reader, FoMni-1 and Felucca (real upstreams, with their own URLs), and the package/author fields in `firmware.json` and `fm1.toml` (the author there is dregan.dev; the file headers keep Charles Vestal's notice for the AMB-1 code and add dregan.dev's).
 
 ## Words
 

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 Charles Vestal */
+ * Copyright (C) 2026 Charles Vestal
+ * Copyright (C) 2026 dregan.dev */
 /* KHR-1's pages: which page is up (nav.view), the menu round it (a page's layer and depth, its siblings, the depth above and below, what a layer's
  * button and SEL open) and what a page holds (its name, four knobs, their labels and hints). Part of the unity build, included by ui.c after the ui
  * state and settings.c. The panel moves between pages through set_view, layer_button and layer_page; the screen, the reader and the checks

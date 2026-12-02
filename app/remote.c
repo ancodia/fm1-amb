@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 Charles Vestal */
+ * Copyright (C) 2026 Charles Vestal
+ * Copyright (C) 2026 dregan.dev */
 /* Remote control on the device: a DAW or the editor sets any setting over USB (or the TRS jack, for CC), and sees
  * what the panel changes. The protocol is remote_core.c's. Part of the unity build, after ui.c (it sets settings as
  * the knobs do: settings_put, set_piece).

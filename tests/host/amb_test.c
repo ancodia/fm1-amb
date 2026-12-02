@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 Charles Vestal */
+ * Copyright (C) 2026 Charles Vestal
+ * Copyright (C) 2026 dregan.dev */
 /* The instrument on the host: the pure parts (Euclid, scales, chords, voice leading, names) and the
  * render (sound, no NaN, bounded, the loops evolve, the chord drifts, freeze holds). */
 #define _POSIX_C_SOURCE 200809L   /* popen: the sensitivity test renders in fresh processes */

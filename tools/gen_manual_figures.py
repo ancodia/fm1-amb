@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 Charles Vestal
+# Copyright (C) 2026 dregan.dev
 """The manual's map of the controls, drawn (no photographs: M-VAVE's and Felucca's are not ours to use):
 
   docs/img/fm1-panel.svg   the FM-1 front panel, KHR-1's real screen in it, each control labelled with

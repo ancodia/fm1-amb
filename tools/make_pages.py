@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 Charles Vestal
+# Copyright (C) 2026 dregan.dev
 """Make the KHR-1 site for GitHub Pages (https://ancodia.github.io/khr-1/):
 
   index.html                  what KHR-1 is, and the ways in: try, install, manual, download, source

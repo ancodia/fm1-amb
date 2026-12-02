@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 Charles Vestal
+# Copyright (C) 2026 dregan.dev
 """The web app as a private claude.ai Artifact: app/build/app (web/app/build.sh) -> app/build/app-artifact/
 {index.html, worklet.js}. The page loses its document wrapper (the Artifact host adds one); amb.wasm
 goes into it as base64, so nothing is fetched. app/build/app itself is the static site."""

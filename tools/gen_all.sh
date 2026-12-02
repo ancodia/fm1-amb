@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 Charles Vestal
+# Copyright (C) 2026 dregan.dev
 # Every file made from the settings' table (app/dsp/amb.c PARAMS) and the editor's cards (web/editor/layout.js), in the order they depend on each other:
 #   web/editor/params.json   the table, as the editor and the tests read it        (gen_editor_params.sh)
 #   app/menu.gen.h           the device's menu pages, from the cards and the table (gen_menu.mjs)

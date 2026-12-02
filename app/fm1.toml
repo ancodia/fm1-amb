@@ -20,7 +20,7 @@ licence = "MPL-2.0"
 credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments)."
 
 # firmware.json, for firmware hubs (fm1-base docs/FIRMWARE-JSON.md)
-author = "Charles Vestal"
+author = "dregan.dev"
 description = "[one-line description]"
 tags = ["ambient", "generative", "fm"]
 install = "https://ancodia.github.io/khr-1/install/"

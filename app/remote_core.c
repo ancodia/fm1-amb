@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Copyright (C) 2026 Charles Vestal */
+ * Copyright (C) 2026 Charles Vestal
+ * Copyright (C) 2026 dregan.dev */
 /* Remote control, the parts that need no device: which CC and NRPN a setting has, the values in and out, and the
  * SysEx the editor speaks. The device's side (what a message does, what is sent) is remote.c. Part of the unity
  * build (app.c), and the tests' (tests/host/amb_test.c), after amb.h.

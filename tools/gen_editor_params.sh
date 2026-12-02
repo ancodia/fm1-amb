@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 Charles Vestal
+# Copyright (C) 2026 dregan.dev
 # web/editor/params.json: the settings' table made from the code (tests/host/amb_test.c --json), for the editor's simulated device and the
 # tests. The real device sends the same table over SysEx; this keeps the file from drifting. Run from anywhere.
 set -e

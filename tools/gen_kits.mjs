@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (C) 2026 Charles Vestal
+// Copyright (C) 2026 dregan.dev
 // app/dsp/kits.h: the editor's starting kits (web/editor/kit.js KITS) as the firmware's table, so the pieces start with kits of
 // their own and the voice library has a drum voice or two from each. Each track is its DP_ settings in order; a track the kit
 // leaves off keeps the track's defaults but for its machine. Run from anywhere:  node tools/gen_kits.mjs
