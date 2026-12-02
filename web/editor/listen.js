@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
-// Listen to the FM-1 over its USB audio (it is a USB audio input, "AMB-1 FM-1") and record what it plays.
+// Listen to the FM-1 over its USB audio (it is a USB audio input, "KHARAYO FM-1") and record what it plays.
 // The browser takes the sound from the FM-1's audio device; nothing here talks to the firmware, except that Listen
 // offers to switch the FM-1 to "USB only" (its speaker off) so the sound is not heard twice.
 
 // The FM-1's USB audio is named by its USB ID on some systems (Linux: "pid.codes Test PID", the shared test ID 1209:0001)
-const NAME = /amb-?1|fm-?1|1209:0001|pid\.codes/i;
+const NAME = /kharayo|fm-?1|1209:0001|pid\.codes/i;
 
 // The audio inputs (labels need the microphone permission), and the one that is the FM-1: the one chosen before
 // (`remembered`, a label), else the first whose label matches, else null
@@ -85,7 +85,7 @@ export class Listener {
     const probe = await navigator.mediaDevices.getUserMedia({ audio: true });      // the permission, so the devices have names
     probe.getTracks().forEach((t) => t.stop());
     const all = await navigator.mediaDevices.enumerateDevices(), list = inputs(all);
-    const dev = want ? list.find((d) => d.deviceId === want) : pickInput(all, localStorage.getItem("amb1.listenInput"));
+    const dev = want ? list.find((d) => d.deviceId === want) : pickInput(all, localStorage.getItem("kharayo.listenInput"));
     if (!dev) { const e = new Error(list.length ? "Pick the FM-1 in the list (on Linux it may be called “pid.codes Test PID”)." : "No audio input found. Plug the FM-1 in over USB."); e.list = list; throw e; }
     const raw = { deviceId: { exact: dev.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
     // more than two channels: ask for exactly that many first (a browser may treat "ideal" as a hint and give a stereo pair), then for what it will give
@@ -138,15 +138,15 @@ export class NativeListener {
   get on() { return this.isOn; }
   get recording() { return false; }
   async start() {
-    const r = await new Promise((res) => { window.ambAudioStarted = res; window.AmbAudio.start(); });
+    const r = await new Promise((res) => { window.khAudioStarted = res; window.KhAudio.start(); });
     if (!r.ok) throw new Error(r.error);
     this.isOn = true; this.volume(this.vol); this.channels = 2;
     return { id: "usb", label: r.label, list: [], channels: 2 };
   }
-  volume(v) { this.vol = v; if (this.isOn) window.AmbAudio.volume(v); }
-  level() { try { return JSON.parse(window.AmbAudio.level()); } catch (_) { return [0, 0]; } }
+  volume(v) { this.vol = v; if (this.isOn) window.KhAudio.volume(v); }
+  level() { try { return JSON.parse(window.KhAudio.level()); } catch (_) { return [0, 0]; } }
   async record() { throw new Error("Recording is not in the app yet."); }
   stopRecording() { return null; }
   stopStems() { return null; }
-  stop() { if (this.isOn) window.AmbAudio.stop(); this.isOn = false; }
+  stop() { if (this.isOn) window.KhAudio.stop(); this.isOn = false; }
 }

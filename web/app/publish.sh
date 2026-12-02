@@ -16,6 +16,6 @@ cp app/build/app/index.html app/build/app/worklet.js app/build/app/amb.wasm "$SI
 SHA=$(git rev-parse --short HEAD)
 git -C "$SITE" add amb
 if git -C "$SITE" diff --cached --quiet; then echo "site: amb unchanged"; exit 0; fi
-git -C "$SITE" commit -q -m "${1:-AMB-1 web app} (fm1-amb $SHA)"
+git -C "$SITE" commit -q -m "${1:-KHARAYO web app} (fm1-amb $SHA)"
 git -C "$SITE" push -q
 echo "published: https://charles.pizza/amb/ (fm1-amb $SHA)"

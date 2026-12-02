@@ -4,10 +4,10 @@ plugins {
 }
 
 android {
-    namespace = "org.amb1.editor"
+    namespace = "dev.ancodia.kharayo"
     compileSdk = 35
     defaultConfig {
-        applicationId = "org.amb1.editor"
+        applicationId = "dev.ancodia.kharayo"
         minSdk = 29
         targetSdk = 35
         versionCode = 1

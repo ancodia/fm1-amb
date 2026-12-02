@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// AMB-1 as a CLAP plug-in: every setting of the FM-1 is a parameter (automation, and the knobs follow the device), and its window is
+// KHARAYO as a CLAP plug-in: every setting of the FM-1 is a parameter (automation, and the knobs follow the device), and its window is
 // the web editor, served from inside the .so, talking to the FM-1 through the plug-in's line (link.h) on the second USB MIDI port.
 #include <clap/clap.h>
 #include <gtk/gtk.h>
@@ -24,15 +24,15 @@ static const int kNP = sizeof kParams / sizeof kParams[0];
 static const clap_id kSendParam = 1000;          // "Send to FM-1 when the project opens"
 
 static const char *kFeatures[] = {CLAP_PLUGIN_FEATURE_NOTE_EFFECT, CLAP_PLUGIN_FEATURE_UTILITY, nullptr};
-static const clap_plugin_descriptor_t kDesc = {CLAP_VERSION, "dev.ancodia.amb1", "AMB-1", "ancodia", "https://github.com/ancodia/fm1-amb", "", "",
-                                               "0.1", "The AMB-1 FM-1's settings as parameters, and its editor", kFeatures};
+static const clap_plugin_descriptor_t kDesc = {CLAP_VERSION, "dev.ancodia.kharayo", "KHARAYO", "ancodia", "https://github.com/ancodia/kharayo", "", "",
+                                               "0.1", "The KHARAYO FM-1's settings as parameters, and its editor", kFeatures};
 
-// AMB1_DEBUG=1: every setting the plug-in sends to the FM-1, and where it came from, in $XDG_RUNTIME_DIR/amb1-plugin.log (a DAW hides stderr)
+// KHARAYO_DEBUG=1: every setting the plug-in sends to the FM-1, and where it came from, in $XDG_RUNTIME_DIR/kharayo-plugin.log (a DAW hides stderr)
 static void dbg(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void dbg(const char *fmt, ...) {
-    if (!getenv("AMB1_DEBUG")) return;
+    if (!getenv("KHARAYO_DEBUG")) return;
     const char *rt = getenv("XDG_RUNTIME_DIR");
-    std::string path = std::string(rt ? rt : "/tmp") + "/amb1-plugin.log";
+    std::string path = std::string(rt ? rt : "/tmp") + "/kharayo-plugin.log";
     FILE *f = fopen(path.c_str(), "a"); if (!f) return;
     va_list ap; va_start(ap, fmt); vfprintf(f, fmt, ap); va_end(ap); fputc('\n', f); fclose(f);
 }
@@ -47,7 +47,7 @@ static int get2(const uint8_t *b) { return (b[0] << 7) | b[1]; }
 static int get3(const uint8_t *b) { return (int)((b[0] << 14) | (b[1] << 7) | b[2]) - (1 << 20); }
 static bool ours(const std::vector<uint8_t> &f) { return f.size() >= 5 && f[0] == 0xF0 && f[1] == 0x7D && f[2] == 0x41; }
 
-struct Amb {
+struct Kharayo {
     const clap_host_t *host;
     clap_plugin_t plugin;
     Link link;
@@ -79,7 +79,7 @@ struct Amb {
     clap_id timer = 0;
     const clap_host_params_t *hp = nullptr;
 
-    Amb(const clap_host_t *h);
+    Kharayo(const clap_host_t *h);
     void request_flush() { if (hp) hp->request_flush(host); }
 
     // ---- the device
@@ -127,7 +127,7 @@ struct Amb {
         } else if ((m[0] & 0xF0) == 0xB0 && m.size() >= 3) echo(m);
         else if ((m[0] & 0xF0) == 0xC0) resync_at = now_ms() + 300;       // the panel chose a piece: every setting is new
         if (gui_open && web) {
-            std::string js = "window.ambRecv&&ambRecv([";
+            std::string js = "window.khRecv&&khRecv([";
             for (size_t k = 0; k < m.size(); k++) js += (k ? "," : "") + std::to_string(m[k]);
             web->evaluateJavascript(js + "])");
         }
@@ -158,7 +158,7 @@ struct Amb {
     // a frame the editor sends: passed on; a SET of its own is learnt (the host's knobs follow), a command that changes many settings is read back
     void from_editor(std::vector<uint8_t> &f) {
         if (f.empty()) return;
-        if (getenv("AMB1_DEBUG")) fprintf(stderr, "amb1: editor sends %zu bytes, cmd %d\n", f.size(), f.size() > 3 ? f[3] : -1);
+        if (getenv("KHARAYO_DEBUG")) fprintf(stderr, "kharayo: editor sends %zu bytes, cmd %d\n", f.size(), f.size() > 3 ? f[3] : -1);
         if (f[0] == 0xF0) {
             if (!ours(f)) return;
             owners.push_back({false, now_ms()});
@@ -184,7 +184,7 @@ struct Amb {
         if (n - last_flush >= 10) { last_flush = n; flush_sets(); }
         if (resync_at && n >= resync_at) { resync_at = 0; get_all(); }
         if (gui_open && web && !to_ui.empty()) {
-            std::string js = "window.ambSet&&ambSet([";
+            std::string js = "window.khSet&&khSet([";
             for (size_t k = 0; k < to_ui.size(); k++) js += (k ? "," : "") + std::string("[") + std::to_string(to_ui[k]) + "," + std::to_string(val[to_ui[k]].load()) + "]";
             web->evaluateJavascript(js + "])");
             to_ui.clear();
@@ -195,18 +195,18 @@ struct Amb {
     // ---- the window
     bool gui_create() {
         setenv("GDK_BACKEND", "x11", 1);          // (before GTK starts: the host's window is X11)
-        if (getenv("AMB1_DEBUG")) fprintf(stderr, "amb1: GDK_BACKEND=%s display=%s\n", getenv("GDK_BACKEND"), gdk_display_get_default() ? G_OBJECT_TYPE_NAME(gdk_display_get_default()) : "none");
-        if (!gtk_init_check(nullptr, nullptr)) { if (getenv("AMB1_DEBUG")) fprintf(stderr, "amb1: GTK did not start (no X display?)\n"); return false; }
+        if (getenv("KHARAYO_DEBUG")) fprintf(stderr, "kharayo: GDK_BACKEND=%s display=%s\n", getenv("GDK_BACKEND"), gdk_display_get_default() ? G_OBJECT_TYPE_NAME(gdk_display_get_default()) : "none");
+        if (!gtk_init_check(nullptr, nullptr)) { if (getenv("KHARAYO_DEBUG")) fprintf(stderr, "kharayo: GTK did not start (no X display?)\n"); return false; }
         {   // CLAP's X11 sizes are physical pixels, GTK's are logical: on a scaled desktop (Xft.dpi 192: scale 2) the page's 960x640 is 1920x1280 of the host's window
             GdkDisplay *dd = gdk_display_get_default(); GdkMonitor *mon = dd ? (gdk_display_get_primary_monitor(dd) ? gdk_display_get_primary_monitor(dd) : gdk_display_get_monitor(dd, 0)) : nullptr;
             int sc = mon ? gdk_monitor_get_scale_factor(mon) : 1; if (sc < 1) sc = 1;
             gw = kW * (uint32_t)sc; gh = kH * (uint32_t)sc;
-            if (getenv("AMB1_DEBUG")) fprintf(stderr, "amb1: scale %d, window %ux%u\n", sc, gw, gh);
+            if (getenv("KHARAYO_DEBUG")) fprintf(stderr, "kharayo: scale %d, window %ux%u\n", sc, gw, gh);
         }
         setenv("WEBKIT_DISABLE_COMPOSITING_MODE", "1", 0);
         setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 0);
         choc::ui::WebView::Options o;
-        o.customSchemeURI = getenv("AMB1_PAGE") ? std::string("amb1://editor/index.html") + getenv("AMB1_PAGE") : "amb1://editor";   // (AMB1_PAGE="?sim&layer=pad": a test's page)
+        o.customSchemeURI = getenv("KHARAYO_PAGE") ? std::string("kharayo://editor/index.html") + getenv("KHARAYO_PAGE") : "kharayo://editor";   // (KHARAYO_PAGE="?sim&layer=pad": a test's page)
         o.fetchResource = [](const std::string &path) -> std::optional<choc::ui::WebView::Options::Resource> {
             std::string n = path == "/" || path.empty() ? "index.html" : path.substr(path[0] == '/' ? 1 : 0);
             for (const Asset *a = kAssets; a->name; a++) if (n == a->name) {
@@ -217,8 +217,8 @@ struct Amb {
             return std::nullopt;
         };
         web = std::make_unique<choc::ui::WebView>(o);
-        if (!web->loadedOK()) { if (getenv("AMB1_DEBUG")) fprintf(stderr, "amb1: the web view did not start\n"); web.reset(); return false; }
-        web->bind("ambSend", [this](const choc::value::ValueView &args) -> choc::value::Value {
+        if (!web->loadedOK()) { if (getenv("KHARAYO_DEBUG")) fprintf(stderr, "kharayo: the web view did not start\n"); web.reset(); return false; }
+        web->bind("khSend", [this](const choc::value::ValueView &args) -> choc::value::Value {
             std::vector<uint8_t> f;
             if (args.size() >= 1 && args[0].isArray()) for (uint32_t k = 0; k < args[0].size(); k++) f.push_back((uint8_t)args[0][k].getWithDefault<int64_t>(0));
             from_editor(f);
@@ -244,7 +244,7 @@ struct Amb {
     }
 };
 
-static Amb *A(const clap_plugin_t *p) { return (Amb *)p->plugin_data; }
+static Kharayo *A(const clap_plugin_t *p) { return (Kharayo *)p->plugin_data; }
 
 // ---- params
 static uint32_t p_count(const clap_plugin_t *pl) { return (uint32_t)A(pl)->listed.size() + 1; }
@@ -262,14 +262,14 @@ static bool p_info(const clap_plugin_t *pl, uint32_t k, clap_param_info_t *o) {
     (void)pl; return true;
 }
 static bool p_value(const clap_plugin_t *pl, clap_id id, double *v) {
-    Amb *a = A(pl);
+    Kharayo *a = A(pl);
     if (id == kSendParam) { *v = a->send_on_open; return true; }
     if (!a->host_sees((int)id)) return false;
     *v = a->val[id]; return true;
 }
 static bool p_text(const clap_plugin_t *, clap_id, double v, char *o, uint32_t n) { snprintf(o, n, "%d", (int)std::lround(v)); return true; }
 static bool p_parse(const clap_plugin_t *, clap_id, const char *s, double *v) { *v = atof(s); return true; }
-static void handle_in(Amb *a, const clap_event_header_t *h) {
+static void handle_in(Kharayo *a, const clap_event_header_t *h) {
     if (h->space_id != CLAP_CORE_EVENT_SPACE_ID || h->type != CLAP_EVENT_PARAM_VALUE) return;
     const clap_event_param_value_t *e = (const clap_event_param_value_t *)h;
     int v = (int)std::lround(e->value);
@@ -282,7 +282,7 @@ static void handle_in(Amb *a, const clap_event_header_t *h) {
     a->ring[w % 1024] = {(int)e->param_id, v};
     a->rh.store(w + 1, std::memory_order_release);
 }
-static void emit(Amb *a, const clap_output_events_t *out) {
+static void emit(Kharayo *a, const clap_output_events_t *out) {
     if (!a->any_out.exchange(false)) return;
     for (int k = 0; k < kNP; k++) {
         int i = kParams[k].i;
@@ -297,29 +297,29 @@ static void emit(Amb *a, const clap_output_events_t *out) {
     }
 }
 static void p_flush(const clap_plugin_t *pl, const clap_input_events_t *in, const clap_output_events_t *out) {
-    Amb *a = A(pl);
+    Kharayo *a = A(pl);
     for (uint32_t k = 0; k < in->size(in); k++) handle_in(a, in->get(in, k));
     emit(a, out);
 }
 static const clap_plugin_params_t kParamsExt = {p_count, p_info, p_value, p_text, p_parse, p_flush};
 
-// ---- state: "AMB1", the send flag, then every setting
+// ---- state: "KHRY", the send flag, then every setting
 static bool s_save(const clap_plugin_t *pl, const clap_ostream_t *os) {
-    Amb *a = A(pl);
-    std::vector<int32_t> d; d.push_back(0x31424D41); d.push_back(a->send_on_open); d.push_back(kTotal);
+    Kharayo *a = A(pl);
+    std::vector<int32_t> d; d.push_back(0x5952484B); d.push_back(a->send_on_open); d.push_back(kTotal);
     for (int i = 0; i < kTotal; i++) d.push_back(a->val[i]);
     const char *p = (const char *)d.data(); size_t left = d.size() * 4;
     while (left) { int64_t n = os->write(os, p, left); if (n <= 0) return false; p += n; left -= (size_t)n; }
     return true;
 }
 static bool s_load(const clap_plugin_t *pl, const clap_istream_t *is) {
-    Amb *a = A(pl);
+    Kharayo *a = A(pl);
     // A state saved by another build holds another number of settings (they are only ever appended): keep the ones
     // both have, leave the new ones as they are, drop the extra.
     int32_t h[3];
     char *q = (char *)h; size_t left = sizeof h;
     while (left) { int64_t n = is->read(is, q, left); if (n <= 0) return false; q += n; left -= (size_t)n; }
-    if (h[0] != 0x31424D41 || h[2] < 0 || h[2] > 4096) return false;
+    if (h[0] != 0x5952484B || h[2] < 0 || h[2] > 4096) return false;
     std::vector<int32_t> d((size_t)h[2]);
     q = (char *)d.data(); left = d.size() * 4;
     while (left) { int64_t n = is->read(is, q, left); if (n <= 0) return false; q += n; left -= (size_t)n; }
@@ -360,21 +360,21 @@ static bool g_set_size(const clap_plugin_t *pl, uint32_t w, uint32_t h) {
 static bool g_parent(const clap_plugin_t *pl, const clap_window_t *w) { return !strcmp(w->api, CLAP_WINDOW_API_X11) && A(pl)->gui_parent(w->x11); }
 static bool g_transient(const clap_plugin_t *, const clap_window_t *) { return false; }
 static void g_title(const clap_plugin_t *, const char *) {}
-static bool g_show(const clap_plugin_t *pl) { Amb *a = A(pl); a->gui_open = true; if (a->plug) gtk_widget_show_all(a->plug); return true; }
+static bool g_show(const clap_plugin_t *pl) { Kharayo *a = A(pl); a->gui_open = true; if (a->plug) gtk_widget_show_all(a->plug); return true; }
 static bool g_hide(const clap_plugin_t *pl) { A(pl)->gui_open = false; return true; }
 static const clap_plugin_gui_t kGui = {g_api, g_pref, g_create, g_destroy, g_scale, g_size, g_can, g_hints, g_adjust, g_set_size, g_parent, g_transient, g_title, g_show, g_hide};
 
 // ---- the plug-in
 static bool pl_init(const clap_plugin_t *pl) {
-    Amb *a = A(pl);
+    Kharayo *a = A(pl);
     a->hp = (const clap_host_params_t *)a->host->get_extension(a->host, CLAP_EXT_PARAMS);
     a->hts = (const clap_host_timer_support_t *)a->host->get_extension(a->host, CLAP_EXT_TIMER_SUPPORT);
     if (a->hts) a->hts->register_timer(a->host, 15, &a->timer);
-    if (!a->link.owner()) a->status = "Another AMB-1 plug-in has the FM-1's port (or its second USB MIDI port can't be opened).";
+    if (!a->link.owner()) a->status = "Another KHARAYO plug-in has the FM-1's port (or its second USB MIDI port can't be opened).";
     return true;
 }
 static void pl_destroy(const clap_plugin_t *pl) {
-    Amb *a = A(pl);
+    Kharayo *a = A(pl);
     if (a->hts && a->timer) a->hts->unregister_timer(a->host, a->timer);
     a->gui_destroy();
     delete a;
@@ -385,7 +385,7 @@ static bool pl_start(const clap_plugin_t *) { return true; }
 static void pl_stop(const clap_plugin_t *) {}
 static void pl_reset(const clap_plugin_t *) {}
 static clap_process_status pl_process(const clap_plugin_t *pl, const clap_process_t *p) {
-    Amb *a = A(pl);
+    Kharayo *a = A(pl);
     const clap_input_events_t *in = p->in_events;
     for (uint32_t k = 0; k < in->size(in); k++) {
         const clap_event_header_t *h = in->get(in, k);
@@ -405,7 +405,7 @@ static const void *pl_ext(const clap_plugin_t *, const char *id) {
 }
 static void pl_tick(const clap_plugin_t *) {}
 
-Amb::Amb(const clap_host_t *h) : host(h) {
+Kharayo::Kharayo(const clap_host_t *h) : host(h) {
     for (int i = 0; i <= kTotal; i++) index_of[i] = -1;
     for (int i = 0; i < kTotal; i++) { val[i] = 0; out_val[i] = 0; out_flag[i] = 0; }
     for (int k = 0; k < kNP; k++) { index_of[kParams[k].i] = k; val[kParams[k].i] = kParams[k].def; if (!kParams[k].dev) listed.push_back(k); }
@@ -417,7 +417,7 @@ static uint32_t f_count(const clap_plugin_factory_t *) { return 1; }
 static const clap_plugin_descriptor_t *f_desc(const clap_plugin_factory_t *, uint32_t k) { return k ? nullptr : &kDesc; }
 static const clap_plugin_t *f_create(const clap_plugin_factory_t *, const clap_host_t *host, const char *id) {
     if (strcmp(id, kDesc.id)) return nullptr;
-    return &(new Amb(host))->plugin;
+    return &(new Kharayo(host))->plugin;
 }
 static const clap_plugin_factory_t kFactory = {f_count, f_desc, f_create};
 static bool e_init(const char *) { return true; }

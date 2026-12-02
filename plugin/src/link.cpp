@@ -85,11 +85,11 @@ struct Link::Impl {
 
 Link::Link() : p(new Impl) {
     const char *rt = getenv("XDG_RUNTIME_DIR");
-    std::string path = std::string(rt ? rt : "/tmp") + "/amb1-link.lock";
+    std::string path = std::string(rt ? rt : "/tmp") + "/kharayo-link.lock";
     p->lockfd = open(path.c_str(), O_CREAT | O_RDWR, 0600);
-    if (p->lockfd < 0 || flock(p->lockfd, LOCK_EX | LOCK_NB) != 0) return;     // another AMB-1 plug-in has it
+    if (p->lockfd < 0 || flock(p->lockfd, LOCK_EX | LOCK_NB) != 0) return;     // another KHARAYO plug-in has it
     if (snd_seq_open(&p->seq, "default", SND_SEQ_OPEN_DUPLEX, SND_SEQ_NONBLOCK) < 0) { p->seq = nullptr; return; }
-    snd_seq_set_client_name(p->seq, "AMB-1 plug-in");
+    snd_seq_set_client_name(p->seq, "KHARAYO plug-in");
     p->me = snd_seq_client_id(p->seq);
     p->port = snd_seq_create_simple_port(p->seq, "editor", SND_SEQ_PORT_CAP_READ | SND_SEQ_PORT_CAP_WRITE, SND_SEQ_PORT_TYPE_MIDI_GENERIC | SND_SEQ_PORT_TYPE_APPLICATION);
     snd_seq_connect_from(p->seq, p->port, SND_SEQ_CLIENT_SYSTEM, SND_SEQ_PORT_SYSTEM_ANNOUNCE);

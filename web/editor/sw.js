@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The hosted editor works offline once opened: network first (a new deploy is picked up on the next load), the cache when there is none.
-const CACHE = "amb-editor-v2";
+const CACHE = "kharayo-editor-v1";
 self.addEventListener("install", (e) => { self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {

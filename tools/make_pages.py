@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 Charles Vestal
-"""Make the AMB-1 site for GitHub Pages (https://charlesvestal.github.io/fm1-amb/):
+"""Make the AMB-1 site for GitHub Pages (https://ancodia.github.io/kharayo/):
 
   index.html                  what AMB-1 is, and the ways in: try, install, manual, download, source
   img/                        screenshots (docs/img)
@@ -30,7 +30,7 @@ BASE = SRC / "base"
 sys.path.insert(0, str(BASE / "tools"))
 from make_site import MBOOT_VERSION, product_of, read_conf, strip_module  # noqa: E402  (fm1-base's: the package format)
 
-REPO = "https://github.com/charlesvestal/fm1-amb"
+REPO = "https://github.com/ancodia/kharayo"
 
 LANDING = """<!doctype html>
 <html lang="en">

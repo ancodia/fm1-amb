@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-package org.amb1.editor
+package dev.ancodia.kharayo
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -21,7 +21,7 @@ import androidx.webkit.WebViewAssetLoader
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** The AMB-1 editor (web/editor, in the app's assets) in a WebView, with the FM-1's USB MIDI given to it by [Link]. */
+/** The KHARAYO editor (web/editor, in the app's assets) in a WebView, with the FM-1's USB MIDI given to it by [Link]. */
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var link: Link
@@ -36,7 +36,7 @@ class MainActivity : Activity() {
             link.open { r ->
                 val o = JSONObject()
                 r.onSuccess { o.put("ok", true).put("name", it) }.onFailure { o.put("ok", false).put("error", it.message ?: "Could not open the FM-1.") }
-                js("window.ambOpened(${o})")
+                js("window.khOpened(${o})")
             }
         }
         @JavascriptInterface fun send(json: String) {
@@ -55,7 +55,7 @@ class MainActivity : Activity() {
         Thread {
             val o = JSONObject()
             try { o.put("ok", true).put("label", monitor.start()) } catch (e: Exception) { o.put("ok", false).put("error", e.message ?: "Could not open the audio.") }
-            js("window.ambAudioStarted(${o})")
+            js("window.khAudioStarted(${o})")
         }.start()
     }
 
@@ -73,7 +73,7 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(code, perms, res)
         if (code != AUDIO) return
         if (res.isNotEmpty() && res[0] == PackageManager.PERMISSION_GRANTED) startAudio()
-        else js("window.ambAudioStarted({ok:false,error:'Audio permission refused. Allow the microphone for this app in Android settings (Apps > AMB-1 editor > Permissions): the FM-1 arrives as a USB audio input.'})")
+        else js("window.khAudioStarted({ok:false,error:'Audio permission refused. Allow the microphone for this app in Android settings (Apps > KHARAYO editor > Permissions): the FM-1 arrives as a USB audio input.'})")
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -83,7 +83,7 @@ class MainActivity : Activity() {
         monitor = Monitor(this)
         link = Link(
             this,
-            onMessage = { m -> js("window.ambRecv&&ambRecv([${m.joinToString(",") { (it.toInt() and 0xFF).toString() }}])") },
+            onMessage = { m -> js("window.khRecv&&khRecv([${m.joinToString(",") { (it.toInt() and 0xFF).toString() }}])") },
             onAttached = { js("window.ambAttached&&ambAttached()") },
             onGone = { js("window.ambGone&&ambGone()") },
         )
@@ -92,8 +92,8 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.setBackgroundColor(0xFF1A1226.toInt())
-        web.addJavascriptInterface(Bridge(), "AmbNative")
-        web.addJavascriptInterface(Audio(), "AmbAudio")
+        web.addJavascriptInterface(Bridge(), "KhNative")
+        web.addJavascriptInterface(Audio(), "KhAudio")
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(r.url)
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.host != "appassets.androidplatform.net"

@@ -1,7 +1,7 @@
 {
-  "name": "AMB-1 editor",
-  "short_name": "AMB-1",
-  "description": "Edit the AMB-1 on an FM-1 over USB (Web MIDI).",
+  "name": "KHARAYO editor",
+  "short_name": "KHARAYO",
+  "description": "Edit the KHARAYO on an FM-1 over USB (Web MIDI).",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

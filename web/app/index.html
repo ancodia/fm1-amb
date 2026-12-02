@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#f6eeb5">
-<title>AMB-1 · A generative ambient garden</title>
-<meta name="description" content="AMB-1: a generative ambient garden.">
+<title>KHARAYO · A generative ambient garden</title>
+<meta name="description" content="KHARAYO: a generative ambient garden.">
 <style>
 /* the colours of Ambient 1: Music for Airports (1978): the map's paper, its greens, its rivers, the ink */
 :root {
@@ -66,7 +66,7 @@ td.v { width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
 <body>
 <div id="page">
 <main>
-<h1>AMB-1</h1>
+<h1>KHARAYO</h1>
 <p id="sub">A generative ambient garden</p>
 <hr>
 
@@ -113,7 +113,7 @@ const P = { PAD: 0, BELLS: 1, BASS: 2, PULSE: 3, DENSITY: 4, EVOLVE: 5, DRIFT: 6
             BRIGHT: 12, SWELL: 13, BTONE: 14, MOTION: 15, TUNE: 16, MIDI: 17, TEMPO: 18, ROOT: 19, MODE: 20, BOCT: 21, PADTONE: 22,
             BASSOCT: 23, GLIDE: 24, FIFTH: 25, SWING: 26, HATS: 27 };
 const NLOOP = 4, LOOP_MAX = 29;
-const STORE = "eno-app-1";
+const STORE = "kharayo-app-1";
 // the layers, as the FM-1's pages: [parameter, its name there]
 const GROUPS = [
   ["Garden", [[P.EVOLVE, "Evolve"], [P.MOTION, "Motion"], [P.DRIFT, "Drift"]]],
@@ -213,7 +213,7 @@ async function begin() {
   try {
     ac = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100, latencyHint: "playback" });
     await ac.audioWorklet.addModule("worklet.js");
-    node = new AudioWorkletNode(ac, "amb-app", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+    node = new AudioWorkletNode(ac, "kharayo-app", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
     // iPhone: straight to the speakers, with the audio session set to "playback" and a silent media element
     // looping beside it, so the page keeps playing with the screen locked. Through a MediaStream into a media
     // element (as before) it crackled once locked, when iOS hands audio over in larger blocks than that
@@ -266,7 +266,7 @@ async function begin() {
   }
 }
 // A second of silence, looping: a media element playing keeps the page's audio going with the screen locked
-// and puts AMB-1 on the lock screen (Play / Rest through the media session).
+// and puts KHARAYO on the lock screen (Play / Rest through the media session).
 let silent = null;
 function keepAlive() {
   const n = 8000, b = new ArrayBuffer(44 + 2 * n), v = new DataView(b);
@@ -318,7 +318,7 @@ function setPlaying(on) {
 }
 function mediaSession() {
   if (!navigator.mediaSession || !window.MediaMetadata) return;
-  navigator.mediaSession.metadata = new MediaMetadata({ title: pieceName(S.piece), artist: "AMB-1" });
+  navigator.mediaSession.metadata = new MediaMetadata({ title: pieceName(S.piece), artist: "KHARAYO" });
   try {
     navigator.mediaSession.setActionHandler("play", () => setPlaying(true));
     navigator.mediaSession.setActionHandler("pause", () => setPlaying(false));

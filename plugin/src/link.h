@@ -10,7 +10,7 @@ class Link {
 public:
     Link();
     ~Link();
-    bool owner() const;                       // this instance holds the line (no other AMB-1 plug-in has it)
+    bool owner() const;                       // this instance holds the line (no other KHARAYO plug-in has it)
     bool connected() const;                   // the FM-1's port is there and subscribed
     void send(const uint8_t *p, size_t n);    // a SysEx frame (F0..F7), a control change or a program change. Any thread
     bool pop(std::vector<uint8_t> &m);        // the next message from the FM-1: a SysEx frame, or a 3-byte control change.

@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Charles Vestal */
-/* AMB-1 app: the project (everything that is saved), the app's entry points and its half of the contract with
+/* KHARAYO app: the project (everything that is saved), the app's entry points and its half of the contract with
  * fm1-base (device/unity.c, host/plat_host.c). */
 #pragma once
 #include <stdint.h>
 #include "plat.h"
 #include "amb.h"
 
-#define APP_NAME "AMB-1"
+#define APP_NAME "KHARAYO"
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
 #ifdef APP_VERSION                       /* a release build passes its own (tools/build.py --release) */
 #define EN_VERSION APP_VERSION
@@ -15,11 +15,11 @@
 #define EN_VERSION "DEV"
 #endif
 
-/* the store: the project at 0xFC000 and the panel calibration at 0xDC000, where AMB-1 0.9 kept them (an update keeps
+/* the store: the project at 0xFC000 and the panel calibration at 0xDC000, where KHARAYO 0.9 kept them (an update keeps
  * the pieces) */
 enum { OBJ_PROJ, OBJ_PANEL, OBJ_KIT, OBJ_LOCK, OBJ_NOBJ };
 #define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDA000u, 0xD8000u}   /* (OBJ_LOCK: the step locks, below the kit) */
-#define PROJ_MAGIC 0x314F4E45u           /* "ENO1" */
+#define PROJ_MAGIC 0x3152484Bu           /* "KHR1" */
 #define PROJ_FORMAT 5u                   /* 5: room for PROJ_NPAR_MAX settings and the count saved, so a new setting
                                           * needs no new format (3 and 4 are carried over; older give the recipes) */
 #define PROJ_NPAR_MAX 352                /* settings a piece can hold (P_NPARAMS must not pass it; the rest of the room is for new ones). 320 until the
@@ -74,7 +74,7 @@ typedef struct {
     uint8_t rsv[12];
 } project_disk_t;
 _Static_assert(sizeof(project_disk_t) <= 3840, "the project must fit one stored object (plat.h PLAT_STORE_MAX)");
-#define KIT_MAGIC 0x314B4D41u            /* "AMK1" */
+#define KIT_MAGIC 0x314B484Bu            /* "KHK1" */
 typedef struct {
     uint32_t magic, seq;
     uint16_t npar;                       /* the settings in all, when saved */
@@ -92,7 +92,7 @@ typedef struct {                         /* the kit object as it was with 160 se
 } kit_disk_v1_t;
 _Static_assert(sizeof(kit_disk_v1_t) < sizeof(kit_disk_t) - sizeof(((kit_disk_t *)0)->name), "an old kit object is told from a new one by its size");
 
-#define LOCK_MAGIC 0x314C4D41u           /* "AML1" */
+#define LOCK_MAGIC 0x314C484Bu           /* "KHL1" */
 typedef struct {                         /* OBJ_LOCK: the step locks, of the save its seq says (a torn save gives none) */
     uint32_t magic, seq;
     uint8_t nlock[NPIECES];
@@ -135,7 +135,7 @@ void app_say(const char *a, const char *b);
 extern volatile uint8_t app_spk_mute;
 #define APP_GAIN(m) (app_spk_mute ? 0u : ((m) * (m) >> 12))
 
-/* the host simulator's part (app/host.c): AMB-1's checks, its commands, the screen reader's dump */
+/* the host simulator's part (app/host.c): KHARAYO's checks, its commands, the screen reader's dump */
 #define APP_HOST_EXPECT
 int app_expect(const char *what, int *got);
 #define APP_HOST_CMD

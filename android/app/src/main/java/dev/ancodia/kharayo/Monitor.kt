@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-package org.amb1.editor
+package dev.ancodia.kharayo
 
 import android.content.Context
 import android.media.AudioAttributes
