@@ -7,8 +7,8 @@
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="KHARAYO editor"
-        android:theme="@style/Theme.Kharayo">
+        android:label="KHR-1 editor"
+        android:theme="@style/Theme.Khr1">
         <activity
             android:name=".MainActivity"
             android:exported="true"

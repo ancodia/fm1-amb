@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-// A small CLAP host: loads KHARAYO.clap, checks its parameters and state, runs a process call with automation, and with --gui
-// opens its window on an X window of its own for a few seconds (the editor's page must call the plug-in: KHARAYO_DEBUG=1 shows it).
-// usage: host_smoke KHARAYO.clap [--gui]
+// A small CLAP host: loads KHR-1.clap, checks its parameters and state, runs a process call with automation, and with --gui
+// opens its window on an X window of its own for a few seconds (the editor's page must call the plug-in: KHR1_DEBUG=1 shows it).
+// usage: host_smoke KHR-1.clap [--gui]
 #include <clap/clap.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -36,7 +36,7 @@ int main(int argc, char **argv) {
     auto *fac = (const clap_plugin_factory_t *)entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
     CHECK(fac && fac->get_plugin_count(fac) == 1);
     static clap_host_t host = {CLAP_VERSION, nullptr, "smoke", "x", "", "0", host_ext, [](const clap_host_t *) {}, [](const clap_host_t *) {}, [](const clap_host_t *) {}};
-    auto *pl = fac->create_plugin(fac, &host, "dev.ancodia.kharayo");
+    auto *pl = fac->create_plugin(fac, &host, "dev.ancodia.khr1");
     CHECK(pl && pl->init(pl)); gpl = pl;
     CHECK(timer_ms == 15);
     auto *pp = (const clap_plugin_params_t *)pl->get_extension(pl, CLAP_EXT_PARAMS);
@@ -103,15 +103,15 @@ int main(int argc, char **argv) {
         clap_window_t cw; cw.api = CLAP_WINDOW_API_X11; cw.x11 = (clap_xwnd)w;
         CHECK(g->set_parent(pl, &cw));
         CHECK(g->show(pl));
-        for (int k = 0; k < (getenv("KHARAYO_SECS") ? atoi(getenv("KHARAYO_SECS")) * 66 : 400); k++) { pt->on_timer(pl, timer_id); while (XPending(d)) { XEvent e; XNextEvent(d, &e); } usleep(15000); }   // 6 s
+        for (int k = 0; k < (getenv("KHR1_SECS") ? atoi(getenv("KHR1_SECS")) * 66 : 400); k++) { pt->on_timer(pl, timer_id); while (XPending(d)) { XEvent e; XNextEvent(d, &e); } usleep(15000); }   // 6 s
         {   // the plug's window fills the host's
             Window root, par, *kids = nullptr; unsigned nk = 0; bool fill = false;
             if (XQueryTree(d, w, &root, &par, &kids, &nk)) { for (unsigned k = 0; k < nk; k++) { XWindowAttributes at; if (XGetWindowAttributes(d, kids[k], &at) && at.width == (int)gw && at.height == (int)gh) fill = true; } if (kids) XFree(kids); }
             CHECK(fill); if (fill) printf("  ok plug fills the window %ux%u\n", gw, gh);
         }
-        if (getenv("KHARAYO_XSHOT")) {                      // the window's picture, as a PPM (for a check of the layout)
+        if (getenv("KHR1_XSHOT")) {                      // the window's picture, as a PPM (for a check of the layout)
             XImage *im = XGetImage(d, w, 0, 0, gw, gh, AllPlanes, ZPixmap);
-            if (im) { FILE *f = fopen(getenv("KHARAYO_XSHOT"), "wb"); fprintf(f, "P6\n%u %u\n255\n", gw, gh);
+            if (im) { FILE *f = fopen(getenv("KHR1_XSHOT"), "wb"); fprintf(f, "P6\n%u %u\n255\n", gw, gh);
                 for (uint32_t y = 0; y < gh; y++) for (uint32_t x = 0; x < gw; x++) { unsigned long px = XGetPixel(im, x, y); fputc((px >> 16) & 255, f); fputc((px >> 8) & 255, f); fputc(px & 255, f); }
                 fclose(f); XDestroyImage(im); }
         }

@@ -256,7 +256,7 @@ function card(L, k) {
   rb.onclick = () => names.forEach((n) => put(n, by.get(n).def));
   h.append(rb); c.append(h);
   if (k.h) c.append(el("p", "help", k.h));
-  if (k.kit && !by.has("Drum mode")) { c.append(el("p", "help", "This firmware has no drum kit. Install the latest KHARAYO firmware to use it.")); return c; }
+  if (k.kit && !by.has("Drum mode")) { c.append(el("p", "help", "This firmware has no drum kit. Install the latest KHR-1 firmware to use it.")); return c; }
   if (k.kit) { c.classList.add("wide"); renderKit(c, { el, icon, put, val, reg, control, scoped, audition, regen, locks: version5() ? { map: locks, set: setLocks, sub: (f) => lockSubs.add(f), range: (n) => by.get(n) } : null, voices: version3() ? voiceList : null, takeVoice, userRow: version4() ? userRow : null, forgetVoices: (kind) => libs.delete(kind) }); return c; }
   if (k.hold) c.append(holdButton(k.hold, color));
   if (k.voice != null && version3()) {
@@ -440,8 +440,8 @@ $("#reset").onclick = () => {                                 // the piece from 
   status("Patch cleared.");
 };
 $("#save").onclick = () => {   // a patch as JSON: the settings by name (so a later firmware can still read it)
-  const o = { kharayo: 1, settings: Object.fromEntries(table.params.filter((p) => !p.global && !p.retired).map((p) => [p.name, vals[p.i]])) };
-  const name = ($("#pname").value || "patch") + ".kharayo.json";
+  const o = { khr1: 1, settings: Object.fromEntries(table.params.filter((p) => !p.global && !p.retired).map((p) => [p.name, vals[p.i]])) };
+  const name = ($("#pname").value || "patch") + ".khr1.json";
   if (window.KhNative?.save) { window.KhNative.save(name, JSON.stringify(o, null, 1)); return; }      // the Android app: the system's file picker
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: "application/json" }));
   a.download = name; a.click();
@@ -450,7 +450,7 @@ $("#loadb").onclick = () => $("#load").click();
 $("#load").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
   try { const o = JSON.parse(await f.text()); let n = 0;
-    if (!o.kharayo || !o.settings) throw new Error("Not a KHARAYO patch.");
+    if (!o.khr1 || !o.settings) throw new Error("Not a KHR-1 patch.");
     for (const p of table.params) if (p.name in o.settings && !p.global && !p.retired) { setValue(p.i, o.settings[p.name], true); n++; }
     status(`Loaded ${n} settings from ${f.name}.`);
   } catch (err) { status(err.message, true); }
@@ -479,9 +479,9 @@ async function recordingTags(name) {
   x.fillStyle = g; x.fillRect(0, 0, 300, 300); x.strokeStyle = "#f08f6a"; x.lineWidth = 2;
   [40, 80, 120].forEach((r, k) => { x.globalAlpha = 1 - k * 0.28; x.beginPath(); x.arc(150, 130, r, 0, 7); x.stroke(); }); x.globalAlpha = 1;
   x.fillStyle = "#f3eefa"; x.textAlign = "center"; x.font = "600 26px sans-serif"; x.fillText(name.slice(0, 24), 150, 270);
-  x.fillStyle = "#f08f6a"; x.font = "14px sans-serif"; x.fillText("KHARAYO", 150, 288);
+  x.fillStyle = "#f08f6a"; x.font = "14px sans-serif"; x.fillText("KHR-1", 150, 288);
   const blob = await new Promise((res) => c.toBlob(res, "image/png"));
-  return { title: name, artist: "KHARAYO", date: new Date().toISOString().slice(0, 10), software: "KHARAYO editor", cover: blob ? new Uint8Array(await blob.arrayBuffer()) : null };
+  return { title: name, artist: "KHR-1", date: new Date().toISOString().slice(0, 10), software: "KHR-1 editor", cover: blob ? new Uint8Array(await blob.arrayBuffer()) : null };
 }
 // save a file: where you choose, where the browser can ask (Chrome, Edge), else as a download
 async function saveFile(blob, name) {
@@ -509,7 +509,7 @@ async function listen(want) {
   try {
     const stems = by.has("USB audio") && val("USB audio") === 1;
     status("Opening the FM-1's audio…"); const r = await L.start(want, stems ? STEM_CHANNELS : 2); L.volume(+$("#lvol").value); listenUi(); if (!meterOn) { meterOn = true; meter(); }
-    inputList(r.list, r.id); localStorage.setItem("kharayo.listenInput", r.label);
+    inputList(r.list, r.id); localStorage.setItem("khr1.listenInput", r.label);
     status(stems && r.channels < STEM_CHANNELS ? `Listening to ${r.label}, but the browser gave ${r.channels} channels: the stems need ${STEM_CHANNELS}.` : `Listening to ${r.label}.`, stems && r.channels < STEM_CHANNELS);
     if (!want && val("Audio out") === 0 && confirm("The FM-1's speaker is on too, so you would hear it twice. Switch it to USB only (speaker off) while you listen?")) put("Audio out", 1);
   } catch (e) { L.stop(); listenUi(); if (e.list) inputList(e.list); status(e.message, true); }
@@ -523,7 +523,7 @@ const trackNames = () => [1, 2, 3, 4, 5, 6].map((t) => { const m = val(`T${t} ma
 // Stop recording and save it: the master as one WAV, the stems as a file each (into a folder you choose where the browser can ask)
 async function endRecording() {
   if (!L.recording) return;
-  const name = ($("#pname").value || "KHARAYO").replace(/[\\/:*?"<>|]/g, "_");
+  const name = ($("#pname").value || "KHR-1").replace(/[\\/:*?"<>|]/g, "_");
   const meta = await recordingTags(name);
   if (by.has("USB audio") && val("USB audio") === 1) {
     const files = L.stopStems(meta, name, trackNames());

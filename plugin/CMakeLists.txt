@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
-# KHARAYO as a CLAP plug-in (Linux): cmake -S plugin -B plugin/build && cmake --build plugin/build  ->  plugin/build/KHARAYO.clap
+# KHR-1 as a CLAP plug-in (Linux): cmake -S plugin -B plugin/build && cmake --build plugin/build  ->  plugin/build/KHR-1.clap
 cmake_minimum_required(VERSION 3.16)
-project(kharayo_clap CXX)
+project(khr1_clap CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -19,13 +19,13 @@ add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/params.gen.h
 add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/assets.gen.cpp
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/embed.py ${CMAKE_BINARY_DIR}/assets.gen.cpp ${ED}
   DEPENDS ${ED_FILES} ${CMAKE_SOURCE_DIR}/tools/embed.py)
-add_library(kharayo MODULE src/plugin.cpp src/link.cpp ${CMAKE_BINARY_DIR}/assets.gen.cpp ${CMAKE_BINARY_DIR}/params.gen.h)
-target_include_directories(kharayo PRIVATE src ${CMAKE_BINARY_DIR} third_party/clap/include third_party/choc ${GTK_INCLUDE_DIRS} ${WEBKIT_INCLUDE_DIRS} ${ALSA_INCLUDE_DIRS})
-target_link_libraries(kharayo PRIVATE ${GTK_LIBRARIES} ${WEBKIT_LIBRARIES} ${ALSA_LIBRARIES} pthread)
-target_compile_options(kharayo PRIVATE -Wall -Wno-unused-parameter)
-set_target_properties(kharayo PROPERTIES PREFIX "" OUTPUT_NAME "KHARAYO" SUFFIX ".clap" CXX_VISIBILITY_PRESET hidden)
+add_library(khr1 MODULE src/plugin.cpp src/link.cpp ${CMAKE_BINARY_DIR}/assets.gen.cpp ${CMAKE_BINARY_DIR}/params.gen.h)
+target_include_directories(khr1 PRIVATE src ${CMAKE_BINARY_DIR} third_party/clap/include third_party/choc ${GTK_INCLUDE_DIRS} ${WEBKIT_INCLUDE_DIRS} ${ALSA_INCLUDE_DIRS})
+target_link_libraries(khr1 PRIVATE ${GTK_LIBRARIES} ${WEBKIT_LIBRARIES} ${ALSA_LIBRARIES} pthread)
+target_compile_options(khr1 PRIVATE -Wall -Wno-unused-parameter)
+set_target_properties(khr1 PROPERTIES PREFIX "" OUTPUT_NAME "KHR-1" SUFFIX ".clap" CXX_VISIBILITY_PRESET hidden)
 
-# a small CLAP host to try the plug-in without a DAW: build/host_smoke build/KHARAYO.clap [--gui]
+# a small CLAP host to try the plug-in without a DAW: build/host_smoke build/KHR-1.clap [--gui]
 find_package(X11)
 if(X11_FOUND)
   add_executable(host_smoke tests/host_smoke.cpp)

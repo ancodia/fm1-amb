@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Charles Vestal */
-/* KHARAYO UI: the panel and the screen. Part of the unity build (after gfx.c and project.c); the host
+/* KHR-1 UI: the panel and the screen. Part of the unity build (after gfx.c and project.c); the host
  * simulator includes it too.
  *
  *   keys           the scale: each key adds or removes its note from the pitch set (the key note stays)

@@ -3,8 +3,8 @@
 # Copyright (C) 2026 Charles Vestal
 """The manual's map of the controls, drawn (no photographs: M-VAVE's and Felucca's are not ours to use):
 
-  docs/img/fm1-panel.svg   the FM-1 front panel, KHARAYO's real screen in it, each control labelled with
-                           what it does in KHARAYO, the keys with their notes
+  docs/img/fm1-panel.svg   the FM-1 front panel, KHR-1's real screen in it, each control labelled with
+                           what it does in KHR-1, the keys with their notes
 
   tools/gen_manual_figures.py [SCREEN.png]     (default docs/img/screen-universe.png)
 
@@ -48,7 +48,7 @@ def what(x, y, t):
 
 
 def knob(x, y, r, label, does=None):
-    """a knob: its name above, what it does in KHARAYO below"""
+    """a knob: its name above, what it does in KHR-1 below"""
     return (f'<g><circle cx="{x}" cy="{y}" r="{r + 5}" fill="{TRAY}"/>'
             f'<circle cx="{x}" cy="{y}" r="{r}" fill="{KNOB}" stroke="#44474c" stroke-width="2"/>'
             f'<line x1="{x}" y1="{y - r + 5}" x2="{x}" y2="{y - r + 15}" stroke="{LABEL}" stroke-width="3" stroke-linecap="round"/>'
@@ -88,7 +88,7 @@ STYLE = (f"<style>.lbl{{font:600 16px {FONT};fill:{LABEL};letter-spacing:.06em}}
 def panel(screen_png):
     W, H = 1000, 720
     s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" role="img" '
-         f'aria-label="The FM-1 front panel running KHARAYO, each control labelled with what it does">', STYLE,
+         f'aria-label="The FM-1 front panel running KHR-1, each control labelled with what it does">', STYLE,
          f'<rect x="4" y="4" width="{W - 8}" height="{H - 8}" rx="44" fill="{BODY}"/>',
          knob(105, 92, 24, "MASTER", "Volume"), knob(215, 92, 24, "SELECT", "Page|HOME + it: tempo"),
          knob(105, 210, 24, "PRESETS", "Patch"), knob(215, 210, 24, "ALGORITHM", "Mode"),

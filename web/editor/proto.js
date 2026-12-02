@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// KHARAYO remote protocol (docs/REMOTE.md), the editor's side: F0 7D 41 CMD ... F7. Values are three 7-bit bytes (value + 2^20).
+// KHR-1 remote protocol (docs/REMOTE.md), the editor's side: F0 7D 41 CMD ... F7. Values are three 7-bit bytes (value + 2^20).
 export const HDR = [0xF0, 0x7D, 0x41];
 const put2 = (v) => [(v >> 7) & 0x7F, v & 0x7F];
 const get2 = (b, o) => (b[o] << 7) | b[o + 1];

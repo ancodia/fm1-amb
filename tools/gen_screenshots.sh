@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
 # The screenshots of the docs, made from the code (nothing is drawn by hand):
-#   the FM-1's screen   from the simulator's scenarios (tests/scenarios, `shot FILE.png`; app/build/host/kharayo_host: ./build.sh --host)
+#   the FM-1's screen   from the simulator's scenarios (tests/scenarios, `shot FILE.png`; app/build/host/khr-1_host: ./build.sh --host)
 #   the editor          headless Chromium on web/editor with ?sim (the simulated device), at a desktop and a phone size
 # The CLAP plug-in and the Android app show this same editor in a web view (plugin/src, android/app): their pages are the files the
 # editor shot is of; what is theirs alone (the host's window, Android's bars) is checked by hand.
@@ -10,7 +10,7 @@ set -e
 cd "$(dirname "$0")/.."
 what="${1:-all}"
 S=app/build/scenarios
-HOST=app/build/host/kharayo_host
+HOST=app/build/host/khr-1_host
 if [ "$what" != "--editor" ]; then
     [ -x "$HOST" ] || sh build.sh --host
     for s in first help motion pieces backdrop menu splash; do

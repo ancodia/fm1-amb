@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 Charles Vestal
-"""Make the KHARAYO site for GitHub Pages (https://ancodia.github.io/kharayo/):
+"""Make the KHR-1 site for GitHub Pages (https://ancodia.github.io/khr1/):
 
-  index.html                  what KHARAYO is, and the ways in: try, install, manual, download, source
+  index.html                  what KHR-1 is, and the ways in: try, install, manual, download, source
   img/                        screenshots (docs/img)
-  emu/                        KHARAYO in the browser (app/build/emu, from ./build.sh --web)
+  emu/                        KHR-1 in the browser (app/build/emu, from ./build.sh --web)
   words/                      the screen reader's words files (app/web/words, from app/words.tsv)
   install/index.html          fm1-base's web installer (base/web/installer.html, with fm1ports.js, fm1pkg.js, fm1ota.js and
                               the package's metadata inlined; Chrome or Edge, Web MIDI)
   manual/index.html, img/     the manual (fm1-base's tools/manual_html.py, from docs/MANUAL.md)
-  firmware/kharayo-VERSION.fwsc   the package the installer writes; also the download
+  firmware/khr-1-VERSION.fwsc   the package the installer writes; also the download
 
-  tools/make_pages.py app/build/kharayo-1.0.fwsc 1.0 OUT_DIR
+  tools/make_pages.py app/build/khr-1-1.0.fwsc 1.0 OUT_DIR
 
 The package must be a release build (./build.sh --release X.Y): its identity, FM-1_7XXYYZZ, is what
 the installer checks the download against and what the FM-1 reports after the install."""
@@ -30,14 +30,14 @@ BASE = SRC / "base"
 sys.path.insert(0, str(BASE / "tools"))
 from make_site import MBOOT_VERSION, product_of, read_conf, strip_module  # noqa: E402  (fm1-base's: the package format)
 
-REPO = "https://github.com/ancodia/kharayo"
+REPO = "https://github.com/ancodia/khr1"
 
 LANDING = """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KHARAYO · [web app title]</title>
+<title>KHR-1 · [web app title]</title>
 <meta name="description" content="[one-line description]">
 <meta name="theme-color" content="#1a1226">
 <style>
@@ -72,17 +72,17 @@ code { font-size: .9em; }
 </head>
 <body>
 <main>
-<h1>KHARAYO</h1>
+<h1>KHR-1</h1>
 <p class="sub">[tagline]</p>
-<p class="lede">KHARAYO is a generative ambient machine for the M-VAVE FM-1. Switch it on and it starts playing by itself.
+<p class="lede">KHR-1 is a generative ambient machine for the M-VAVE FM-1. Switch it on and it starts playing by itself.
 You steer it more than you play it: pick a patch and a scale, take notes out, put them back, and let it run.</p>
 <p>[what it is: intro paragraph]</p>
 <div class="shots">
-  <img src="img/screen-splash.png" width="240" height="240" alt="KHARAYO's start-up screen: the mandala with the name in the middle">
-  <img src="img/screen-universe.png" width="240" height="240" alt="KHARAYO's screen: the scale as a ring with the chord Dm7, the four lead lanes around it, the drum rings on the right">
-  <img src="img/screen-shape.png" width="240" height="240" alt="KHARAYO's screen: a Shape page of the Pad, with Voice and Cutoff">
+  <img src="img/screen-splash.png" width="240" height="240" alt="KHR-1's start-up screen: the mandala with the name in the middle">
+  <img src="img/screen-universe.png" width="240" height="240" alt="KHR-1's screen: the scale as a ring with the chord Dm7, the four lead lanes around it, the drum rings on the right">
+  <img src="img/screen-shape.png" width="240" height="240" alt="KHR-1's screen: a Shape page of the Pad, with Voice and Cutoff">
 </div>
-<nav class="ways" aria-label="Get KHARAYO">
+<nav class="ways" aria-label="Get KHR-1">
   <a href="emu/"><strong>Try it in the browser</strong><span>Listen right here, and play it with a mouse, a touch screen or the keyboard. It runs the same code as the FM-1, so you don't need one.</span></a>
   <a href="install/"><strong>Install <em class="v">v__VERSION__</em></strong><span>Connect your FM-1 by USB and install from Chrome or Edge. There's nothing to install on your computer.</span></a>
   <a href="manual/"><strong>Manual</strong><span>Get started in a few minutes, then read about everything else.</span></a>
@@ -103,7 +103,7 @@ You steer it more than you play it: pick a patch and a scale, take notes out, pu
 its note out or put it back. Every layer has three depths of pages: Play, Shape and Deep.</p>
 <p class="small">To go back to the official firmware, use "Back to the stock firmware" in the installer, or
 M-VAVE's own updater, M-UPGRADE, from <a href="https://www.m-vave.com/download">m-vave.com/download</a>.
-M-VAVE and FM-1 are trademarks of their owners. KHARAYO is not affiliated with M-VAVE.</p>
+M-VAVE and FM-1 are trademarks of their owners. KHR-1 is not affiliated with M-VAVE.</p>
 </main>
 </body>
 </html>
@@ -118,7 +118,7 @@ def main(pkg, version, out):
         raise SystemExit(f"{pkg}: identity {product!r}: make a release build (./build.sh --release X.Y)")
     if b"FELUCCA-LOADER-1" not in raw:
         raise SystemExit(f"{pkg}: no update loader in it")
-    name = f"kharayo-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
+    name = f"khr-1-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
     if out.exists():
         shutil.rmtree(out)
     for d in ("install", "manual", "firmware"):
@@ -129,7 +129,7 @@ def main(pkg, version, out):
     page = (BASE / "web" / "installer.html").read_text(encoding="utf-8")
     lib = "\n".join(strip_module((BASE / "web" / f).read_text(encoding="utf-8"))   # (fm1ota.js asks fm1ports.js's)
                     for f in ("fm1ports.js", "fm1pkg.js", "fm1ota.js"))
-    # m-bootloader (MIT), which the installer offers to install after KHARAYO, with its licence (as fm1-base's make_site)
+    # m-bootloader (MIT), which the installer offers to install after KHR-1, with its licence (as fm1-base's make_site)
     boot = BASE / "web" / "m-bootloader" / f"fm1-uboot-{MBOOT_VERSION}.fwsc"
     boot_name = f"m-bootloader-{MBOOT_VERSION}.fwsc"
     shutil.copy(boot, out / "firmware" / boot_name)
@@ -141,16 +141,16 @@ def main(pkg, version, out):
     for mark in ("/*LIB*/", "/*META*/", "/*APP*/"):
         if page.count(mark) != 1:
             raise SystemExit(f"base/web/installer.html must contain {mark} once")
-    for key, val in (("NAME", "KHARAYO"), ("REPO", REPO), ("REPO_SHORT", re.sub(r"^https?://", "", REPO)),
+    for key, val in (("NAME", "KHR-1"), ("REPO", REPO), ("REPO_SHORT", re.sub(r"^https?://", "", REPO)),
                      ("LICENSE", conf.get("licence", "MPL-2.0")), ("CREDITS", " " + conf.get("credits", ""))):
         page = page.replace("{{" + key + "}}", val)
-    # the firmware's own steps around an install (fm1.toml install_app; base/web/installer.html APP): KHARAYO has none
+    # the firmware's own steps around an install (fm1.toml install_app; base/web/installer.html APP): KHR-1 has none
     app_js = (SRC / "app" / conf["install_app"]).read_text(encoding="utf-8") if conf.get("install_app") else "null"
     (out / "install" / "index.html").write_text(page.replace("/*LIB*/", lib).replace("/*META*/", meta)
                                                 .replace("/*APP*/", app_js), encoding="utf-8")
     # the manual (a complete page; its images beside it)
     subprocess.run([sys.executable, str(BASE / "tools" / "manual_html.py"), str(SRC / "docs" / "MANUAL.md"),
-                    str(out / "manual" / "index.html"), "--name", "KHARAYO", "--repo", REPO,
+                    str(out / "manual" / "index.html"), "--name", "KHR-1", "--repo", REPO,
                     "--tagline", conf.get("tagline", "")], check=True, capture_output=True)
     shutil.copytree(SRC / "docs" / "img", out / "manual" / "img")
     # the landing page and its screenshots

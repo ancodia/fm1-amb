@@ -25,7 +25,7 @@ struct Link::Impl {
 
     void push(std::vector<uint8_t> m) { std::lock_guard<std::mutex> g(inm); if (in.size() < 4096) in.push_back(std::move(m)); }
 
-    bool find(int &c, int &p) {                       // the FM-1's second port: a kernel client named FM-1 / AMB, its port "MIDI 2"
+    bool find(int &c, int &p) {                       // the FM-1's second port: a kernel client named FM-1 / KHR, its port "MIDI 2"
         snd_seq_client_info_t *ci; snd_seq_port_info_t *pi;
         snd_seq_client_info_alloca(&ci); snd_seq_port_info_alloca(&pi);
         snd_seq_client_info_set_client(ci, -1);
@@ -33,7 +33,7 @@ struct Link::Impl {
             int cl = snd_seq_client_info_get_client(ci);
             const char *nm = snd_seq_client_info_get_name(ci);
             if (cl == me || cl == 0 || strcasestr(nm, "plug-in")) continue;   // (the FM-1 is a kernel client; a test's stand-in is not)
-            if (!strcasestr(nm, "FM-1") && !strcasestr(nm, "AMB")) continue;
+            if (!strcasestr(nm, "FM-1") && !strcasestr(nm, "KHR")) continue;
             snd_seq_port_info_set_client(pi, cl); snd_seq_port_info_set_port(pi, -1);
             while (snd_seq_query_next_port(seq, pi) >= 0) {
                 const char *pn = snd_seq_port_info_get_name(pi);
@@ -85,11 +85,11 @@ struct Link::Impl {
 
 Link::Link() : p(new Impl) {
     const char *rt = getenv("XDG_RUNTIME_DIR");
-    std::string path = std::string(rt ? rt : "/tmp") + "/kharayo-link.lock";
+    std::string path = std::string(rt ? rt : "/tmp") + "/khr1-link.lock";
     p->lockfd = open(path.c_str(), O_CREAT | O_RDWR, 0600);
-    if (p->lockfd < 0 || flock(p->lockfd, LOCK_EX | LOCK_NB) != 0) return;     // another KHARAYO plug-in has it
+    if (p->lockfd < 0 || flock(p->lockfd, LOCK_EX | LOCK_NB) != 0) return;     // another KHR-1 plug-in has it
     if (snd_seq_open(&p->seq, "default", SND_SEQ_OPEN_DUPLEX, SND_SEQ_NONBLOCK) < 0) { p->seq = nullptr; return; }
-    snd_seq_set_client_name(p->seq, "KHARAYO plug-in");
+    snd_seq_set_client_name(p->seq, "KHR-1 plug-in");
     p->me = snd_seq_client_id(p->seq);
     p->port = snd_seq_create_simple_port(p->seq, "editor", SND_SEQ_PORT_CAP_READ | SND_SEQ_PORT_CAP_WRITE, SND_SEQ_PORT_TYPE_MIDI_GENERIC | SND_SEQ_PORT_TYPE_APPLICATION);
     snd_seq_connect_from(p->seq, p->port, SND_SEQ_CLIENT_SYSTEM, SND_SEQ_PORT_SYSTEM_ANNOUNCE);

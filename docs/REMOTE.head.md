@@ -1,6 +1,6 @@
 # Remote control
 
-A DAW, a controller or the editor can set every sound setting of KHARAYO over USB MIDI, and sees what the panel changes.
+A DAW, a controller or the editor can set every sound setting of KHR-1 over USB MIDI, and sees what the panel changes.
 There are 349 settings (numbered from 0, in the order of the table below). The panel has pages for the ones you turn while it runs and the ones that shape a sound; the rest (the
 pad's breath and formants, the lead's FM, the bass, the drum kit, the echo, tape and plate, the generative odds) are on its Deep pages or
 set from the computer, and every one but the FM-1's own setup is kept with each patch.
@@ -78,7 +78,7 @@ kit has them, and they become the same settings of tracks 1 to 3 when it is load
 
 ## Sound over USB
 
-The FM-1 is also a USB audio input ("KHARAYO FM-1", 44.1 kHz, stereo): a computer can record or play what it makes, with no extra
+The FM-1 is also a USB audio input ("KHR-1 FM-1", 44.1 kHz, stereo): a computer can record or play what it makes, with no extra
 setup. The recording is taken before the MASTER knob unless **Audio out** is set to *USB only* (setting 262, global, on/off):
 then the speaker and the headphones are silent while a computer has the FM-1 set up, the whole sound goes over USB, and MASTER
 sets its level. With no computer there (unplugged, or a charger) the speaker plays whatever is set, so the FM-1 can't be left

@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Charles Vestal */
-/* KHARAYO app: the project (everything that is saved), the app's entry points and its half of the contract with
+/* KHR-1 app: the project (everything that is saved), the app's entry points and its half of the contract with
  * fm1-base (device/unity.c, host/plat_host.c). */
 #pragma once
 #include <stdint.h>
 #include "plat.h"
 #include "amb.h"
 
-#define APP_NAME "KHARAYO"
+#define APP_NAME "KHR-1"
 #define APP_TAGLINE "[tagline]"      /* under the name on the start-up screen (ui.c app_splash) */
 #define APP_SPLASH                       /* the start-up screen is the app's: the mandala and the name (fm1-base calls app_splash) */
 void app_splash(void);
@@ -18,7 +18,7 @@ void app_splash(void);
 #define EN_VERSION "DEV"
 #endif
 
-/* the store: the project at 0xFC000 and the panel calibration at 0xDC000, where KHARAYO 0.9 kept them (an update keeps
+/* the store: the project at 0xFC000 and the panel calibration at 0xDC000, where KHR-1 0.9 kept them (an update keeps
  * the pieces) */
 enum { OBJ_PROJ, OBJ_PANEL, OBJ_KIT, OBJ_LOCK, OBJ_NOBJ };
 #define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDA000u, 0xD8000u}   /* (OBJ_LOCK: the step locks, below the kit) */
@@ -138,7 +138,7 @@ void app_say(const char *a, const char *b);
 extern volatile uint8_t app_spk_mute;
 #define APP_GAIN(m) (app_spk_mute ? 0u : ((m) * (m) >> 12))
 
-/* the host simulator's part (app/host.c): KHARAYO's checks, its commands, the screen reader's dump */
+/* the host simulator's part (app/host.c): KHR-1's checks, its commands, the screen reader's dump */
 #define APP_HOST_EXPECT
 int app_expect(const char *what, int *got);
 #define APP_HOST_CMD

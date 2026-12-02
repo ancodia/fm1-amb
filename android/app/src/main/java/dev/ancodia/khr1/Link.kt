@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-package dev.ancodia.kharayo
+package dev.ancodia.khr1
 
 import android.content.Context
 import android.media.midi.MidiDevice
@@ -95,7 +95,7 @@ class Link(
         close()
         val all = mm.devices.filter { it.inputPortCount > 0 && it.outputPortCount > 0 && it.type == MidiDeviceInfo.TYPE_USB }
         if (all.isEmpty()) throw IllegalStateException("No FM-1 found. Plug it in over USB-C (a data cable; the phone may need an OTG adapter).")
-        val like = Regex("fm-?1|kharayo|pid\\.codes", RegexOption.IGNORE_CASE)
+        val like = Regex("fm-?1|khr1|pid\\.codes", RegexOption.IGNORE_CASE)
         val cands = all.filter { like.containsMatchIn(name(it)) }.ifEmpty { all }
         for (info in cands) {
             val dev = openDevice(info) ?: continue
@@ -106,7 +106,7 @@ class Link(
             }
             runCatching { dev.close() }
         }
-        throw IllegalStateException("The FM-1 did not answer on any MIDI port. Is it the KHARAYO firmware? Unplug it, plug it in again and retry.")
+        throw IllegalStateException("The FM-1 did not answer on any MIDI port. Is it the KHR-1 firmware? Unplug it, plug it in again and retry.")
     }
 
     private fun openDevice(info: MidiDeviceInfo): MidiDevice? {

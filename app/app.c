@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Charles Vestal */
-/* KHARAYO on fm1-base: the app's unity build (compiled into fm1-base's, after the platform) and the glue between
- * fm1-base's contract (app.h) and KHARAYO's parts: the project (project.c), the UI (ui.c) and the engine (dsp/amb.c,
+/* KHR-1 on fm1-base: the app's unity build (compiled into fm1-base's, after the platform) and the glue between
+ * fm1-base's contract (app.h) and KHR-1's parts: the project (project.c), the UI (ui.c) and the engine (dsp/amb.c,
  * its own -O2 unit). */
 #include "remote_core.c"
 #include "project.c"

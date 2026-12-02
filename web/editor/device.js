@@ -6,7 +6,7 @@ import { MACHINES as MACH } from "./kit.js";
 
 // What the editor needs of a device: ask(frame) -> answer frame (a promise), send(bytes), onEcho(fn(i, value)), close().
 export class Sim {            // answers like the firmware (app/remote_core.c) from the table (params.json)
-  constructor(table) { this.t = table; this.v = table.params.map((p) => p.def); this.echo = () => {}; this.name = "Simulated KHARAYO"; }
+  constructor(table) { this.t = table; this.v = table.params.map((p) => p.def); this.echo = () => {}; this.name = "Simulated KHR-1"; }
   onEcho(fn) { this.echo = fn; }
   send() {}
   close() {}
@@ -129,7 +129,7 @@ export function panelCC(st, m) {
 // Inside the CLAP plug-in (plugin/): the window's host gives window.khSend(bytes) (to the FM-1's second port) and calls window.khRecv(bytes)
 // with what comes back, window.khSet([[i, v], ...]) when the DAW's automation moves a setting.
 export class Native extends Midi {
-  constructor() { super({}, { send: (b) => window.khSend([...b]) }); this.name = "KHARAYO FM-1 (plug-in)"; window.khRecv = (m) => this.on(m);
+  constructor() { super({}, { send: (b) => window.khSend([...b]) }); this.name = "KHR-1 FM-1 (plug-in)"; window.khRecv = (m) => this.on(m);
     window.khSet = (l) => { for (const [i, v] of l) this.echo(i, v); }; }
 }
 
@@ -153,7 +153,7 @@ export async function connect() {
   // The FM-1 has two USB MIDI ports: the first is a DAW's (notes, clock), the second ("MIDI 2") is for this editor, so a DAW can hold
   // the first at the same time. Older firmware has one. A phone may name the ports differently (or not at all), so the likely ports are
   // asked in turn: the one that answers HELLO is the editor's.
-  const like = (l) => { const m = l.filter((p) => /fm-?1|kharayo/i.test(p.name)); return m.length ? m : l; };
+  const like = (l) => { const m = l.filter((p) => /fm-?1|khr1/i.test(p.name)); return m.length ? m : l; };
   const rank = (p) => (/midi 2|editor/i.test(p.name) ? 0 : 1);
   const ins = like([...acc.inputs.values()]), outs = like([...acc.outputs.values()]).sort((a, b) => rank(a) - rank(b));
   if (!ins.length || !outs.length) throw new Error("No FM-1 found. Plug it in over USB with a data cable (on a phone, USB-C with OTG, allowed for this app), then try again.");
@@ -165,22 +165,22 @@ export async function connect() {
     });
     if (inp) return new Midi(inp, out);
   }
-  throw new Error("The FM-1 did not answer on any MIDI port. Is it the KHARAYO firmware? Unplug it, plug it in again and retry.");
+  throw new Error("The FM-1 did not answer on any MIDI port. Is it the KHR-1 firmware? Unplug it, plug it in again and retry.");
 }
 
 // The settings' table. HELLO carries a hash of the firmware's table: when it is the one in params.json (bundled with the editor, and
 // with the plug-in), or one read before (kept in localStorage), the table is not asked for: 348 INFO round trips are most of the time
 // the editor takes to open. A firmware with no hash (older) is read setting by setting, as before.
 const asInfo = (p) => ({ cmd: "info", i: p.i, global: !!p.global, retired: !!p.retired, group: p.group, cc: p.cc === 127 ? -1 : p.cc, lo: p.lo, hi: p.hi, def: p.def, name: p.name });
-const tableKey = (hash) => "kharayo.table." + hash;
+const tableKey = (hash) => "khr1.table." + hash;
 function cachedTable(hash) { try { const s = typeof localStorage !== "undefined" && localStorage.getItem(tableKey(hash)); return s ? JSON.parse(s) : null; } catch (_) { return null; } }
 function cacheTable(hash, params) {
-  try { if (typeof localStorage === "undefined") return; for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith("kharayo.table.")) localStorage.removeItem(k); }
+  try { if (typeof localStorage === "undefined") return; for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith("khr1.table.")) localStorage.removeItem(k); }
         localStorage.setItem(tableKey(hash), JSON.stringify(params)); } catch (_) {}
 }
 export async function readTable(dev, progress = () => {}, bundled = null) {
   const h = P.parse(await dev.ask(P.hello()));
-  if (!h || h.cmd !== "hello") throw new Error("That is not a KHARAYO.");
+  if (!h || h.cmd !== "hello") throw new Error("That is not a KHR-1.");
   const head = { version: h.version, nrecipe: h.nrecipe, npieces: h.npieces, piece: h.piece };
   if (h.hash != null) {
     if (bundled && bundled.hash === h.hash && bundled.params?.length === h.nparams) return { ...head, params: bundled.params.map(asInfo), from: "bundled" };

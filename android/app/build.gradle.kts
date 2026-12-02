@@ -4,10 +4,10 @@ plugins {
 }
 
 android {
-    namespace = "dev.ancodia.kharayo"
+    namespace = "dev.ancodia.khr1"
     compileSdk = 35
     defaultConfig {
-        applicationId = "dev.ancodia.kharayo"
+        applicationId = "dev.ancodia.khr1"
         minSdk = 29
         targetSdk = 35
         versionCode = 1

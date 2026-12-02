@@ -1,4 +1,4 @@
-# KHARAYO editor for Android
+# KHR-1 editor for Android
 
 The web editor (`web/editor`) in a WebView, with the FM-1's USB MIDI handled by the app (`android.media.midi`) instead of the browser.
 It connects on its own when the FM-1 is plugged in over USB-C, and again after an unplug.

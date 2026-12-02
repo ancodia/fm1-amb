@@ -10,9 +10,9 @@ static int fails = 0;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s (line %d)\n", #c, __LINE__); fails++; } else printf("  ok %s\n", #c); } while (0)
 int main() {
     snd_seq_t *s; snd_seq_open(&s, "default", SND_SEQ_OPEN_DUPLEX, 0);
-    snd_seq_set_client_name(s, "KHARAYO FM-1");
-    int p1 = snd_seq_create_simple_port(s, "KHARAYO FM-1 MIDI 1", SND_SEQ_PORT_CAP_READ | SND_SEQ_PORT_CAP_WRITE | SND_SEQ_PORT_CAP_SUBS_READ | SND_SEQ_PORT_CAP_SUBS_WRITE, SND_SEQ_PORT_TYPE_MIDI_GENERIC);
-    int p2 = snd_seq_create_simple_port(s, "KHARAYO FM-1 MIDI 2", SND_SEQ_PORT_CAP_READ | SND_SEQ_PORT_CAP_WRITE | SND_SEQ_PORT_CAP_SUBS_READ | SND_SEQ_PORT_CAP_SUBS_WRITE, SND_SEQ_PORT_TYPE_MIDI_GENERIC);
+    snd_seq_set_client_name(s, "KHR-1 FM-1");
+    int p1 = snd_seq_create_simple_port(s, "KHR-1 FM-1 MIDI 1", SND_SEQ_PORT_CAP_READ | SND_SEQ_PORT_CAP_WRITE | SND_SEQ_PORT_CAP_SUBS_READ | SND_SEQ_PORT_CAP_SUBS_WRITE, SND_SEQ_PORT_TYPE_MIDI_GENERIC);
+    int p2 = snd_seq_create_simple_port(s, "KHR-1 FM-1 MIDI 2", SND_SEQ_PORT_CAP_READ | SND_SEQ_PORT_CAP_WRITE | SND_SEQ_PORT_CAP_SUBS_READ | SND_SEQ_PORT_CAP_SUBS_WRITE, SND_SEQ_PORT_TYPE_MIDI_GENERIC);
     (void)p1;
     Link a;
     CHECK(a.owner());

@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
 # Copyright (C) 2026 Charles Vestal
-# KHARAYO's tests: the instrument (tests/host/amb_test.c), the whole app in fm1-base's simulator (tests/scenarios/*.amb:
-# UI, chords, rhythm, persistence, the screen reader), the browser builds, and the update path against KHARAYO's package
+# KHR-1's tests: the instrument (tests/host/amb_test.c), the whole app in fm1-base's simulator (tests/scenarios/*.amb:
+# UI, chords, rhythm, persistence, the screen reader), the browser builds, and the update path against KHR-1's package
 # (./build.sh first). Screenshots and audio in app/build/scenarios/. fm1-base's own tests: base/tests/run_tests.sh.
 #   tests/run_tests.sh
 set -u
@@ -26,13 +26,13 @@ run() {
 }
 run amb sh -c "$CC -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Wdouble-promotion -Werror -DEN_HOST -Iapp/dsp -Ibase/include \
     -o $OUT/amb_test tests/host/amb_test.c app/dsp/amb.c -lm && $OUT/amb_test"
-if [ -f $B/kharayo.fwsc ]; then
-    run ota-entry sh -c "$CC -w -o $OUT/ota_test base/tests/ota_test.c && $OUT/ota_test $B/kharayo.fwsc"
-    run update-loader sh -c "head -c 100000 $B/kharayo.bin > $OUT/old_app.bin && \
+if [ -f $B/khr-1.fwsc ]; then
+    run ota-entry sh -c "$CC -w -o $OUT/ota_test base/tests/ota_test.c && $OUT/ota_test $B/khr-1.fwsc"
+    run update-loader sh -c "head -c 100000 $B/khr-1.bin > $OUT/old_app.bin && \
         $PY base/tools/fm1pkg_make.py $OUT/old_app.bin $B/loader/ota.bin $OUT/old.fwsc >/dev/null && \
-        $CC -w -o $OUT/ldr_test base/tests/ldr_test.c && $OUT/ldr_test $OUT/old.fwsc $B/kharayo.fwsc"
+        $CC -w -o $OUT/ldr_test base/tests/ldr_test.c && $OUT/ldr_test $OUT/old.fwsc $B/khr-1.fwsc"
 else
-    echo "  skip update path (no $B/kharayo.fwsc: ./build.sh)"
+    echo "  skip update path (no $B/khr-1.fwsc: ./build.sh)"
 fi
 run host-build sh build.sh --host
 run editor node tests/host/editor_test.mjs
@@ -45,7 +45,7 @@ fi
 for s in tests/scenarios/*.amb; do
     n=$(basename "$s" .amb)
     mkdir -p "$B/scenarios/$n"
-    run "scenario-$n" $B/host/kharayo_host "$s" "$B/scenarios/$n"
+    run "scenario-$n" $B/host/khr-1_host "$s" "$B/scenarios/$n"
 done
 run stems $PY tests/host/stems_check.py $B/scenarios/stems
 [ $FAIL -eq 0 ] && echo "all tests passed" || echo "TESTS FAILED"

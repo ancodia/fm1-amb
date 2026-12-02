@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Charles Vestal */
-/* KHARAYO in fm1-base's host simulator (host/plat_host.c, which includes app.c and so this): KHARAYO's checks for
+/* KHR-1 in fm1-base's host simulator (host/plat_host.c, which includes app.c and so this): KHR-1's checks for
  * "expect", its command, a reboot and the screen reader's dump.
  *
- * KHARAYO's checks: menu_dups menu_missing (the menus' audit) playing frozen view piece pool dirty sixteenths ext pad_level bass_level chordroot chordN loopnotes
+ * KHR-1's checks: menu_dups menu_missing (the menus' audit) playing frozen view piece pool dirty sixteenths ext pad_level bass_level chordroot chordN loopnotes
  * parN battery (fm1-base's own: store_writes clocks_out midi_out peak_db_max peak_db_min). Its commands: storev3 N
  * (the project as the first build before the layer pages wrote it, format 3, the playing piece's Pad at N); storev4 N
  * (the same as format 4, which had 28 settings and no count); storev5 N (format 5 as it was before the drum kit: 129 settings, the

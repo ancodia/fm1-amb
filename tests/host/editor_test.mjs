@@ -30,7 +30,7 @@ check(t.params.length === N && t.params.every((p, i) => p.i === i && p.name === 
   const other = { ...table, hash: table.hash ^ 1 };
   x = counted(other); r = await readTable(x, () => {}, table);
   check(x.infos === N && r.from === "device", "a different hash: every setting is read (" + x.infos + ")");
-  check([...store.keys()].join() === "kharayo.table." + other.hash, "... and kept: " + [...store.keys()]);
+  check([...store.keys()].join() === "khr1.table." + other.hash, "... and kept: " + [...store.keys()]);
   x = counted(other); r = await readTable(x, () => {}, table);
   check(x.infos === 0 && r.from === "cache" && r.params.length === N && r.params[5].name === table.params[5].name, "the next open uses what was kept: " + x.infos + " INFO asks");
   delete globalThis.localStorage;
@@ -122,18 +122,18 @@ check(kitSettings(KITS[0], true).filter(([n]) => /T[123] (machine|pitch|follow|d
 check(TRACK_NOTE.every((v, i) => v === byName.get(`T${i + 1} note`).def), "the tracks' usual notes are the defaults");
 { // USB audio: the FM-1 is picked by name; a recording is a valid 16-bit stereo WAV; the Audio out setting is placed
   const { pickInput, wavBlob } = await import("../../web/editor/listen.js");
-  const ins = [{ kind: "audioinput", label: "Default", deviceId: "a" }, { kind: "audiooutput", label: "KHARAYO FM-1", deviceId: "o" }, { kind: "audioinput", label: "KHARAYO FM-1 Analog Stereo", deviceId: "b" }];
+  const ins = [{ kind: "audioinput", label: "Default", deviceId: "a" }, { kind: "audiooutput", label: "KHR-1 FM-1", deviceId: "o" }, { kind: "audioinput", label: "KHR-1 FM-1 Analog Stereo", deviceId: "b" }];
   check(pickInput(ins)?.deviceId === "b" && pickInput(ins.slice(0, 2)) === null, "the FM-1's audio input is picked by name, an output is not");
-  const lin = [{ kind: "audioinput", label: "Built-in Microphone", deviceId: "m" }, { kind: "audioinput", label: "pid.codes Test PID Analog Stereo", deviceId: "p" }, { kind: "audioinput", label: "KHARAYO FM-1 (1209:0001)", deviceId: "q" }];
+  const lin = [{ kind: "audioinput", label: "Built-in Microphone", deviceId: "m" }, { kind: "audioinput", label: "pid.codes Test PID Analog Stereo", deviceId: "p" }, { kind: "audioinput", label: "KHR-1 FM-1 (1209:0001)", deviceId: "q" }];
   check(pickInput(lin.slice(0, 2))?.deviceId === "p", "the FM-1 under its USB ID's name (Linux)");
-  check(pickInput(lin, "KHARAYO FM-1 (1209:0001)")?.deviceId === "q" && pickInput(lin, "gone")?.deviceId === "p", "a remembered input wins, a stale one is ignored");
+  check(pickInput(lin, "KHR-1 FM-1 (1209:0001)")?.deviceId === "q" && pickInput(lin, "gone")?.deviceId === "p", "a remembered input wins, a stale one is ignored");
   check(pickInput(lin.slice(0, 1)) === null && pickInput([{ kind: "audioinput", label: "x (1209:0001)", deviceId: "default" }]) === null, "only a laptop microphone: none; the default alias is not a device");
   const w = new Uint8Array(await wavBlob([[Float32Array.of(0, 1, -1), Float32Array.of(0.5, 2, -2)]], 44100).arrayBuffer()), dv = new DataView(w.buffer);
   check(w.length === 44 + 12 && String.fromCharCode(...w.slice(0, 4)) === "RIFF" && dv.getUint32(40, true) === 12 && dv.getUint16(22, true) === 2 && dv.getUint32(24, true) === 44100, "the WAV header");
   check(dv.getInt16(44 + 4, true) === 32767 && dv.getInt16(44 + 6, true) === 32767 && dv.getInt16(44 + 10, true) === -32767 && dv.getInt16(44 + 2, true) === 16384, "the WAV samples, clipped");
   {   // a tagged recording: still a valid WAV (the audio first), with title and cover in tags after it
     const cover = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 1, 2, 3);
-    const t = new Uint8Array(await wavBlob([[Float32Array.of(0, 1, -1), Float32Array.of(0.5, 2, -2)]], 44100, { title: "PATCH5", artist: "KHARAYO", date: "2026-11-30", cover }).arrayBuffer()), tv = new DataView(t.buffer);
+    const t = new Uint8Array(await wavBlob([[Float32Array.of(0, 1, -1), Float32Array.of(0.5, 2, -2)]], 44100, { title: "PATCH5", artist: "KHR-1", date: "2026-11-30", cover }).arrayBuffer()), tv = new DataView(t.buffer);
     const ids = []; for (let o = 12; o + 8 <= t.length;) { const n = tv.getUint32(o + 4, true); ids.push(String.fromCharCode(...t.slice(o, o + 4))); o += 8 + n + (n & 1); }
     check(tv.getUint32(4, true) === t.length - 8 && ids.join() === "fmt ,data,LIST,id3 ", "a tagged WAV: its RIFF size and chunk order (" + ids.join() + ")");
     const txt = new TextDecoder("latin1").decode(t);
@@ -147,7 +147,7 @@ check(TRACK_NOTE.every((v, i) => v === byName.get(`T${i + 1} note`).def), "the t
     check(mv.getUint16(22, true) === 1 && mv.getUint32(40, true) === 6 && mv.getInt16(44, true) === Math.round(0.2 * 32767), "a mono WAV of one channel");
     const st = new Uint8Array(await wavBlob([chunk], 44100, null, [2, 3]).arrayBuffer()), sv = new DataView(st.buffer);
     check(sv.getUint16(22, true) === 2 && sv.getInt16(44, true) === Math.round(0.1 * 32767) && sv.getInt16(46, true) === Math.round(0.15 * 32767), "a stereo WAV of channels 3 and 4 (the bells)");
-    const files = stemFiles([chunk], 44100, { title: "PATCH5", artist: "KHARAYO" }, "PATCH5", ["1 Kick", "", "3 Metal", "", "", ""]);
+    const files = stemFiles([chunk], 44100, { title: "PATCH5", artist: "KHR-1" }, "PATCH5", ["1 Kick", "", "3 Metal", "", "", ""]);
     check(STEM_CHANNELS === 11 && STEMS.length === 9 && files.map((f) => f.name).join("|") === "PATCH5 - Pad.wav|PATCH5 - Lead.wav|PATCH5 - Bass.wav|PATCH5 - T1 1 Kick.wav|PATCH5 - T3 3 Metal.wav",
       "the stems' files: pad, lead, bass and the tracks that have a machine (" + files.map((f) => f.name).join("|") + ")");
     const drum = new Uint8Array(await files[3].blob.arrayBuffer());

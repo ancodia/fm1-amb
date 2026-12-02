@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-package dev.ancodia.kharayo
+package dev.ancodia.khr1
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -21,7 +21,7 @@ import androidx.webkit.WebViewAssetLoader
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** The KHARAYO editor (web/editor, in the app's assets) in a WebView, with the FM-1's USB MIDI given to it by [Link]. */
+/** The KHR-1 editor (web/editor, in the app's assets) in a WebView, with the FM-1's USB MIDI given to it by [Link]. */
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var link: Link
@@ -73,7 +73,7 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(code, perms, res)
         if (code != AUDIO) return
         if (res.isNotEmpty() && res[0] == PackageManager.PERMISSION_GRANTED) startAudio()
-        else js("window.khAudioStarted({ok:false,error:'Audio permission refused. Allow the microphone for this app in Android settings (Apps > KHARAYO editor > Permissions): the FM-1 arrives as a USB audio input.'})")
+        else js("window.khAudioStarted({ok:false,error:'Audio permission refused. Allow the microphone for this app in Android settings (Apps > KHR-1 editor > Permissions): the FM-1 arrives as a USB audio input.'})")
     }
 
     @SuppressLint("SetJavaScriptEnabled")

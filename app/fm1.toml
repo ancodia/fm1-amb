@@ -1,9 +1,9 @@
-# KHARAYO's build settings (fm1-base's tools/build.py: ./build.sh)
-name = "KHARAYO"                   # the build's files: kharayo.fwsc, kharayo-X.Y.fwsc
+# KHR-1's build settings (fm1-base's tools/build.py: ./build.sh)
+name = "KHR-1"                   # the build's files: khr-1.fwsc, khr-1-X.Y.fwsc
 id_prefix = "FM-1_7"           # package identity: dev FM-1_700, releases FM-1_7XXYYZZ (unchanged from the original)
-usb_manufacturer = "KHARAYO"
-usb_product = "KHARAYO FM-1"
-ble = false                    # KHARAYO never uses the radio
+usb_manufacturer = "KHR-1"
+usb_product = "KHR-1 FM-1"
+ble = false                    # KHR-1 never uses the radio
 usb_audio_in = true            # the music recordable over USB
 midi_stamp = true               # MIDI in is stamped where it lands: MIDI clock's tempo and phase are measured from it
 usb_audio_out = false
@@ -15,7 +15,7 @@ include = ["dsp"]
 o2 = ["dsp/amb.c"]             # the engine, at -O2
 # the site
 tagline = "[tagline]"
-repo = "https://github.com/ancodia/kharayo"
+repo = "https://github.com/ancodia/khr1"
 licence = "MPL-2.0"
 credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments)."
 
@@ -23,6 +23,6 @@ credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hü
 author = "Charles Vestal"
 description = "[one-line description]"
 tags = ["ambient", "generative", "fm"]
-install = "https://ancodia.github.io/kharayo/install/"
-site = "https://ancodia.github.io/kharayo/"
+install = "https://ancodia.github.io/khr1/install/"
+site = "https://ancodia.github.io/khr1/"
 screenshot = "docs/img/screen-universe.png"

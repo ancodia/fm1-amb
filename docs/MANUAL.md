@@ -1,15 +1,15 @@
-# KHARAYO
+# KHR-1
 
 [tagline]
 
-KHARAYO turns your M-VAVE FM-1 into a generative ambient machine. Switch it on and it starts playing
+KHR-1 turns your M-VAVE FM-1 into a generative ambient machine. Switch it on and it starts playing
 by itself: a pad, a lead, a bass and drums, all through a short echo, a long tape loop and a plate
 reverb. You steer it more than you play it: pick a patch and a scale, take notes out, put them back,
 and let it run.
 
-[intro paragraph: what KHARAYO sounds like and what it is for]
+[intro paragraph: what KHR-1 sounds like and what it is for]
 
-![A drawing of the FM-1 running KHARAYO, each control labeled with what it does. The Controls section below says the same in words](img/fm1-panel.svg "The FM-1 (a drawing), running KHARAYO, each control labeled")
+![A drawing of the FM-1 running KHR-1, each control labeled with what it does. The Controls section below says the same in words](img/fm1-panel.svg "The FM-1 (a drawing), running KHR-1, each control labeled")
 
 ---
 
@@ -32,7 +32,7 @@ and let it run.
 
 ## 1. Install
 
-To try KHARAYO first, open the [KHARAYO emulator](https://ancodia.github.io/kharayo/emu/). It runs
+To try KHR-1 first, open the [KHR-1 emulator](https://ancodia.github.io/khr1/emu/). It runs
 the same code in your browser, with sound, and you can play it with a mouse, a touch screen or the
 keyboard.
 
@@ -43,9 +43,9 @@ moves the editor too). With a real FM-1 connected there is no emulator: the page
 setting that comes from the computer shows its name and value on the FM-1's screen for a moment. (A change
 of many settings at once, such as a new patch, says nothing.)
 
-To install it, open the [web installer](https://ancodia.github.io/kharayo/install/) in Chrome
+To install it, open the [web installer](https://ancodia.github.io/khr1/install/) in Chrome
 or Edge. Connect the FM-1 with a USB data cable and press Install. Don't unplug it while it's
-writing. When it's done, the FM-1 restarts into KHARAYO.
+writing. When it's done, the FM-1 restarts into KHR-1.
 
 To go back to M-VAVE's firmware, use "Back to the stock firmware" at the bottom of the same page.
 Download the FM-1 V15 file from the link there, choose it and press the button. M-VAVE's own
@@ -56,13 +56,13 @@ updater, M-UPGRADE, works too.
 
 <details><summary>Install from the command line</summary>
 
-Download the firmware file (for example `kharayo-1.0.fwsc`) from the
-[releases page](https://github.com/ancodia/kharayo/releases), get the KHARAYO source from GitHub
-(`git clone --recursive https://github.com/ancodia/kharayo`), install Python 3 with
+Download the firmware file (for example `khr-1-1.0.fwsc`) from the
+[releases page](https://github.com/ancodia/khr1/releases), get the KHR-1 source from GitHub
+(`git clone --recursive https://github.com/ancodia/khr1`), install Python 3 with
 `pip3 install mido python-rtmidi`, and run:
 
 ```
-python3 base/tools/fm1_install.py kharayo-1.0.fwsc
+python3 base/tools/fm1_install.py khr-1-1.0.fwsc
 ```
 
 </details>
@@ -71,7 +71,7 @@ python3 base/tools/fm1_install.py kharayo-1.0.fwsc
 
 ## 2. Getting started
 
-KHARAYO starts playing as soon as you switch it on. Try this:
+KHR-1 starts playing as soon as you switch it on. Try this:
 
 1. **Listen.** The first patch, PATCH1, is playing in D Dorian, with the pad, the lead, the bass and a
    soft drum kit. Turn MASTER to set the volume.
@@ -90,7 +90,7 @@ KHARAYO starts playing as soon as you switch it on. Try this:
 7. **Stop.** Press PLAY, and the universe stops running while its sounds slowly fade out. Press PLAY
    again and it runs again.
 
-Each patch keeps what you change. KHARAYO saves by itself while it is stopped, or you can press SAVE.
+Each patch keeps what you change. KHR-1 saves by itself while it is stopped, or you can press SAVE.
 
 To find out what a button does, hold it for a second to see a card. Let go and nothing happens.
 
@@ -103,7 +103,7 @@ The drawing at the top shows every control. Here they are in more detail.
 | Control | What it does |
 |---|---|
 | Keys | The keys are the scale, and they light up for the notes in it. Press a key to add its note or take it out. Every octave of a note is the same key. The key note always stays, and the scale keeps at least three notes. |
-| PLAY | Runs or stops the universe. KHARAYO starts running by itself when you switch it on. When it stops, the sounds slowly fade out and the reverb rings away. PLAY is lit while it runs. |
+| PLAY | Runs or stops the universe. KHR-1 starts running by itself when you switch it on. When it stops, the sounds slowly fade out and the reverb rings away. PLAY is lit while it runs. |
 | REC | Holds the chord. The reverb rings on forever, while the lead and the drums go on dry above it. Press REC again to release. It's lit while held. |
 | EDIT | Moves to the next chord at the start of the next bar, or right away while stopped. Hold it and press ENV, ARP, LFO or SEQ to mute that layer, or a drum key to mute that track. GLO held with the same buttons and keys solos instead. |
 | HOME · ENV · ARP · LFO · SEQ · FX · GLO | The layers: Song, Pad, Lead, Bass, Drums, FX and Setup. A layer's button opens its Play page from anywhere. Pressed again on the layer, it steps one depth down: Play, Shape, Deep, and round to Play. The lit button shows which layer you're on. Hold FX for 2 s for new drum patterns. |
@@ -155,9 +155,9 @@ A key, a knob or another button puts the card away, and letting go does nothing 
 ![A Deep page of the Pad: FM keys, with FM index, Idx<Brt, Idx<Swl and 2nd harm; PAD - DEEP 1/4](img/screen-deep.png "A Deep page")
 
 **The start-up screen.** At power-on the screen shows the mandala across its whole face with the name,
-KHARAYO, in the middle and `[tagline]` under it, until the sound is up.
+KHR-1, in the middle and `[tagline]` under it, until the sound is up.
 
-![The start-up screen: the mandala with KHARAYO in the middle](img/screen-splash.png "The start-up screen")
+![The start-up screen: the mandala with KHR-1 in the middle](img/screen-splash.png "The start-up screen")
 
 ![The FX page with DELAY lit as it turns; DELAY 45, REVERB 65, SIZE 80, DRIVE](img/screen-turning.png "Turning Delay on the FX page")
 
@@ -167,7 +167,7 @@ KHARAYO, in the middle and `[tagline]` under it, until the sound is up.
 
 [the universe: the idea in a line or two]
 
-KHARAYO runs four layers from one scale and one chord.
+KHR-1 runs four layers from one scale and one chord.
 
 - The **pad** is four breathing voices. Each one swells in, hangs and fades on its own cycle. The
   cycles have different lengths, around 11 to 19 seconds at first. Each voice takes its note of the
@@ -574,7 +574,7 @@ Deep: **Tape** (**Tone**, **Low cut**, **Wow**), **Echo** (a second, short delay
 
 Play:
 
-- **Tune** fine-tunes KHARAYO by up to 50 cents either way.
+- **Tune** fine-tunes KHR-1 by up to 50 cents either way.
 - **Ctl ch** is the MIDI channel the editor and your DAW use to change settings.
 - **Speaker** turns the FM-1's own speaker and headphones on or off. Off means the sound goes over
   USB only, and only while a computer has the FM-1; unplugged, the speaker plays again, so the FM-1
@@ -615,35 +615,35 @@ MIDI comes in over USB and the TRS jack, and goes out over USB.
     chord, the notes held on the lead's channel are the notes it picks from, and a note on the bass's
     channel is its root.
   - **Off:** the channel is ignored.
-- **Syncing to a DAW.** With Clock in on (the default), KHARAYO follows MIDI clock: it measures the
+- **Syncing to a DAW.** With Clock in on (the default), KHR-1 follows MIDI clock: it measures the
   tempo from the ticks, and the screen shows it as EXT and the beats a minute (EXT 128). Start,
   Continue and Stop start and stop the universe, and Song Position moves it to the DAW's place (the
   pad's chords and the lead's lanes go on from where they were). On Setup, a line at the bottom
-  counts what came in (CLK: ticks, starts, continues, stops). In Bitwig, send MIDI clock to the KHARAYO
+  counts what came in (CLK: ticks, starts, continues, stops). In Bitwig, send MIDI clock to the KHR-1
   port (a Generic MIDI Clock Transmitter in Controllers, or Synchronization in the settings) and play
   notes from tracks that send to the same port, on channels 1, 2, 3 and 10. Only one program can use
   the FM-1's MIDI port at a time on Linux, so the DAW takes the first port and the editor (or the
   plug-in, below) the second.
 - **Two MIDI ports.** The FM-1 shows two USB MIDI ports. The first ("MIDI 1") is the DAW's: clock,
   notes, and the control changes the panel sends. The second ("MIDI 2") is the editor's: the web editor
-  and the KHARAYO plug-in use it, and answer on it, so they work while a DAW holds the first. If a DAW
+  and the KHR-1 plug-in use it, and answer on it, so they work while a DAW holds the first. If a DAW
   opens the second port too, turn it off in the DAW's MIDI settings.
-- **The KHARAYO plug-in (CLAP, Linux).** `plugin/` builds `KHARAYO.clap` (see plugin/README.md). In
+- **The KHR-1 plug-in (CLAP, Linux).** `plugin/` builds `KHR-1.clap` (see plugin/README.md). In
   Bitwig, put one on a track of its own (a group "FM-1" holding it is tidy): every setting is a
   parameter (name "Group · Setting"), so it can be automated, and the knobs follow the FM-1's panel.
   Its window is the editor, connected through the second port. The other tracks are Bitwig's HW
   Instrument devices sending notes to the first port on channels 1 (pad), 2 (lead), 3 (bass) and 10
   (drums), with the stems coming back as audio inputs: Pad 1-2, Lead 3-4, Bass 5, drum tracks 1-6 on
   6-11. The plug-in's "Send to FM-1 on open" parameter, when on, sends the project's saved settings to
-  the FM-1 as the project opens (off: the FM-1's own are read). Only one KHARAYO plug-in at a time has
+  the FM-1 as the project opens (off: the FM-1's own are read). Only one KHR-1 plug-in at a time has
   the FM-1; a second says so.
 - MIDI out is on by default. The pad plays on channel 1, the lead on 2, the bass on 3 and the
-  drums on 10. When KHARAYO runs on its own tempo, it also sends clock, start and stop. Turning MIDI
+  drums on 10. When KHR-1 runs on its own tempo, it also sends clock, start and stop. Turning MIDI
   out off sends all notes off.
 
 ### Screen reader
 
-KHARAYO can tell a screen reader what its screen shows. Connect the FM-1 by USB, open
+KHR-1 can tell a screen reader what its screen shows. Connect the FM-1 by USB, open
 [FM-1 Screen Reader](https://charlesvestal.github.io/fm1-reader/) in Chrome or Edge, and click
 Connect. It reads out the page you're on and its knobs, a knob's value as you turn it, the patch
 and its key, the notes you add or take out, help cards, every message, and the chord each time
@@ -659,10 +659,10 @@ never sees it.
 
 ## 9. Saving
 
-KHARAYO keeps all eight patches in the FM-1's memory, each as you left it: the knobs, the scale,
+KHR-1 keeps all eight patches in the FM-1's memory, each as you left it: the knobs, the scale,
 the tempo, the pad's sound and the lead's octave, plus Tune, MIDI out and Lights.
 
-- KHARAYO saves by itself a few seconds after a change, but only while it is stopped. Writing to the
+- KHR-1 saves by itself a few seconds after a change, but only while it is stopped. Writing to the
   memory interrupts the sound for a moment, so it never saves while the universe runs. A dot at the
   top of the screen means there are unsaved changes.
 - Press SAVE to save now, whether it's playing or not.
@@ -681,13 +681,13 @@ which only the rescue below can reach.
 If a button or knob does the wrong thing, calibrate the panel. Hold OCT− and OCT+ while you switch
 the FM-1 on, and the screen asks you to press each button and turn each knob in turn.
 
-If KHARAYO crashes, it shows a red CRASH screen and restarts by itself a few seconds later. The next
+If KHR-1 crashes, it shows a red CRASH screen and restarts by itself a few seconds later. The next
 start shows RESTARTED AFTER A CRASH and an address (PC ...) for a moment. If you report the
 problem, include that address and what you were doing.
 
-If KHARAYO crashes twice in a row while starting, it starts in SAFE MODE instead. There's no sound,
-but USB works, so the web installer can reach it. Reinstall KHARAYO, or put the stock firmware back
-from the same page. Press PLAY to try starting KHARAYO normally again. If even safe mode fails twice,
+If KHR-1 crashes twice in a row while starting, it starts in SAFE MODE instead. There's no sound,
+but USB works, so the web installer can reach it. Reinstall KHR-1, or put the stock firmware back
+from the same page. Press PLAY to try starting KHR-1 normally again. If even safe mode fails twice,
 the FM-1 drops into the chip's own update mode, and only the rescue below can reach it.
 
 ### Recovering an FM-1 that won't start
@@ -710,13 +710,13 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/hugelton/felucca-bsp/mai
    saves a backup of the FM-1's memory in the `fm1-rescue` folder in your home folder, and asks
    before it writes anything.
 4. Type **yes** and press Return. Don't unplug anything until it says it's restarting the FM-1.
-   The FM-1 then starts into its original firmware, and you can install KHARAYO again from there.
+   The FM-1 then starts into its original firmware, and you can install KHR-1 again from there.
 
 The script downloads M-VAVE's FM-1 firmware (V16 and V15) and JieLi's flash loader, and checks them
 against known fingerprints. It writes only the firmware area of the memory, never the bootloader or
 the FM-1's own settings, and checks everything it writes. Running it again is always safe. If it
 fails, copy everything in the Terminal window and
-[open an issue](https://github.com/ancodia/kharayo/issues). If the FM-1 never shows up at all,
+[open an issue](https://github.com/ancodia/khr1/issues). If the FM-1 never shows up at all,
 Felucca's [FM-1-transporter](https://github.com/kurogedelic/FM-1-transporter) (a small RP2040 board
 wired to the USB lines) can still reach it.
 
@@ -771,21 +771,21 @@ The full list, with each setting's number, range and default, is in [REMOTE.md](
 
 ### Names
 
-KHARAYO is the new name of AMB-1, and its words changed with it. If you know the older manual: the **garden** is the
+KHR-1 is the new name of AMB-1, and its words changed with it. If you know the older manual: the **garden** is the
 **universe**, **pieces** are **patches** (the eight starting ones are PATCH1 to PATCH8), **freezing** is **Hold**, **growing** and **resting** are
 running and stopped, the **bells** are the **Lead** and their **loops** are **lanes**, **Guide** is **Follow**, **Backdrop** is **Visual**,
 **Rest chance** is each layer's **Skip**, **Arc time** is **Period**, **Wander** is **Walk**, **Vary** is **Mutate**, **Humanize** is **Jitter**,
 **Drawn** and **Custom** patterns are **Fixed**, the Rhodes is **FM keys** and the sung voices are **Formant**, and the **Glitch** layer is
 **Stutter**, under FX. Pages are now in three depths (Play, Shape, Deep). Patches saved by AMB-1 on the FM-1, and AMB-1's `.amb1.json` files, are not
-read by KHARAYO.
+read by KHR-1.
 
 ## 12. Credits
 
-KHARAYO is free software under the Mozilla Public License 2.0. If you share a changed version,
+KHR-1 is free software under the Mozilla Public License 2.0. If you share a changed version,
 share the source of the files you changed too. It is a fork of AMB-1 by Charles Vestal
 ([fm1-amb](https://github.com/charlesvestal/fm1-amb)).
 
-- [credits: what KHARAYO's sound and ideas come from]
+- [credits: what KHR-1's sound and ideas come from]
 - The reverb is Jon Dattorro's plate ("Effect Design, Part 1", JAES 1997), by way of
   [FoMni-1](https://charlesvestal.github.io/fm1-fomni/).
 - The Euclidean rhythms are Godfried Toussaint's reading of Bjorklund's algorithm.
@@ -796,5 +796,5 @@ share the source of the files you changed too. It is a fork of AMB-1 by Charles 
 - The mandala is a port of the one on [dregan.dev](https://dregan.dev).
 - The fonts are Barlow Semi Condensed and Terminus (SIL Open Font License).
 
-M-VAVE and FM-1 are trademarks of their owners. KHARAYO is not affiliated with M-VAVE or
+M-VAVE and FM-1 are trademarks of their owners. KHR-1 is not affiliated with M-VAVE or
 Hügelton Instruments.

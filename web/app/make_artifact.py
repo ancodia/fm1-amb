@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Charles Vestal
 """The web app as a private claude.ai Artifact: app/build/app (web/app/build.sh) -> app/build/app-artifact/
 {index.html, worklet.js}. The page loses its document wrapper (the Artifact host adds one); amb.wasm
-goes into it as base64, so nothing is fetched. app/build/app itself is the static site (charles.pizza/amb, web/app/publish.sh)."""
+goes into it as base64, so nothing is fetched. app/build/app itself is the static site."""
 import base64
 import re
 from pathlib import Path

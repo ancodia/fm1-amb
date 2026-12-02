@@ -1,30 +1,30 @@
-# KHARAYO for the M-VAVE FM-1
+# KHR-1 for the M-VAVE FM-1
 
 [tagline]
 
-KHARAYO turns the M-VAVE FM-1 into a generative ambient machine. It plays itself from the moment it's
+KHR-1 turns the M-VAVE FM-1 into a generative ambient machine. It plays itself from the moment it's
 switched on: a pad, a lead, a bass and quiet Euclidean drums, all through a tape echo, a long tape loop
 and a plate reverb. You steer it more than you play it: pick a patch and a scale, take notes out, put them
 back, and let it run.
 
-[what it is: intro paragraph, what KHARAYO sounds like and what it is for]
+[what it is: intro paragraph, what KHR-1 sounds like and what it is for]
 
-![KHARAYO's start-up screen](docs/img/screen-splash.png) ![The Song page](docs/img/screen-universe.png) ![A Shape page](docs/img/screen-shape.png)
+![KHR-1's start-up screen](docs/img/screen-splash.png) ![The Song page](docs/img/screen-universe.png) ![A Shape page](docs/img/screen-shape.png)
 
 A deep-purple screen with a peach accent, and a slowly evolving mandala turning behind every page (the Visual setting turns it still or off). The editor wears the same look, in the browser, in the CLAP plug-in and in the Android app:
 
 ![The editor on the Pad layer](docs/img/editor-pad.png)
 
-- **Try it in your browser** (no FM-1 needed): <https://ancodia.github.io/kharayo/emu/>
-- **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://ancodia.github.io/kharayo/install/>
-- **Read the manual**: <https://ancodia.github.io/kharayo/manual/> (source: [docs/MANUAL.md](docs/MANUAL.md))
-- **Download the firmware file**: [releases](https://github.com/ancodia/kharayo/releases)
+- **Try it in your browser** (no FM-1 needed): <https://ancodia.github.io/khr1/emu/>
+- **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://ancodia.github.io/khr1/install/>
+- **Read the manual**: <https://ancodia.github.io/khr1/manual/> (source: [docs/MANUAL.md](docs/MANUAL.md))
+- **Download the firmware file**: [releases](https://github.com/ancodia/khr1/releases)
 
 Installing it is at your own risk, though it's hard to get stuck: the web installer can put
 M-VAVE's own firmware back, and an FM-1 that fails to start twice comes up in a safe mode the
 installer can reach.
 
-> KHARAYO is a fork of [AMB-1](https://github.com/charlesvestal/fm1-amb) by Charles Vestal, under the same
+> KHR-1 is a fork of [AMB-1](https://github.com/charlesvestal/fm1-amb) by Charles Vestal, under the same
 > licence (MPL-2.0). It does not read AMB-1's saved patches or `.amb1.json` files: a name, a storage tag and
 > a file format changed, on purpose. See [docs/NAMES-AND-MENUS.md](docs/NAMES-AND-MENUS.md) for what became what.
 
@@ -101,39 +101,39 @@ of that kind.
 
 Hold any button for a second and a card says what it does.
 
-KHARAYO also tells the [FM-1 Screen Reader](https://charlesvestal.github.io/fm1-reader/) what its screen
+KHR-1 also tells the [FM-1 Screen Reader](https://charlesvestal.github.io/fm1-reader/) what its screen
 shows, over USB: the page and its knobs, a knob's value as it turns, the patch, the chord as it moves,
 and what each button did.
 
-The [manual](https://ancodia.github.io/kharayo/manual/) has the rest.
+The [manual](https://ancodia.github.io/khr1/manual/) has the rest.
 
 ## Building and testing
 
-KHARAYO is an app on [fm1-base](https://github.com/charlesvestal/fm1-base) (`base/`, a git submodule); clone with
+KHR-1 is an app on [fm1-base](https://github.com/charlesvestal/fm1-base) (`base/`, a git submodule); clone with
 `--recursive`. The toolchain and prerequisites are in [BUILDING.md](BUILDING.md):
 
 ```
 sh tests/run_tests.sh                                        # the instrument, the app in a simulator, the web builds
-./build.sh                                                   # app/build/kharayo.fwsc
-python3 base/tools/fm1_install.py app/build/kharayo.fwsc     # install it over USB
+./build.sh                                                   # app/build/khr-1.fwsc
+python3 base/tools/fm1_install.py app/build/khr-1.fwsc     # install it over USB
 ```
 
 `tools/gen_screenshots.sh` remakes the docs' screenshots (the FM-1's screen from the simulator, the editor from headless Chromium; see [BUILDING.md](BUILDING.md)).
 
-`app/build/host/kharayo_host SCRIPT OUTDIR` runs the whole app on a computer from a script
+`app/build/host/khr-1_host SCRIPT OUTDIR` runs the whole app on a computer from a script
 (`tests/scenarios/*.amb`), with audio and screenshots coming out. `./build.sh --web` builds the same code for the
 browser (the emulator); `web/app/build.sh` builds the engine alone into a web app for phone and desktop.
 
 ## Credits
 
-[credits: what KHARAYO's sound and ideas come from]. The reverb is Jon Dattorro's plate ("Effect Design,
+[credits: what KHR-1's sound and ideas come from]. The reverb is Jon Dattorro's plate ("Effect Design,
 Part 1", JAES 1997), as in [FoMni-1](https://github.com/charlesvestal/fm1-fomni); the Euclidean
-rhythms are Godfried Toussaint's reading of Bjorklund's algorithm. KHARAYO is a fork of
+rhythms are Godfried Toussaint's reading of Bjorklund's algorithm. KHR-1 is a fork of
 [AMB-1](https://github.com/charlesvestal/fm1-amb) by Charles Vestal, built on
 [fm1-base](https://github.com/charlesvestal/fm1-base) and [felucca-bsp](https://github.com/hugelton/felucca-bsp),
 from [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita (Hügelton Instruments). The idea of running
 FM-1 firmware in the browser comes from [Groove OS](https://www.groove-os.com/). The mandala is a port of the one on
 [dregan.dev](https://dregan.dev). MPL-2.0 (0.9 and earlier: GPL-3.0-only); see [LICENSING.md](LICENSING.md).
 
-M-VAVE and FM-1 are trademarks of their owners. KHARAYO is not affiliated with M-VAVE or
+M-VAVE and FM-1 are trademarks of their owners. KHR-1 is not affiliated with M-VAVE or
 Hügelton Instruments.

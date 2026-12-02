@@ -1,30 +1,30 @@
-# From AMB-1 to KHARAYO: what became what
+# From AMB-1 to KHR-1: what became what
 
-A record of the rename and of the menu rework (branch `kharayo`). The choices are the author's ("Kharayo naming map"). The product name is written **KHARAYO**, all caps, wherever a person reads it; machine ids are lowercase.
+A record of the rename and of the menu rework (branch `khr1`). The choices are the author's ("Khr1 naming map"). The product name is written **KHR-1**, all caps, wherever a person reads it; machine ids are lowercase.
 
 It was a **clean break**. AMB-1's saved patches on the FM-1 (the storage tags changed), `.amb1.json` files (the file key changed) and the CLAP plug-in's saved state (its tag changed) are not read. A new FM-1 install starts from the eight factory patches.
 
 ## Identity
 
-| AMB-1 | KHARAYO |
+| AMB-1 | KHR-1 |
 |---|---|
-| AMB-1 (screen, editor, docs, WAV tags) | KHARAYO |
-| build `AMB`, `amb.bin`, `amb.fwsc`; hub id `amb` | `kharayo`, `kharayo.bin`, `kharayo.fwsc`; hub id `kharayo` |
-| USB `AMB-1` / `AMB-1 FM-1` (the editor finds the device by name: `listen.js`, `device.js`, Android `Link.kt`) | `KHARAYO` / `KHARAYO FM-1` |
-| CLAP `dev.ancodia.amb1`, `AMB-1.clap`, state tag `AMB1`, `amb1://editor`, `AMB1_DEBUG` | `dev.ancodia.kharayo`, `KHARAYO.clap`, `KHRY`, `kharayo://editor`, `KHARAYO_DEBUG` |
-| Android `org.amb1.editor`, `Theme.Amb` | `dev.ancodia.kharayo`, `Theme.Kharayo` |
-| piece file `{amb1:1}`, `.amb1.json`, "Not an AMB-1 piece." | `{kharayo:1}`, `.kharayo.json`, "Not a KHARAYO patch." |
+| AMB-1 (screen, editor, docs, WAV tags) | KHR-1 |
+| build `AMB`, `amb.bin`, `amb.fwsc`; hub id `amb` | `khr-1`, `khr-1.bin`, `khr-1.fwsc`; hub id `khr1` |
+| USB `AMB-1` / `AMB-1 FM-1` (the editor finds the device by name: `listen.js`, `device.js`, Android `Link.kt`) | `KHR-1` / `KHR-1 FM-1` |
+| CLAP `dev.ancodia.amb1`, `AMB-1.clap`, state tag `AMB1`, `amb1://editor`, `AMB1_DEBUG` | `dev.ancodia.khr1`, `KHR-1.clap`, `KHRY`, `khr1://editor`, `KHR1_DEBUG` |
+| Android `org.amb1.editor`, `Theme.Amb` | `dev.ancodia.khr1`, `Theme.Khr1` |
+| piece file `{amb1:1}`, `.amb1.json`, "Not an AMB-1 piece." | `{khr1:1}`, `.khr1.json`, "Not a KHR-1 patch." |
 | flash magics `ENO1` / `AMK1` / `AML1` | `KHR1` / `KHK1` / `KHL1` |
 | JS bridge `ambSend` `ambRecv` `ambSet` `AmbNative` `AmbAudio` `ambOpened` | `khSend` `khRecv` `khSet` `KhNative` `KhAudio` `khOpened` |
-| localStorage `amb1.listenInput`, `amb1.table.*`, `eno-app-1`; service-worker cache `amb-editor-v2` | `kharayo.listenInput`, `kharayo.table.*`, `kharayo-app-1`; `kharayo-editor-v1` |
-| `charlesvestal.github.io/fm1-amb/`, `github.com/charlesvestal/fm1-amb` | `ancodia.github.io/kharayo/`, `github.com/ancodia/kharayo` |
+| localStorage `amb1.listenInput`, `amb1.table.*`, `eno-app-1`; service-worker cache `amb-editor-v2` | `khr1.listenInput`, `khr1.table.*`, `khr1-app-1`; `khr1-editor-v1` |
+| `charlesvestal.github.io/fm1-amb/`, `github.com/charlesvestal/fm1-amb` | `ancodia.github.io/khr1/`, `github.com/ancodia/khr1` |
 | tagline and descriptions | `[tagline]`, `[one-line description]` (placeholders) |
 
 Kept: the `en_` prefix and the file names `amb.c` / `amb.h` / `amb_test.c` (internal), the engine's `P_*` setting names in code, `V_BELLS` / `P_BELLS` (internal), the credits to fm1-base, fm1-reader, FoMni-1 and Felucca (real upstreams, with their own URLs), and the package/author fields in `firmware.json` and `fm1.toml` (the author is still Charles Vestal there until you change it).
 
 ## Words
 
-| AMB-1 | KHARAYO |
+| AMB-1 | KHR-1 |
 |---|---|
 | garden (`V_GARDEN`, `sp_garden`, screen-garden.png) | universe (`V_UNIVERSE`, `sp_universe`, screen-universe.png) |
 | growing / resting (PLAY) | RUNNING / STOPPED |
@@ -85,4 +85,4 @@ Where it differs from the proposal:
 ## Still to decide
 
 - The placeholders: `[tagline]`, `[one-line description]`, `[what it is: intro paragraph]`, `[credits: …]`, and the names PATCH1 to PATCH8 and KIT1 to KIT6.
-- The repository name (`ancodia/kharayo`) and the author fields.
+- The repository name (`ancodia/khr1`) and the author fields.

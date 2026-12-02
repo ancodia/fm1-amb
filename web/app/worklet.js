@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // Copyright (C) 2026 Charles Vestal
-// The KHARAYO web app's audio: amb.wasm (the engine alone, as on the FM-1) in an AudioWorklet. The page
+// The KHR-1 web app's audio: amb.wasm (the engine alone, as on the FM-1) in an AudioWorklet. The page
 // posts commands; each render quantum runs the engine for 128 frames; about 30 times a second, while
 // the page is on screen, the garden's state goes back to it for drawing. Nothing is allocated per
 // quantum (the views onto the engine's memory are kept), so no garbage collection on the audio thread;
 // and nothing is sent while the page is hidden, so no messages pile up behind a throttled page.
 
-class Amb extends AudioWorkletProcessor {
+class Khr1 extends AudioWorkletProcessor {
   constructor() {
     super();
     this.ex = null;
@@ -70,4 +70,4 @@ class Amb extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor("kharayo-app", Amb);
+registerProcessor("khr1-app", Khr1);
