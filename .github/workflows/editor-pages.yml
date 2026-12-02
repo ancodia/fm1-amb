@@ -6,7 +6,7 @@ name: Editor on GitHub Pages
 
 on:
   push:
-    branches: [main, remote-control]
+    branches: [main, kharayo]
     paths: ['web/editor/**', 'app/**', 'base', 'tools/build_pages.sh', '.gitmodules', '.github/workflows/editor-pages.yml']
   workflow_dispatch:
 
