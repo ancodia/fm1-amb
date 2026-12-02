@@ -11,7 +11,8 @@
  *
  * SysEx: F0 7D 41 CMD ... F7 (7D: non-commercial). A value is three 7-bit bytes, the value + 2^20, most significant
  * first. Commands (to the FM-1 / its answer, which has the same command):
- *   01 HELLO               -> 01 VERSION NPARAMS(2) NRECIPE(2) NPIECES
+ *   01 HELLO               -> 01 VERSION NPARAMS(2) NRECIPE(2) NPIECES [PIECE HASH(4)]   (the FM-1's reply adds the piece playing, then the settings'
+ *                              table's hash, 28 bits: the same table, the same hash, so a computer that has the table need not ask for it by INFO)
  *   02 INFO IDX(2)         -> 02 IDX(2) FLAGS GROUP CC LO(3) HI(3) DEF(3) NAME... (CC 127: none; FLAGS bit 0: global, bit 1: retired)
  *   03 GET [IDX(2) N(2)]   -> 03 IDX(2) N(2) VALUE(3) x N  (the settings now, the piece playing; from IDX, at most
  *                              RC_GET_MAX of them; with no IDX and N: the first RC_GET_MAX)
@@ -200,6 +201,26 @@ typedef struct {
     int nl;
     int16_t lkey[RC_LOCKS], lval[RC_LOCKS];
 } rc_sets_t;
+
+/* a hash of the table INFO would give (every setting's number, flags, group, CC, range, default and name) and of HELLO's counts: 28 bits (FNV-1a).
+ * The editor's params.json holds it; when HELLO's is the same, the editor has the table already and does not ask for it. */
+static uint32_t rc_table_hash(void)
+{
+    uint32_t h = 2166136261u;
+    int i, k;
+#define RC_H(x) (h = (h ^ (uint32_t)(x)) * 16777619u)
+    RC_H(RC_VERSION), RC_H(P_NPARAMS), RC_H(P_NRECIPE), RC_H(EN_NPIECES);
+    for (i = 0; i < P_NPARAMS; i++) {
+        const en_param_t *pi = en_param_info(i);
+        RC_H(rc_global(i) | rc_retired(i) << 1), RC_H(rc_group(i)), RC_H(rc_cc_of(i) < 0 ? 127 : rc_cc_of(i));
+        RC_H(pi->lo & 0xFFFF), RC_H(pi->hi & 0xFFFF), RC_H(pi->def & 0xFFFF);
+        for (k = 0; pi->name[k] && k < 15; k++)
+            RC_H(pi->name[k] & 0x7F);
+        RC_H(0);
+    }
+#undef RC_H
+    return (h ^ h >> 28) & 0x0FFFFFFFu;
+}
 
 /* in: the bytes between F0 and F7 (n of them). 1 if the frame is ours (7D 41): out gets the answer, whole with its F0 and
  * F7, *out_n its length (0: none); a SET fills sets. cur: the settings now. */

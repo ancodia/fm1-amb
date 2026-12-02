@@ -37,7 +37,7 @@ significant first. A count or index is two bytes, 7 bits each.
 
 | Command | Request | Answer |
 |---|---|---|
-| `01` HELLO | | `01 VERSION NSETTINGS(2) NRECIPE(2) NPIECES` |
+| `01` HELLO | | `01 VERSION NSETTINGS(2) NRECIPE(2) NPIECES` (the FM-1 adds `PIECE HASH(4)`: the piece playing, and a 28-bit hash of the settings table, so a computer that has the table need not ask for it) |
 | `02` INFO | `02 INDEX(2)` | `02 INDEX(2) FLAGS GROUP CC LO(3) HI(3) DEFAULT(3) NAME...` (CC 127: none; FLAGS bit 0: global, bit 1: retired (the setting is ignored: see The drum kit); the name is 15 characters at most) |
 | `03` GET | optional `03 FIRST(2) N(2)` | `03 FIRST(2) N(2) VALUE(3) x N`: the settings now, of the piece playing, from FIRST, at most 128 (with no FIRST and N: the first 128; read the rest by asking from 128) |
 | `04` SET | `04 N(2) (INDEX(2) VALUE(3)) x N`, 64 at most | `04 TAKEN(2)`; each is set as the knob would, kept and marked unsaved |

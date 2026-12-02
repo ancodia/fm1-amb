@@ -213,7 +213,7 @@ static int map_main(int json)
 {
     int p;
     if (json) {                                  /* the editor's table (web/editor/params.json) */
-        printf("{\"version\":%d,\"nrecipe\":%d,\"npieces\":%d,\"groups\":[", RC_VERSION, P_NRECIPE, EN_NPIECES);
+        printf("{\"version\":%d,\"hash\":%u,\"nrecipe\":%d,\"npieces\":%d,\"groups\":[", RC_VERSION, rc_table_hash(), P_NRECIPE, EN_NPIECES);
         for (p = 0; p < RC_NGROUPS; p++)
             printf("%s\"%s\"", p ? "," : "", RC_GROUP_NAME[p]);
         printf("],\"params\":[\n");

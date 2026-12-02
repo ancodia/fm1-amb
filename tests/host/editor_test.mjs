@@ -16,6 +16,27 @@ check(table.params.length === h.nparams, "params.json is as long as the firmware
 const d = new Sim(table);
 const t = await readTable(d);
 check(t.params.length === N && t.params.every((p, i) => p.i === i && p.name === table.params[i].name && p.lo === table.params[i].lo && p.hi === table.params[i].hi && p.def === table.params[i].def && p.group === table.params[i].group), "INFO for every setting matches the table");
+// the table is not read setting by setting when HELLO's hash is one the editor has (params.json, or one read before)
+{
+  const counted = (tb) => { const x = new Sim(tb); x.infos = 0; const ask = x.ask.bind(x); x.ask = (f) => { if (f[3] === 2) x.infos++; return ask(f); }; return x; };
+  check(Number.isInteger(table.hash) && table.hash > 0, "params.json has the table's hash (tools/gen_editor_params.sh)");
+  const hh = P.parse(await new Sim(table).ask(P.hello()));
+  check(hh.hash === table.hash, "HELLO carries the hash: " + hh.hash);
+  check(P.parse([0xF0, 0x7D, 0x41, 1, 5, 2, 0x5C, 0, 0x1C, 8, 0, 0xF7]).hash === null, "an older firmware's HELLO has no hash");
+  let x = counted(table), r = await readTable(x, () => {}, table);
+  check(x.infos === 0 && r.from === "bundled" && r.params.length === N && r.params.every((p, i) => p.i === i && p.name === table.params[i].name && p.cc === (table.params[i].cc === 127 ? -1 : table.params[i].cc) && p.global === !!table.params[i].global && p.hi === table.params[i].hi), "the bundled table is used when the hash matches: " + x.infos + " INFO asks");
+  r.params[0].fmt = "raw"; check(!("fmt" in table.params[0]), "the bundled table is not changed by the editor");
+  const store = new Map(); globalThis.localStorage = { get length() { return store.size; }, key: (i) => [...store.keys()][i] ?? null, getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+  const other = { ...table, hash: table.hash ^ 1 };
+  x = counted(other); r = await readTable(x, () => {}, table);
+  check(x.infos === N && r.from === "device", "a different hash: every setting is read (" + x.infos + ")");
+  check([...store.keys()].join() === "amb1.table." + other.hash, "... and kept: " + [...store.keys()]);
+  x = counted(other); r = await readTable(x, () => {}, table);
+  check(x.infos === 0 && r.from === "cache" && r.params.length === N && r.params[5].name === table.params[5].name, "the next open uses what was kept: " + x.infos + " INFO asks");
+  delete globalThis.localStorage;
+  const none = { ...table }; delete none.hash; x = counted(none); r = await readTable(x, () => {}, table);
+  check(x.infos === N && r.from === "device", "no hash (older firmware): every setting is read");
+}
 const v0 = await readValues(d, table.params.length);
 check(v0.every((v, i) => v === table.params[i].def), "GET gives the defaults");
 const r = P.parse(await d.ask(P.set([[1, 77], [30, 700], [2, 99999], [500, 1]])));

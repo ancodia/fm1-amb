@@ -323,11 +323,13 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ---- connecting
+let bundled;          // the table that came with this page (params.json): a device whose HELLO has its hash is not asked for it
+const bundledTable = () => bundled ||= fetch("params.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
 async function open(d) {
   if (twin && d !== dev) { twin.stop(); twin = null; }
   dev = d; status("Reading the settings from " + d.name + "…");
   try {
-    table = await readTable(d, (k, n) => status(`Reading the settings… ${k}/${n}`));
+    table = await readTable(d, (k, n) => status(`Reading the settings… ${k}/${n}`), await bundledTable());
     vals = await readValues(d, table.params.length, table.version);
     by = new Map(table.params.map((p) => [p.name, p]));
     setBackdrop(vals[by.get("Backdrop")?.i] ?? 0);

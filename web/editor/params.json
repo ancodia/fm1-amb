@@ -1,4 +1,4 @@
-{"version":5,"nrecipe":28,"npieces":8,"groups":["Global","Macro","Pad","Bells","Bass","Drums","FX","Gen","Glitch"],"params":[
+{"version":5,"hash":202277292,"nrecipe":28,"npieces":8,"groups":["Global","Macro","Pad","Bells","Bass","Drums","FX","Gen","Glitch"],"params":[
 {"i":0,"name":"Pad","group":2,"global":0,"retired":0,"cc":2,"lo":0,"hi":100,"def":60},
 {"i":1,"name":"Bells","group":3,"global":0,"retired":0,"cc":3,"lo":0,"hi":100,"def":65},
 {"i":2,"name":"Bass","group":4,"global":0,"retired":0,"cc":4,"lo":0,"hi":100,"def":45},

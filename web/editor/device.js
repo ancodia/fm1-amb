@@ -15,7 +15,7 @@ export class Sim {            // answers like the firmware (app/remote_core.c) f
     const put2 = (v) => [(v >> 7) & 0x7F, v & 0x7F], put3 = (v) => { const u = v + (1 << 20); return [(u >> 14) & 0x7F, (u >> 7) & 0x7F, u & 0x7F]; };
     if (h0 !== 0xF0 || h1 !== 0x7D || h2 !== 0x41) return null;
     const out = (cmd, body) => [...P.HDR, cmd, ...body, 0xF7];
-    if (c === 1) return out(1, [t.version, ...put2(n), ...put2(t.nrecipe), t.npieces, this.piece ?? 0]);
+    if (c === 1) return out(1, [t.version, ...put2(n), ...put2(t.nrecipe), t.npieces, this.piece ?? 0, ...(t.hash == null ? [] : [(t.hash >> 21) & 0x7F, (t.hash >> 14) & 0x7F, (t.hash >> 7) & 0x7F, t.hash & 0x7F])]);
     if (c === 2) { if (b.length < 2) return out(0x7F, [2]); const i = (b[0] << 7) | b[1]; if (i >= n) return out(0x7F, [3]);
       const p = t.params[i]; return out(2, [...put2(i), (p.global ? 1 : 0) | (p.retired ? 2 : 0), p.group, p.cc, ...put3(p.lo), ...put3(p.hi), ...put3(p.def), ...[...p.name.slice(0, 15)].map((ch) => ch.charCodeAt(0) & 0x7F)]); }
     if (c === 3) { let first = 0, cnt = P.GET_MAX;
@@ -168,13 +168,28 @@ export async function connect() {
   throw new Error("The FM-1 did not answer on any MIDI port. Is it the AMB-1 firmware? Unplug it, plug it in again and retry.");
 }
 
-// Read the whole table from the device (HELLO, then INFO for each setting), as the editor builds its controls from it.
-export async function readTable(dev, progress = () => {}) {
+// The settings' table. HELLO carries a hash of the firmware's table: when it is the one in params.json (bundled with the editor, and
+// with the plug-in), or one read before (kept in localStorage), the table is not asked for: 348 INFO round trips are most of the time
+// the editor takes to open. A firmware with no hash (older) is read setting by setting, as before.
+const asInfo = (p) => ({ cmd: "info", i: p.i, global: !!p.global, retired: !!p.retired, group: p.group, cc: p.cc === 127 ? -1 : p.cc, lo: p.lo, hi: p.hi, def: p.def, name: p.name });
+const tableKey = (hash) => "amb1.table." + hash;
+function cachedTable(hash) { try { const s = typeof localStorage !== "undefined" && localStorage.getItem(tableKey(hash)); return s ? JSON.parse(s) : null; } catch (_) { return null; } }
+function cacheTable(hash, params) {
+  try { if (typeof localStorage === "undefined") return; for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith("amb1.table.")) localStorage.removeItem(k); }
+        localStorage.setItem(tableKey(hash), JSON.stringify(params)); } catch (_) {}
+}
+export async function readTable(dev, progress = () => {}, bundled = null) {
   const h = P.parse(await dev.ask(P.hello()));
   if (!h || h.cmd !== "hello") throw new Error("That is not an AMB-1.");
+  const head = { version: h.version, nrecipe: h.nrecipe, npieces: h.npieces, piece: h.piece };
+  if (h.hash != null) {
+    if (bundled && bundled.hash === h.hash && bundled.params?.length === h.nparams) return { ...head, params: bundled.params.map(asInfo), from: "bundled" };
+    const c = cachedTable(h.hash); if (c && c.length === h.nparams) return { ...head, params: c, from: "cache" };
+  }
   const params = [];
   for (let i = 0; i < h.nparams; i++) { const r = P.parse(await dev.ask(P.info(i))); if (!r || r.cmd !== "info") throw new Error("Setting " + i + ": no answer"); params.push({ ...r }); progress(i + 1, h.nparams); }
-  return { version: h.version, nrecipe: h.nrecipe, npieces: h.npieces, piece: h.piece, params };
+  if (h.hash != null) cacheTable(h.hash, params);
+  return { ...head, params, from: "device" };
 }
 export async function readValues(dev, count, version = 2) {         // the settings in chunks (one GET answers at most GET_MAX)
   if (version < 2) { const f = await dev.ask(P.getAll()); if (!f || f[3] !== 3) throw new Error("No values"); return P.parseGetV1(f); }   // older firmware

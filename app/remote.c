@@ -261,8 +261,13 @@ int app_sysex(const uint8_t *p, uint32_t n)
         out_n = remote_usound(rc_reply);
     else if (rc_sets.vcmd)
         out_n = remote_voices(rc_reply);
-    if (out_n > 4 && rc_reply[3] == 1 && rc_reply[out_n - 1] == 0xF7u) {   /* HELLO: the piece playing, as one byte more */
+    if (out_n > 4 && rc_reply[3] == 1 && rc_reply[out_n - 1] == 0xF7u) {   /* HELLO: the piece playing, as one byte more, ... */
+        const uint32_t th = rc_table_hash();     /* ... and the table's hash, four 7-bit bytes (a computer that has the table need not read it) */
         rc_reply[out_n - 1] = (uint8_t)proj.piece;
+        rc_reply[out_n++] = (uint8_t)(th >> 21 & 0x7Fu);
+        rc_reply[out_n++] = (uint8_t)(th >> 14 & 0x7Fu);
+        rc_reply[out_n++] = (uint8_t)(th >> 7 & 0x7Fu);
+        rc_reply[out_n++] = (uint8_t)(th & 0x7Fu);
         rc_reply[out_n++] = 0xF7u;
     }
     if (out_n)
