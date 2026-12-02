@@ -16,84 +16,7 @@
  *                  held 1.5 s: clear the patch (EDIT confirms) */
 #include "fastmath.h"
 
-#include "menu.gen.h"                      /* MENU_NGEN: the pages made from the editor's cards (tools/gen_menu.mjs) */
-/* the pages. A layer's button opens its Play page: one page of four knobs to turn while it runs. Under it are Shape (what the layer is: its
- * sound and its line) and Deep (engine detail, set once). SELECT goes round the pages of the depth you are on, the layer's button steps Play,
- * Shape, Deep, SEL goes down a depth and SEL twice back up. The Play pages, the drum kit's and the hidden step ones are made here; the
- * Shape and Deep pages are made from the editor's cards (tools/gen_menu.mjs), so the device and the editor come from one list. */
-enum { V_UNIVERSE, V_PAD, V_BELLS, V_BASS, V_DRUMS, V_FX, V_SETUP,   /* the layers' Play pages: a layer's number is its Play page's */
-       V_KIT,                                   /* Shape, drums: the track, its kind of drum and voice */
-       V_DRUM, V_DSND1, V_DSND2, V_DMIX, V_DFX, /* Deep, drums: the track's pattern, its sound (what its machine has), its mix, and its tone, crush and stutter */
-       V_STEP, V_STEP2, V_STEP3,                /* while a step key is held on the kit pages: that step's own sound (not in the menu: depth 3) */
-       V_NHAND, NVIEWS = V_NHAND + MENU_NGEN };
-#define NLAYERS 7
-static const char *const VIEW_NAME[V_NHAND] = {"Song", "Pad", "Lead", "Bass", "Drums", "FX", "Setup", "Kit", "Pattern", "Sound", "Sound 2", "Mix", "Track FX", "Step", "Step 2", "Step 3"};
-static const char *const LAYER_NAME[NLAYERS] = {"SONG", "PAD", "LEAD", "BASS", "DRUMS", "FX", "SETUP"};
-static const char *const DEPTH_NAME[4] = {"PLAY", "SHAPE", "DEEP", "STEP"};
-/* each hand-made page's depth: 0 Play, 1 Shape, 2 Deep, 3 a step page */
-static const uint8_t VIEW_DEPTH[V_NHAND] = {0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 3, 3, 3};
-/* a layer's button, and so its Play page */
-static const uint8_t LAYER_BTN[NLAYERS] = {B_HOME, B_ENV, B_ARP, B_LFO, B_SEQ, B_FX, B_GLO};
 #include "settings.c"                  /* the settings: the virtual knobs (K_*), the panel's context, reading and writing, undo */
-#define MENU_WANT_TABLE
-static const uint16_t VIEW_KNOB[V_NHAND][4] = {
-    {P_TEMPO, P_DENSITY, P_EVOLVE, P_DRIFT},
-    {P_PAD, P_BRIGHT, P_SWELL, P_PADTONE},
-    {P_BELLS, P_BTONE, P_BRING, P_GLREST},
-    {P_BASS, P_BCUT, P_BWANDER, P_GBREST},
-    {P_PULSE, P_HITS, P_DVARY, P_DRREST},
-    {P_ECHO, P_REVERB, P_SIZE, P_DRIVE},
-    {P_TUNE, P_CTLCH, K_SPK, K_LEDS},
-    {K_TRACK, K_VTYPE, K_VDRUM, K_THITS},
-    {K_TSTEPS, K_TTURN, K_TCHOKE, K_TNOTE},
-    {K_TSND0, K_TSND0 + 1, K_TSND0 + 2, K_TSND0 + 3},
-    {K_TSND0 + 4, K_TSND0 + 5, K_TSND0 + 6, K_TSND7},
-    {K_TLEVEL, K_TPAN, K_TREVERB, K_TECHO},
-    {K_TFILT, K_TCRUSH, K_TGLITCH, K_NONE},
-    {K_SL0, K_SL0 + 1, K_SVEL, K_SPROB},                 /* Step: machine, pitch, level, chance */
-    {K_SL0 + 3, K_SL0 + 6, K_SL0 + 7, K_SL0 + 4},        /* Step 2: decay, colour, shape, sweep */
-    {K_SL0 + 5, K_SL0 + 8, K_NONE, K_NONE},              /* Step 3: sweep speed, tone */
-};
-#include "menu.gen.h"
-static const char *const KNOB_LABEL[V_NHAND][4] = {
-    {"Tempo", "Density", "Evolve", "Drift"},
-    {"Level", "Bright", "Swell", "Type"},
-    {"Level", "Damping", "Decay", "Skip"},
-    {"Level", "Cutoff", "Walk", "Skip"},
-    {"Level", "Hits", "Mutate", "Skip"},
-    {"Delay", "Reverb", "Size", "Drive"},
-    {"Tune", "Ctl ch", "Speaker", "Lights"},
-    {"Track", "Type", "Voice", "Hits"},
-    {"Steps", "Turn", "Chokes", "MIDI note"},
-    {"", "", "", ""},                            /* (the machine's own words: MACH_LABEL) */
-    {"", "", "", ""},
-    {"Level", "Pan", "Reverb", "Delay"},
-    {"Filter", "Crush", "Stutter", ""},
-    {"Machine", "", "Level", "Chance"},          /* (the pitch: MACH_LABEL, in view_label) */
-    {"", "", "", ""},
-    {"", "", "", ""},
-};
-
-/* what a knob does, in a line at the foot of the main screen while it is turned (the Play pages and the drum pages; 0: none) */
-static const char *const KNOB_HINT[V_NHAND][4] = {
-    {0, 0, 0, 0},
-    {0, "OPENS THE FILTER", "HOW LONG EACH CHORD TAKES TO SWELL", "FM KEYS OR FORMANT"},
-    {0, "LOW IS GLASSY, HIGH IS SOFT", "HOW LONG A MIDDLE NOTE RINGS", "THE CHANCE A LANE SKIPS A NOTE"},
-    {0, "FILTER CUTOFF: LOW IS DARK", "THE CHANCE A NOTE STRAYS", "THE CHANCE IT SKIPS A CHORD"},
-    {0, "0 PLAYS YOUR FIXED PATTERNS", "HOW MUCH PATTERNS MOVE", "THE CHANCE THE DRUMS SIT OUT"},
-    {"HOW MUCH IS SENT TO THE DELAY", "HOW MUCH IS SENT TO THE REVERB", "ALSO SETS THE TAILS ON AUTO", "GENTLE SATURATION ON THE WAY OUT"},
-    {0, "THE CHANNEL THE EDITOR AND YOUR DAW USE", "OFF: SOUND OVER USB ONLY (WHEN CONNECTED)", 0},
-    {"WHICH DRUM YOU ARE SETTING UP", "THE KIND OF DRUM TO CHOOSE FROM", "COPIES A DRUM SOUND INTO IT", "MOST HITS IT PLAYS, AT HITS 100"},
-    {"THE LENGTH OF ITS LOOP", "HOW FAR THE GENERATED PATTERN TURNS", "A HIT HERE CUTS THIS TRACK SHORT", "THE NOTE IT SENDS ON CHANNEL 10"},
-    {0, 0, 0, 0},
-    {0, 0, 0, 0},
-    {0, 0, 0, 0},
-    {"LOW-PASS TO THE LEFT, HIGH-PASS TO THE RIGHT", "FEWER BITS AND A LOWER RATE: GRAINY", "THIS TRACK TAKES THE STUTTER", 0},
-    {"TRACK: THIS STEP PLAYS THE TRACK'S OWN MACHINE", "TRACK: THE TRACK'S OWN PITCH", "HOW HARD THIS STEP HITS", "THE CHANCE THIS STEP PLAYS"},
-    {"TRACK: THE TRACK'S OWN DECAY", 0, 0, 0},
-    {0, 0, 0, 0},
-};
-
 /* the screen's colours: dark, for a dim room and a glance that does not glare. Deep purple paper, light ink, a peach accent (the
  * dregan.dev palette); the layers sit on the same cyan-to-gold arc as the backdrop's mandala (no greens): the bells cyan, the space
  * blue, the pad magenta, the bass amber, the pulse sand. Each layer has a dark tint for the shapes at rest, and the layer's own
@@ -119,11 +42,9 @@ static const char *const KNOB_HINT[V_NHAND][4] = {
 #define K_FROST_T RGB(39, 45, 77)
 
 static struct {
-    uint8_t view;
     uint8_t stutter;                   /* SEL + GLO are held: the drums stutter */
     uint8_t scope_src, scope_live;     /* what the scope shows (en_scope), and that it had something to show in its last picture */
     float scope_pk;                    /* its height: the peak it is scaled by, falling slowly */
-    uint8_t mem[NLAYERS][3];           /* each layer's last page at each depth (the view + 1, 0: none yet) */
     uint8_t sel_pend;                  /* SEL was clicked once: a second click within SEL_DBL goes up, else the first goes in */
     uint8_t regen_done;                /* FX held: the new patterns came this hold */
     uint32_t sel_t;
@@ -150,93 +71,10 @@ static struct {
     uint32_t sig[3];                   /* what each band shows: redrawn when it changes */
 } ui;
 
+#include "nav.c"                       /* the pages: which one is up, and the menu round it */
+
 static int step_view(int v) { return v == V_STEP || v == V_STEP2 || v == V_STEP3; }
 
-/* the menu, read only through these: a page's name, its knobs and their words, and where it is: its layer and its depth. (The sound editor to come
- * can give them other pages.) */
-static int view_depth(int v) { return v < V_NHAND ? VIEW_DEPTH[v] : MENU_GEN[v - V_NHAND].depth; }
-static int view_layer(int v) { return v < NLAYERS ? v : v < V_NHAND ? V_DRUMS : MENU_GEN[v - V_NHAND].layer; }
-static const char *view_name(int v) { return v < V_NHAND ? VIEW_NAME[v] : MENU_GEN[v - V_NHAND].name; }
-static int view_knob(int v, int i) { return v < V_NHAND ? VIEW_KNOB[v][i] : MENU_GEN[v - V_NHAND].knob[i]; }
-static const char *view_hint(int v, int i)
-{
-    const int k = view_knob(v, i);
-    if (v >= V_NHAND)                                  /* a voice knob of a generated page says what it does */
-        return k == K_VPAD ? "COPIES A PATCH'S PAD SOUND IN" : k == K_VBELLS ? "COPIES A PATCH'S LEAD IN" : k == K_VBASS ? "COPIES A PATCH'S BASS IN" : 0;
-    return KNOB_HINT[v][i];
-}
-static const char *view_label(int v, int i)
-{
-    const int k = view_knob(v, i);
-    if (k >= K_TSND0 && k <= K_TSND7) {          /* the drum's sound: what its machine calls each */
-        const int m = proj.par[P_TRK(sctx.track, DP_MACH)];
-        return MACH_LABEL[m < DM_N ? m : 0][k - K_TSND0];
-    }
-    if (is_step_knob(k)) {                       /* a step's own: what the effective machine calls the field */
-        const int f = step_field(k), m = step_machine();
-        if (f >= DP_PITCH && f <= DP_TONE)
-            return MACH_LABEL[m < DM_N ? m : 0][f - DP_PITCH];
-    }
-    return v < V_NHAND ? KNOB_LABEL[v][i] : MENU_GEN[v - V_NHAND].label[i];
-}
-static int view_cont(int v) { return v >= V_NHAND && MENU_GEN[v - V_NHAND].cont; }   /* the page goes on from the one before it */
-static int deep_on(void) { return proj.par[P_DEEP] != 0; }
-static int menu_top(int v) { return view_layer(v); }           /* the layer's Play page (its number: V_UNIVERSE .. V_SETUP) */
-/* the pages at one depth of a layer are the siblings: in the order of the table. A layer's last page at each depth is remembered, so the way
- * back lands where you were. On Play, the siblings are the layers' Play pages (SELECT goes from layer to layer). */
-static int menu_same(int w, int v)
-{
-    const int d = view_depth(v);
-    return view_depth(w) == d && (d == 0 || d == 3 || view_layer(w) == view_layer(v));   /* (the step pages are a ring of their own) */
-}
-static int menu_sibling(int v, int dir)           /* the next page of the same depth, round the ring; -1 if there is no other */
-{
-    int w = v, n;
-    for (n = 0; n < NVIEWS; n++) {
-        w = (w + dir + NVIEWS) % NVIEWS;
-        if (w == v)
-            return -1;
-        if (menu_same(w, v))
-            return w;
-    }
-    return -1;
-}
-static int menu_pos(int v, int *n)                 /* this page's place among the siblings, and how many there are */
-{
-    int w, at = 0;
-    *n = 0;
-    for (w = 0; w < NVIEWS; w++)
-        if (menu_same(w, v)) {
-            at = w == v ? *n : at;
-            (*n)++;
-        }
-    return at;
-}
-static int menu_page(int layer, int depth)         /* the page a layer's button or SEL opens at a depth: the one it was last on, else the first; -1: none */
-{
-    int w;
-    if (depth == 0)
-        return layer;
-    if (depth == 2 && !deep_on())
-        return -1;
-    if (ui.mem[layer][depth] && view_layer(ui.mem[layer][depth] - 1) == layer && view_depth(ui.mem[layer][depth] - 1) == depth)
-        return ui.mem[layer][depth] - 1;
-    for (w = 0; w < NVIEWS; w++)
-        if (view_layer(w) == layer && view_depth(w) == depth)
-            return w;
-    return -1;
-}
-static int menu_parent(int v)                      /* the depth above, or -1 on Play (and on a step page) */
-{
-    const int d = view_depth(v);
-    return d == 1 || d == 2 ? menu_page(view_layer(v), d - 1) : -1;
-}
-static int menu_child(int v)                       /* the depth below, or -1 */
-{
-    const int d = view_depth(v);
-    return d <= 1 ? menu_page(view_layer(v), d + 1) : -1;
-}
-static int kit_view(int v) { return v >= V_KIT && v < V_NHAND; }   /* the pages of a drum track: its sequencer */
 
 /* the screen reader (announce.c; speak() below): a message went to it this frame, so speak() leaves what it
  * changed be; and the transport as last said (PLAY says its own: the engine takes it a block later) */
@@ -494,55 +332,13 @@ static void toggle_note(int pc)                 /* a key: its note in or out of 
 
 
 /* ------------------------------------------------------------ buttons --- */
-static void set_view(int v)
-{
-    ui.view = (uint8_t)v;
-    ui.touched = -1;
-    if (view_depth(v) <= 2)
-        ui.mem[view_layer(v)][view_depth(v)] = (uint8_t)(v + 1);   /* (so that the way back lands here) */
-}
 
-/* a layer's button: its Play page, from anywhere; pressed again on the layer, one depth down (Play, Shape, Deep, then Play again) */
-static void layer_button(int l)
-{
-    const int cur = view_layer(ui.view), d = view_depth(ui.view);
-    int nd;
-    if (cur != l || d > 2) {
-        set_view(l);
-        return;
-    }
-    for (nd = d + 1;; nd++) {
-        const int w = menu_page(l, nd > 2 ? 0 : nd);
-        if (nd > 2)
-            nd = 0;
-        if (w >= 0) {
-            set_view(w);
-            return;
-        }
-    }
-}
-
-static void layer_page(int dir)                  /* SEL + OCT+ / OCT-: the next page (or back), through all of them (a layer's Play, Shape, Deep), round */
-{
-    int seq[NVIEWS], n = 0, at = 0, l, d, w;
-    for (l = 0; l < NLAYERS; l++)
-        for (d = 0; d < 3; d++) {
-            if (d == 2 && !deep_on())
-                continue;
-            for (w = 0; w < NVIEWS; w++)
-                if (view_layer(w) == l && view_depth(w) == d) {
-                    at = w == ui.view ? n : at;
-                    seq[n++] = w;
-                }
-        }
-    set_view(seq[(at + dir + n) % n]);
-}
 
 
 /* THE STEP SEQUENCER: on the Kit and Drum pages the 16 white keys are the 16 steps of the track being set up. A press goes off, hit,
  * accent, off. The first press while the patterns are generated takes the ones playing into the drawn patterns (every track's) and
  * sets Hits to 0, so they are played as drawn; raising Hits brings the generated ones back */
-static int step_mode(void) { return kit_view(ui.view); }
+static int step_mode(void) { return kit_view(nav.view); }
 static int white_step(int key)                   /* key 0..26 (F3..): its step 0..15, or -1 for a black key */
 {
     static const uint8_t WHITE[16] = PLAT_WHITE_KEYS;
@@ -656,8 +452,8 @@ static void button(int b)
     case B_SEL:                                  /* a click goes into the page's menu, two go back up (input() makes the first) */
         if (ui.sel_pend && plat_ms() - ui.sel_t <= SEL_DBL) {
             ui.sel_pend = 0;
-            if (menu_parent(ui.view) >= 0)
-                set_view(menu_parent(ui.view));
+            if (menu_parent(nav.view) >= 0)
+                set_view(menu_parent(nav.view));
         } else {
             ui.sel_pend = 1;
             ui.sel_t = plat_ms();
@@ -779,7 +575,7 @@ static void step_hold(uint32_t rel)
     }
     if (ui.step_open && (!sctx.step_held || !step_mode())) {      /* the last let go: back to the page it came from */
         ui.step_open = 0;
-        if (step_view(ui.view))
+        if (step_view(nav.view))
             set_view(ui.step_ret);
     }
     if (sctx.step_held && !ui.step_open && step_mode()) {           /* held long enough: the Step page, if a lock can sit there */
@@ -794,12 +590,12 @@ static void step_hold(uint32_t rel)
             sctx.step_used |= sctx.step_held;
         } else if (open) {
             ui.step_open = 1;
-            ui.step_ret = ui.view;
+            ui.step_ret = nav.view;
             sctx.step_used |= sctx.step_held;
             set_view(V_STEP);
         }
     }
-    if (ui.step_open && !step_view(ui.view))                      /* gone to another page while holding */
+    if (ui.step_open && !step_view(nav.view))                      /* gone to another page while holding */
         ui.step_open = 0;
 }
 
@@ -871,8 +667,8 @@ static void input(void)
     }
     if (ui.sel_pend && plat_ms() - ui.sel_t > SEL_DBL) {                   /* one click, not two: into the page's menu */
         ui.sel_pend = 0;
-        if (menu_child(ui.view) >= 0)
-            set_view(menu_child(ui.view));
+        if (menu_child(nav.view) >= 0)
+            set_view(menu_child(nav.view));
         else
             say("NO SUB-PAGE", 0);
     }
@@ -927,7 +723,7 @@ static void input(void)
         if (btn >> B_HOME & 1u) {
             turn(EN_SELECT, P_TEMPO, e);
             ui.btn_used |= 1u << B_HOME;
-            if (ui.view == V_UNIVERSE) {           /* Tempo is the Universe's first knob */
+            if (nav.view == V_UNIVERSE) {           /* Tempo is the Universe's first knob */
                 ui.touched = 0;
                 ui.touch_until = plat_ms() + 1200u;
             } else {
@@ -936,7 +732,7 @@ static void input(void)
                 say("TEMPO", t);
             }
         } else {
-            const int v = menu_sibling((int)ui.view, e > 0 ? 1 : -1);   /* the pages of this depth, round */
+            const int v = menu_sibling((int)nav.view, e > 0 ? 1 : -1);   /* the pages of this depth, round */
             if (v >= 0)
                 set_view(v);
         }
@@ -960,7 +756,7 @@ static void input(void)
     }
     for (i = 0; i < 4; i++)
         if ((e = plat_enc(EN_K1 + (int)i)) != 0) {
-            turn(EN_K1 + (int)i, view_knob(ui.view, i), e);
+            turn(EN_K1 + (int)i, view_knob(nav.view, i), e);
             ui.touched = (int8_t)i;
             ui.touch_until = plat_ms() + 1200u;
             ui.act_t = ui.turn_t = plat_ms();
@@ -1370,7 +1166,7 @@ static void draw_header(void)
     int msg = plat_ms() < ui.msg_until;
     uint32_t h = hash(hash(hash(2166136261u, proj.piece | (uint32_t)proj.par[P_ROOT] << 8 | (uint32_t)proj.pool << 12),
                            en_playing | ui.dirty << 4 | (uint32_t)msg << 5 | (uint32_t)en_ext << 6 | (uint32_t)proj.par[P_MODE] << 8),
-                      (uint32_t)proj.par[P_TEMPO] | (ui.view == V_SETUP ? plat_cpu_pct() << 8 : 0u) | (uint32_t)(en_ext_bpm & 0x1FFu) << 14 |
+                      (uint32_t)proj.par[P_TEMPO] | (nav.view == V_SETUP ? plat_cpu_pct() << 8 : 0u) | (uint32_t)(en_ext_bpm & 0x1FFu) << 14 |
                       (uint32_t)(batt() + 1) << 24 | (uint32_t)app_spk_mute << 23 | (uint32_t)(en_own != 0) << 22);
     h = hash(h, mdl_n << 2 | (uint32_t)proj.par[P_BACKDROP]);
     if (msg)
@@ -1417,7 +1213,7 @@ static void draw_header(void)
         } else {
             itoa_u((uint32_t)proj.par[P_TEMPO], t);
         }
-        if (ui.view == V_SETUP) {                 /* Setup: the audio load too */
+        if (nav.view == V_SETUP) {                 /* Setup: the audio load too */
             char c[12] = "CPU ";
             itoa_u(plat_cpu_pct(), c + 4);
             x -= text_w(&FONT_XS, c);
@@ -1731,7 +1527,7 @@ static void draw_voice_list(int k)
 
 static void draw_hint(void)                      /* what the knob being turned does */
 {
-    const char *h = ui.touched >= 0 && plat_ms() < ui.touch_until ? view_hint(ui.view, ui.touched) : 0;
+    const char *h = ui.touched >= 0 && plat_ms() < ui.touch_until ? view_hint(nav.view, ui.touched) : 0;
     if (h)
         cv_text(120 - text_w(&FONT_XS, h) / 2, 128, &FONT_XS, h, K_DIM);
 }
@@ -1842,8 +1638,8 @@ static void draw_main(void)
     }
     {   /* the kit's page and a voice list being turned: what they show moves with the track, the knob and its value */
         const int tk = ui.touched >= 0 && plat_ms() < ui.touch_until ? ui.touched : -1;
-        h = hash(h, ui.view | (uint32_t)sctx.track << 8 | (uint32_t)(tk + 1) << 12 |
-                        (uint32_t)(tk >= 0 ? settings_get(view_knob(ui.view, tk)) : 0) << 16);
+        h = hash(h, nav.view | (uint32_t)sctx.track << 8 | (uint32_t)(tk + 1) << 12 |
+                        (uint32_t)(tk >= 0 ? settings_get(view_knob(nav.view, tk)) : 0) << 16);
     }
     for (i = 0; i < EN_NPAD; i++)
         h = hash(h, en_chord[i]);
@@ -1864,7 +1660,7 @@ static void draw_main(void)
     h = hash(h, (uint32_t)(en_drift * 40.0f) | (uint32_t)q16(en_pad_level) << 8 | (uint32_t)q16(en_bass_level) << 13);
     for (i = 0; i < 4; i++)
         h = hash(h, (uint32_t)proj.par[i]);
-    if (ui.view == V_SETUP) {                    /* Setup's foot: the USB audio counters, the clock's */
+    if (nav.view == V_SETUP) {                    /* Setup's foot: the USB audio counters, the clock's */
         uint32_t st[8];
         plat_usb_audio_stats(st);
         for (i = 0; i < 4; i++)
@@ -1879,19 +1675,19 @@ static void draw_main(void)
     draw_scope();
     {
         const int tk = ui.touched >= 0 && plat_ms() < ui.touch_until ? ui.touched : -1;
-        if (tk >= 0 && is_voice_knob(view_knob(ui.view, tk))) {
-            draw_voice_list(view_knob(ui.view, tk));
+        if (tk >= 0 && is_voice_knob(view_knob(nav.view, tk))) {
+            draw_voice_list(view_knob(nav.view, tk));
             draw_hint();
             cv_blit(0, MAIN_Y);
             return;
         }
-        if (kit_view(ui.view)) {
+        if (kit_view(nav.view)) {
             draw_kit();
             draw_hint();
             cv_blit(0, MAIN_Y);
             return;
         }
-        if (tk >= 0 && view_hint(ui.view, tk)) {     /* the universe, and the hint for the knob that is turned */
+        if (tk >= 0 && view_hint(nav.view, tk)) {     /* the universe, and the hint for the knob that is turned */
             draw_ring();
             draw_meters();
             draw_pulse();
@@ -1911,7 +1707,7 @@ static void draw_main(void)
     draw_ring();
     draw_meters();
     draw_pulse();
-    if (ui.view == V_SETUP) {
+    if (nav.view == V_SETUP) {
         draw_usb_stats();
         draw_clock_stats();
     }
@@ -1924,10 +1720,10 @@ static void draw_main(void)
  * square root and an arctangent per pixel). */
 static void draw_knobs(void)
 {
-    uint32_t h = hash(2166136261u, ui.view | (uint32_t)ui.touched << 8), i;
+    uint32_t h = hash(2166136261u, nav.view | (uint32_t)ui.touched << 8), i;
     int now_touch = plat_ms() < ui.touch_until;
     for (i = 0; i < 4; i++)
-        h = hash(h, (uint32_t)settings_get(view_knob(ui.view, i)));
+        h = hash(h, (uint32_t)settings_get(view_knob(nav.view, i)));
     h = hash(h, (uint32_t)now_touch | (uint32_t)sctx.step_held << 1 | (uint32_t)sctx.track << 20);
     h = hash(h, mdl_n << 2 | (uint32_t)proj.par[P_BACKDROP]);
     if (h == ui.sig[2])
@@ -1936,9 +1732,9 @@ static void draw_knobs(void)
     cv_backdrop(240, KNB_H, KNB_Y);
     {   /* the rule; at its left end the page's name (below Play), at its right end where you are: the layer, the depth and the page's place in it */
         char t[28], u[20];
-        int n, at = menu_pos(ui.view, &n), dp = view_depth(ui.view), k = 0;
+        int n, at = menu_pos(nav.view, &n), dp = view_depth(nav.view), k = 0;
         int32_t xt, xl = 4;
-        const char *a = LAYER_NAME[view_layer(ui.view)], *d = DEPTH_NAME[dp];
+        const char *a = LAYER_NAME[view_layer(nav.view)], *d = DEPTH_NAME[dp];
         while (*a && k < 8)
             t[k++] = *a++;
         t[k++] = ' ';
@@ -1959,7 +1755,7 @@ static void draw_knobs(void)
         t[k] = 0;
         xt = 237 - text_w(&FONT_XS, t);
         if (dp >= 1) {
-            caps(u, view_name(ui.view), sizeof u);
+            caps(u, view_name(nav.view), sizeof u);
             xl += text_w(&FONT_XS, u) + 5;
             cv_text(4, -1, &FONT_XS, u, K_TEXT);
         }
@@ -1967,7 +1763,7 @@ static void draw_knobs(void)
         cv_text(xt, -1, &FONT_XS, t, K_ACC);
     }
     for (i = 0; i < 4; i++) {
-        int k = view_knob(ui.view, i), lo, hi, v, hot = now_touch && ui.touched == (int)i;
+        int k = view_knob(nav.view, i), lo, hi, v, hot = now_touch && ui.touched == (int)i;
         int32_t x = (int32_t)i * 60, cx = x + 30;
         char t[16];
         uint16_t bg = hot ? K_PANEL : K_BG, fill = hot ? K_ACC : K_PAD;
@@ -1979,7 +1775,7 @@ static void draw_knobs(void)
             round_a(x + 3, 11, 54, 57, 6, K_PANEL, PANEL_A);
         settings_range(k, &lo, &hi);
         v = settings_get(k);
-        caps(t, view_label(ui.view, i), sizeof t);
+        caps(t, view_label(nav.view, i), sizeof t);
         text_c(cx, 12, &FONT_XS, t, hot ? K_TEXT : K_DIM);
         if (k != K_CPU && hi - lo < 6) {         /* a switch: its positions as pips */
             int n = hi - lo + 1, j, pw = n > 4 ? 6 : 9, gap = 3, w0 = n * (pw + gap) - gap;
@@ -1997,7 +1793,7 @@ static void draw_knobs(void)
 static void leds(void)
 {
     uint32_t b = 0, k = 0, i, ap = pool_abs();
-    b |= 1u << LAYER_BTN[menu_top(ui.view)];
+    b |= 1u << LAYER_BTN[menu_top(nav.view)];
     if (en_playing)
         b |= 1u << B_PLAY;
     if (en_frozen)
@@ -2171,11 +1967,11 @@ static void sp_page(int all)
     int i;
     sp_n = 0;
     sp_buf[0] = 0;
-    sp_cat(view_name(ui.view));
+    sp_cat(view_name(nav.view));
     sp_cat(" page");
     for (i = 0; i < 4; i++) {
         sp_cat(i ? ", " : ": ");
-        sp_knob(ui.view, i);
+        sp_knob(nav.view, i);
     }
     if (!all)
         return;
@@ -2187,14 +1983,14 @@ static void sp_page(int all)
     sp_cat(mode_name());
     if (en_ext) {
         sp_cat(", tempo EXT");
-    } else if (ui.view != V_UNIVERSE) {          /* (the Universe's first knob says it) */
+    } else if (nav.view != V_UNIVERSE) {          /* (the Universe's first knob says it) */
         sp_cat(", tempo ");
         sp_int((uint32_t)proj.par[P_TEMPO]);
     }
     sp_cat(sp_tp.playing ? ", running" : ", stopped");
     if (ui.dirty)
         sp_cat(", not saved yet");
-    if (ui.view == V_SETUP) {
+    if (nav.view == V_SETUP) {
         sp_cat(". CPU ");
         sp_int(plat_cpu_pct());
         sp_cat("%");
@@ -2293,8 +2089,8 @@ static void sp_snap(void)
 {
     int i;
     for (i = 0; i < 4; i++)
-        sp.val[i] = (int16_t)settings_get(view_knob(ui.view, i));
-    sp.view = ui.view;
+        sp.val[i] = (int16_t)settings_get(view_knob(nav.view, i));
+    sp.view = nav.view;
     sp.help = ui.help;
     sp.ext = en_ext;
     sp.chord = sp_chord_sig();
@@ -2357,14 +2153,14 @@ static void speak(void)
             return;
         }
     }
-    if (ui.view != sp.view) {                         /* a new page: said when it settles */
+    if (nav.view != sp.view) {                         /* a new page: said when it settles */
         sp_snap();
         sp_page(0);
         ann_later(sp_buf, ANN_NOW, 200u, now);
         return;
     }
     for (i = 0; i < 4; i++) {                         /* a knob turning */
-        int v = settings_get(view_knob(ui.view, i));
+        int v = settings_get(view_knob(nav.view, i));
         if (v != sp.val[i]) {
             sp.val[i] = (int16_t)v;
             if (changed < 0)
@@ -2373,7 +2169,7 @@ static void speak(void)
     }
     if (changed >= 0) {
         sp_n = 0;
-        sp_knob(ui.view, changed);
+        sp_knob(nav.view, changed);
         ann_later(sp_buf, ANN_NOW, 120u, now);
     }
     c = sp_chord_sig();
@@ -2400,12 +2196,12 @@ static void speak_dump(void)
                                           {"SAVE FAILED", 0}, {"CLEAR PATCH?", "EDIT: YES"}, {"NOT CLEARED", 0},
                                           {"NOTHING TO", "UNDO"}, {"NOTHING TO", "REDO"}};
     project_t keep = proj;
-    uint8_t keep_view = ui.view, keep_help = ui.help, keep_dirty = ui.dirty, keep_play = sp_tp.playing;
+    uint8_t keep_view = nav.view, keep_help = ui.help, keep_dirty = ui.dirty, keep_play = sp_tp.playing;
     uint8_t keep_ext = en_ext, keep_frozen = en_frozen, keep_rest = en_pulse_rest;
     int v, i, x, lo, hi;
     char t[48];
     for (v = 0; v < NVIEWS; v++) {
-        ui.view = (uint8_t)v;
+        nav.view = (uint8_t)v;
         sp_page(0);
         sp_print("SCREEN", sp_buf);
         for (i = 0; i < 4; i++) {
@@ -2430,7 +2226,7 @@ static void speak_dump(void)
         }
     }
     for (x = 0; x < 8; x++) {                         /* WHERE: growing, resting, unsaved, a clock, frozen, custom */
-        ui.view = (uint8_t)(x * 3 % NVIEWS);
+        nav.view = (uint8_t)(x * 3 % NVIEWS);
         sp_tp.playing = (uint8_t)(x & 1);
         ui.dirty = (uint8_t)(x >> 1 & 1);
         en_ext = (uint8_t)(x == 3);
@@ -2449,7 +2245,7 @@ static void speak_dump(void)
     en_ext = keep_ext;
     en_frozen = keep_frozen;
     en_pulse_rest = keep_rest;
-    ui.view = keep_view;
+    nav.view = keep_view;
     for (i = 0; i < NB; i++) {
         const char *l[HELP_LINES];
         if (!help_lines(i, l))
@@ -2579,8 +2375,8 @@ void ui_frame(void)
         lcd_fill(0, 0, 240, 240, K_BG);
     }
     input();
-    if (scope_for(ui.view) != ui.scope_src)
-        en_scope(ui.scope_src = (uint8_t)scope_for(ui.view));
+    if (scope_for(nav.view) != ui.scope_src)
+        en_scope(ui.scope_src = (uint8_t)scope_for(nav.view));
     usb_sound();
     usb_stems();
     remote_tick();                               /* what the panel changed, to the computer */
