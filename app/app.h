@@ -22,14 +22,8 @@ void app_splash(void);
  * the pieces) */
 enum { OBJ_PROJ, OBJ_PANEL, OBJ_KIT, OBJ_LOCK, OBJ_NOBJ };
 #define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDA000u, 0xD8000u}   /* (OBJ_LOCK: the step locks, below the kit) */
-#define PROJ_MAGIC 0x3152484Bu           /* "KHR1" */
-#define PROJ_FORMAT 5u                   /* 5: room for PROJ_NPAR_MAX settings and the count saved, so a new setting
-                                          * needs no new format (3 and 4 are carried over; older give the recipes) */
 #define PROJ_NPAR_MAX 352                /* settings a piece can hold (P_NPARAMS must not pass it; the rest of the room is for new ones). 320 until the
                                           * step locks and the bass patterns: an OBJ_KIT of that time (kit_disk_v1_t) still loads */
-#define PROJ_NPAR_DISK 160               /* the first of them are stored in OBJ_PROJ (format 5, as ever); the rest in OBJ_KIT */
-#define KIT_NPAR (PROJ_NPAR_MAX - PROJ_NPAR_DISK)
-#define KIT_NPAR_V1 160                  /* the kit object's settings when PROJ_NPAR_MAX was 320 */
 #define NPIECES EN_NPIECES
 #define PIECE_NAME 11                    /* characters of a piece's name */
 #define APP_SYSEX                        /* app_sysex (remote.c): the editor's frames, F0 7D 41 */
@@ -59,49 +53,6 @@ typedef struct {                         /* in RAM: every setting of the piece p
     lock_t lock[NPIECES][LOCK_MAX];      /* each piece's step locks, by key (the piece playing's are the ones in play) */
     uint8_t nlock[NPIECES];
 } project_t;
-
-/* on flash: OBJ_PROJ is format 5 as it always was (the first PROJ_NPAR_DISK settings; seq in rsv), OBJ_KIT has the rest of
- * them, and is used only if its seq is the project's (a save torn between the two gives the rest their defaults) */
-typedef struct {
-    int16_t par[PROJ_NPAR_DISK];
-    uint16_t pool;
-} slot_disk_t;
-typedef struct {
-    uint32_t magic, format;
-    int16_t par[PROJ_NPAR_DISK];
-    uint16_t pool;
-    uint8_t leds, piece;
-    uint16_t npar;                       /* settings saved, at most PROJ_NPAR_DISK */
-    slot_disk_t slot[NPIECES];
-    uint32_t seq;
-    uint8_t rsv[12];
-} project_disk_t;
-_Static_assert(sizeof(project_disk_t) <= 3840, "the project must fit one stored object (plat.h PLAT_STORE_MAX)");
-#define KIT_MAGIC 0x314B484Bu            /* "KHK1" */
-typedef struct {
-    uint32_t magic, seq;
-    uint16_t npar;                       /* the settings in all, when saved */
-    int16_t par[KIT_NPAR];
-    int16_t slot[NPIECES][KIT_NPAR];
-    char name[NPIECES][PIECE_NAME + 1];  /* added later: an older object ends before it */
-} kit_disk_t;
-_Static_assert(sizeof(kit_disk_t) <= 3840, "the kit must fit one stored object (plat.h PLAT_STORE_MAX)");
-typedef struct {                         /* the kit object as it was with 160 settings in it: told from the new by its size */
-    uint32_t magic, seq;
-    uint16_t npar;
-    int16_t par[KIT_NPAR_V1];
-    int16_t slot[NPIECES][KIT_NPAR_V1];
-    char name[NPIECES][PIECE_NAME + 1];
-} kit_disk_v1_t;
-_Static_assert(sizeof(kit_disk_v1_t) < sizeof(kit_disk_t) - sizeof(((kit_disk_t *)0)->name), "an old kit object is told from a new one by its size");
-
-#define LOCK_MAGIC 0x314C484Bu           /* "KHL1" */
-typedef struct {                         /* OBJ_LOCK: the step locks, of the save its seq says (a torn save gives none) */
-    uint32_t magic, seq;
-    uint8_t nlock[NPIECES];
-    lock_t lock[NPIECES][LOCK_MAX];
-} lock_disk_t;
-_Static_assert(sizeof(lock_disk_t) <= 3840, "the locks must fit one stored object (plat.h PLAT_STORE_MAX)");
 
 extern project_t proj;
 

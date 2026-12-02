@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Charles Vestal */
 /* KHR-1 project: one flash object (OBJ_PROJ). A project of another format, or none, gives the
- * defaults. Part of the unity build, after app.h.
+ * defaults. Part of the unity build, after app.h and project_disk.h (the stored formats: only this file reads and writes them).
  *
  * The pieces (their recipes are the engine's, en_piece): each keeps its own settings as you leave it;
  * Tune and MIDI out are global. */

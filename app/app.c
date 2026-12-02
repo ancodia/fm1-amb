@@ -4,6 +4,7 @@
  * fm1-base's contract (app.h) and KHR-1's parts: the project (project.c), the UI (ui.c) and the engine (dsp/amb.c,
  * its own -O2 unit). */
 #include "remote_core.c"
+#include "project_disk.h"
 #include "project.c"
 #include "voices.c"
 #include "ui.c"

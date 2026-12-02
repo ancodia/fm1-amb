@@ -49,6 +49,20 @@ web/app/build.sh              # the web app (the engine alone, for phone and des
 `PYTHON` the Python that runs the build. The build also checks the image, RAM and pool sizes, that register access
 stays in felucca-bsp, and that no double-precision code is linked.
 
+## Where things are (app/)
+
+The app is one unity build (`app/app.c`); each file has one job:
+
+| File | What it holds |
+|---|---|
+| `dsp/amb.c`, `amb.h` | The engine, and the settings' table (`PARAMS`) |
+| `settings.c` | Reading, ranging and writing a setting or virtual knob (`settings_get/range/set/put`): clamping, undo, the engine, step locks, modes, pieces. The panel, the editor and a DAW all write through it |
+| `nav.c` | The pages: which is up, the menu round it (layers, depths, siblings), what a page holds |
+| `ui.c` | The panel's buttons and knobs, the screen, the screen reader |
+| `remote_core.c`, `remote.c` | The remote-control protocol (no device) and its device side |
+| `project.c`, `project_disk.h` | The project in RAM, and its stored formats (only `project.c` reads or writes them) |
+| `voices.c`, `usound.c` | The voice library and the player's own sounds |
+
 ## Adding a setting
 
 A setting's number, range and default live in one place, the `PARAMS` table in `app/dsp/amb.c` (and its `P_` name in `app/dsp/amb.h`); the rest is made
