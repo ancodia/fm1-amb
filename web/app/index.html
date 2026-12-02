@@ -6,14 +6,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#f6eeb5">
-<title>KHARAYO · A generative ambient garden</title>
-<meta name="description" content="KHARAYO: a generative ambient garden.">
+<title>KHARAYO · [web app title]</title>
+<meta name="description" content="[one-line description]">
 <style>
-/* the colours of Ambient 1: Music for Airports (1978): the map's paper, its greens, its rivers, the ink */
+/* the colours of the editor and the FM-1's screen: a deep purple ground, light ink, a peach accent (the dregan.dev palette) */
 :root {
-  --paper: #f6eeb5; --green-1: #d0dc92; --green-2: #c2ce7f; --green-3: #9cb16f;
-  --river: #85c3c1; --river-2: #549995; --ink: #1d1b02;
-  color-scheme: light;
+  --paper: #1a1226; --green-1: #33264a; --green-2: #3a2f4d; --green-3: #6f5f8f;
+  --river: #4a3568; --river-2: #f08f6a; --ink: #f3eefa;
+  color-scheme: dark;
 }
 body { background: var(--paper); color: var(--ink); margin: 0; padding-inline: 16px; padding-block: 12px 40px;
        font: 15px/1.4 "Helvetica Neue", Helvetica, Arial, sans-serif; }
@@ -26,14 +26,14 @@ a { color: var(--ink); }
 button, select, input { font: inherit; color: var(--ink); }
 button { background: var(--green-1); border: 1px solid var(--ink); padding: 2px 10px; cursor: pointer; }
 button[aria-pressed="true"] { background: var(--river); }
-select { background: #fffbe0; border: 1px solid var(--ink); padding: 1px 2px; }
+select { background: #251a33; border: 1px solid var(--ink); padding: 1px 2px; }
 input[type="range"] { accent-color: var(--river-2); width: 100%; margin: 0; }
 input[type="checkbox"] { accent-color: var(--river-2); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; }
 #wrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 #left { flex: 1 1 360px; max-width: 540px; }
 #right { flex: 1 1 340px; }
-/* the pieces as an album's tracks, listed beside the garden display */
+/* the patches as a list of tracks, beside the universe display */
 #stage { display: flex; gap: 14px; align-items: flex-start; }
 #tracks { flex: 0 0 auto; }
 #tracks .cap { text-transform: uppercase; letter-spacing: .06em; font-size: 13px; margin: 0 0 4px; }
@@ -53,7 +53,7 @@ table { width: 100%; border-collapse: collapse; }
 td { padding: 3px 0; vertical-align: middle; }
 td.n { width: 6.5em; }
 td.v { width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
-#scale button { width: 2.6em; padding: 2px 0; margin: 1px; background: #fffbe0; }
+#scale button { width: 2.6em; padding: 2px 0; margin: 1px; background: #251a33; }
 #scale button[aria-pressed="true"] { background: var(--green-3); }
 #scale button.root { outline: 2px solid var(--river-2); outline-offset: -3px; }
 #go { font-size: 17px; padding: 4px 18px; background: var(--river); }
@@ -67,7 +67,7 @@ td.v { width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
 <div id="page">
 <main>
 <h1>KHARAYO</h1>
-<p id="sub">A generative ambient garden</p>
+<p id="sub">[tagline]</p>
 <hr>
 
 <div class="bar">
@@ -75,21 +75,21 @@ td.v { width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
 </div>
 <div class="bar">
   <button id="go">Begin</button>
-  <button id="play" hidden>Rest</button>
-  <button id="freeze" aria-pressed="false">Freeze</button>
+  <button id="play" hidden>Stop</button>
+  <button id="freeze" aria-pressed="false">Hold</button>
   <button id="next">Next chord</button>
-  <label for="colour">Pad</label> <select id="colour"><option value="0">Rhodes</option><option value="1">Voices</option></select>
+  <label for="colour">Pad</label> <select id="colour"><option value="0">FM keys</option><option value="1">Formant</option></select>
   <span role="group" aria-labelledby="octName">
-    <span id="octName">Bells octave</span> <button id="octDn" aria-label="Bells an octave down">&minus;</button>
-    <span id="octVal">0</span> <button id="octUp" aria-label="Bells an octave up">+</button></span>
+    <span id="octName">Lead octave</span> <button id="octDn" aria-label="Lead an octave down">&minus;</button>
+    <span id="octVal">0</span> <button id="octUp" aria-label="Lead an octave up">+</button></span>
 </div>
 
 <div id="wrap">
   <div id="left">
     <div id="stage">
-      <nav id="tracks" aria-label="Pieces"><p class="cap" aria-hidden="true">Pieces</p></nav>
+      <nav id="tracks" aria-label="Patches"><p class="cap" aria-hidden="true">Patches</p></nav>
       <div id="display">
-        <canvas id="ring" role="img" aria-label="The garden: the scale as a ring of twelve notes, the bell loops around it, the pulse below."></canvas>
+        <canvas id="ring" role="img" aria-label="The universe: the scale as a ring of twelve notes, the lead lanes around it, the drums below."></canvas>
         <p id="msg" role="status"></p>
       </div>
     </div>
@@ -97,13 +97,13 @@ td.v { width: 4.5em; text-align: right; font-variant-numeric: tabular-nums; }
   <div id="right"></div>
 </div>
 
-<!-- what changes by itself (the chord, the piece, growing or resting), for a screen reader: polite, a few words -->
+<!-- what changes by itself (the chord, the patch, running or stopped), for a screen reader: polite, a few words -->
 <div id="announce" class="sr" aria-live="polite" aria-atomic="true"></div>
 </main>
 <hr>
-<footer id="foot">Click a note on the ring, or its button under Key, to add it to the scale or take it out. Each piece keeps its settings in this browser.
-  <button id="reset">Reset this piece</button> <label><input type="checkbox" id="awake"> Keep screen on</label><br>
-  After Brian Eno, <i>Ambient 1: Music for Airports</i> (1978). The same engine runs on the M-VAVE FM-1.</footer>
+<footer id="foot">Click a note on the ring, or its button under Key, to add it to the scale or take it out. Each patch keeps its settings in this browser.
+  <button id="reset">Reset this patch</button> <label><input type="checkbox" id="awake"> Keep screen on</label><br>
+  [footer] The same engine runs on the M-VAVE FM-1.</footer>
 </div>
 
 <script>
@@ -116,15 +116,15 @@ const NLOOP = 4, LOOP_MAX = 29;
 const STORE = "kharayo-app-1";
 // the layers, as the FM-1's pages: [parameter, its name there]
 const GROUPS = [
-  ["Garden", [[P.EVOLVE, "Evolve"], [P.MOTION, "Motion"], [P.DRIFT, "Drift"]]],
+  ["Song", [[P.EVOLVE, "Evolve"], [P.MOTION, "Motion"], [P.DRIFT, "Drift"]]],
   ["Pad", [[P.PAD, "Level"], [P.SWELL, "Swell"], [P.BRIGHT, "Bright"]]],
   ["Lead", [[P.BELLS, "Level"], [P.DENSITY, "Density"], [P.BTONE, "Tone"]]],
   ["Bass", [[P.BASS, "Level"], [P.BASSOCT, "Octave"], [P.GLIDE, "Glide"], [P.FIFTH, "Fifth"]]],
   ["Drums", [[P.PULSE, "Level"], [P.HITS, "Hits"], [P.SWING, "Swing"], [P.HATS, "Hats"]]],
-  ["Space", [[P.ECHO, "Echo"], [P.ETIME, "Echo time"], [P.REVERB, "Reverb"], [P.SIZE, "Size"]]],
+  ["FX", [[P.ECHO, "Echo"], [P.ETIME, "Echo time"], [P.REVERB, "Reverb"], [P.SIZE, "Size"]]],
 ];
-const TIP = { [P.DENSITY]: "notes per bell loop", [P.EVOLVE]: "how often things change and rest", [P.DRIFT]: "how long a chord lasts",
-              [P.HITS]: "pulse hits", [P.ECHO]: "tape echo send", [P.ETIME]: "tape loop length", [P.REVERB]: "plate send",
+const TIP = { [P.DENSITY]: "notes per lead lane", [P.EVOLVE]: "how often things change and skip", [P.DRIFT]: "how long a chord lasts",
+              [P.HITS]: "drum hits", [P.ECHO]: "tape echo send", [P.ETIME]: "tape loop length", [P.REVERB]: "plate send",
               [P.SIZE]: "plate decay, echo feedback", [P.BRIGHT]: "pad filter", [P.SWELL]: "breath length",
               [P.BTONE]: "round to metallic", [P.MOTION]: "how far it drifts and swells", [P.BASSOCT]: "the bass an octave down or up",
               [P.GLIDE]: "how slowly the bass slides to its note", [P.FIFTH]: "how often the bass leans on the fifth",
@@ -171,7 +171,7 @@ const plo = (p) => W.app_param_lo(p), phi = (p) => W.app_param_hi(p);
 const note = (n) => cstr(W.app_note_name(n));
 const pieceName = (i) => cstr(W.app_piece_name(i));
 
-// ------------------------------------------------------------------ what is kept (per piece)
+// ------------------------------------------------------------------ what is kept (per patch)
 let S = null;            // { piece, slots: [{par, pool}], tune, gain, awake }
 function recipe(i) {
   return { par: Array.from({ length: W.app_nparams() }, (_, p) => W.app_piece_par(i, p)), pool: W.app_piece_pool(i) };
@@ -180,7 +180,7 @@ function loadStore() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE) || "null");
     if (s && s.slots && s.slots.length === W.app_npieces() && s.slots.every((x) => x.par.length <= W.app_nparams())) {
-      s.slots.forEach((x, i) => {      // kept before the bass and the pulse had their own settings: those from the recipe
+      s.slots.forEach((x, i) => {      // kept before the bass and the drums had their own settings: those from the start
         const r = recipe(i).par;
         while (x.par.length < r.length) x.par.push(r[x.par.length]);
       });
@@ -254,7 +254,7 @@ async function begin() {
     $("play").hidden = false;
     setPlaying(true);
     if (document.activeElement === document.body || document.activeElement === go) $("play").focus();   // Begin is gone: its place
-    heard.piece = `${pieceName(S.piece)}, ${spokenKey()}. Growing`;
+    heard.piece = `${pieceName(S.piece)}, ${spokenKey()}. Running`;
     hear();
     mediaSession();
     if (S.awake) wake(true);
@@ -266,7 +266,7 @@ async function begin() {
   }
 }
 // A second of silence, looping: a media element playing keeps the page's audio going with the screen locked
-// and puts KHARAYO on the lock screen (Play / Rest through the media session).
+// and puts KHARAYO on the lock screen (Run / Stop through the media session).
 let silent = null;
 function keepAlive() {
   const n = 8000, b = new ArrayBuffer(44 + 2 * n), v = new DataView(b);
@@ -279,9 +279,9 @@ function keepAlive() {
   silent.setAttribute("playsinline", "");
   silent.play().catch(() => { /* refused: plays only while the page is on screen */ });
 }
-// what is announced: the piece (on a change), growing or resting, frozen or not, and the chord each time the garden
-// moves on. Gathered for a moment and said together, so a new piece (and the chord it grows) is one message;
-// a chord is said at most every 4 s, and only once the garden has begun.
+// what is announced: the patch (on a change), running or stopped, held or not, and the chord each time the universe
+// moves on. Gathered for a moment and said together, so a new patch (and the chord it starts) is one message;
+// a chord is said at most every 4 s, and only once the universe has begun.
 const heard = { piece: "", news: [], chord: "", saidChord: "" };
 let hearT = 0, chordT = 0, chordAt = 0;
 function hear() {
@@ -305,15 +305,15 @@ function watch() {
   const words = sayChord(name);
   if (words === heard.chord) return;
   heard.chord = words;
-  $("ring").setAttribute("aria-label", `The garden: the chord ${words}, in ${spokenKey()}. The scale as a ring of twelve notes, the bell loops around it, the pulse below.`);
+  $("ring").setAttribute("aria-label", `The universe: the chord ${words}, in ${spokenKey()}. The scale as a ring of twelve notes, the lead lanes around it, the drums below.`);
   clearTimeout(chordT);                                     // at most a chord every 4 s
   chordT = setTimeout(hear, Math.max(0, 4000 - (performance.now() - chordAt)));
 }
 function setPlaying(on) {
-  if (ready && on !== playing) { tell(on ? "Growing" : "Resting"); }
+  if (ready && on !== playing) { tell(on ? "Running" : "Stopped"); }
   playing = on;
   send({ t: "play", v: on ? 1 : 0 });
-  $("play").textContent = on ? "Rest" : "Play";
+  $("play").textContent = on ? "Stop" : "Run";
   if (navigator.mediaSession) navigator.mediaSession.playbackState = on ? "playing" : "paused";
 }
 function mediaSession() {
@@ -495,7 +495,7 @@ function refresh() {
 // ------------------------------------------------------------------ the ring, in the cover's colours
 let state = null, drumPat = [0, 0, 0], dirty = true;
 const cv = $("ring"), g = cv.getContext("2d");
-const C = { paper: "#f6eeb5", g1: "#d0dc92", g2: "#c2ce7f", g3: "#9cb16f", river: "#85c3c1", river2: "#549995", ink: "#1d1b02" };
+const C = { paper: "#1a1226", g1: "#33264a", g2: "#3a2f4d", g3: "#6f5f8f", river: "#4a3568", river2: "#f08f6a", ink: "#f3eefa" };
 const FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 let geom = null;
 function size() {
@@ -520,7 +520,7 @@ function draw() {
     g.beginPath(); g.arc(cx, cy, R * 0.985, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * st[12]); g.stroke();
   }
   if (fr) ring(cx, cy, R * 0.94, C.river, 3 * d);
-  // the four bell loops: steps, notes, playheads
+  // the four lead lanes: steps, notes, playheads
   const LR = [0.56, 0.665, 0.77, 0.875];
   for (let l = 0; l < NLOOP; l++) {
     const len = W.app_loop_len(l), r = R * LR[l], pos = st ? st[17 + l] : -1, glow = st ? st[21 + l] : 0;
@@ -551,7 +551,7 @@ function draw() {
     g.font = `300 ${Math.round(R * 0.13)}px ${FONT}`;
     g.fillText(cstr(W.app_chord_name(st[2], st[4], st[5], st[6], st[7])), cx, cy);
   }
-  // below: the three pulse rings
+  // below: the three drum rings
   const by = w + (h - w) * 0.45, pr = Math.min(R * 0.1, (h - w) * 0.36);
   for (let k = 0; k < 3; k++) {
     const n = W.app_drum_n(k), x0 = w / 2 + (k - 1) * pr * 2.8, pos = st ? st[25 + k] : -1, rest = st && st[31] > 0;
@@ -596,14 +596,14 @@ cv.addEventListener("click", (e) => {
     frozen = !frozen;
     send({ t: "freeze", v: frozen ? 1 : 0 });
     e.currentTarget.setAttribute("aria-pressed", frozen ? "true" : "false");
-    tell(frozen ? "Frozen: the chord holds, the reverb rings on" : "Thawed");
+    tell(frozen ? "Held: the chord stays, the reverb rings on" : "Released");
   };
   $("next").onclick = () => {
     send({ t: "next" });
     if (ready) tell(playing ? "Next chord, on the bar" : "Next chord");
   };
   $("colour").onchange = (e) => { setPar(P.PADTONE, +e.target.value); refresh(); };
-  const oct = (d) => { setPar(P.BOCT, par(P.BOCT) + d); refresh(); msg(`Bells octave ${ptext(P.BOCT, par(P.BOCT))}`); };
+  const oct = (d) => { setPar(P.BOCT, par(P.BOCT) + d); refresh(); msg(`Lead octave ${ptext(P.BOCT, par(P.BOCT))}`); };
   $("octDn").onclick = () => oct(-1);
   $("octUp").onclick = () => oct(1);
   $("awake").checked = !!S.awake;
@@ -613,7 +613,7 @@ cv.addEventListener("click", (e) => {
     if (b.dataset.armed) { resetPiece(); return; }
     b.dataset.armed = "1";
     b.textContent = "Click again to reset";
-    msg(`Press again to put ${pieceName(S.piece)} back to its recipe.`);
+    msg(`Press again to put ${pieceName(S.piece)} back to its start.`);
   };
 })();
 </script>
