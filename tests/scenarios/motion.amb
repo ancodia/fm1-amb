@@ -1,4 +1,5 @@
 # freeze, next chord, stop and rest, save and reboot
+tap PLAY
 wait 2000
 tap REC
 wait 50
@@ -30,4 +31,4 @@ reboot
 wait 300
 expect par0 40
 expect par21 1
-expect playing 1
+expect playing 0

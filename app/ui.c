@@ -166,6 +166,7 @@ static struct {
     uint32_t act_t, saved_t;
     char msg[2][24];
     uint32_t msg_until;
+    uint32_t hold_until;               /* power-up: the start-up screen stays until this plat_ms (device only) */
     int8_t touched;                    /* the knob turned last (0..3), shown bright for a moment */
     uint32_t touch_until;
     uint32_t frame;
@@ -3027,16 +3028,23 @@ static void speak_dump(void)
 }
 #endif
 
-/* Autoplay (a setting: on, the default, the FM-1 grows as soon as it is switched on) is for the power-up only: the screen starting again
+/* Autoplay (a setting: off by default; on, the FM-1 grows as soon as it is switched on) is for the power-up only: the screen starting again
  * after a restore keeps what it had (app_init says a power-up is coming) */
 static uint8_t power_up = 1;
 void ui_init(void)
 {
     const int go = en_playing || !power_up || proj.par[P_AUTOPLAY];
+    const int boot = power_up;
     power_up = 0;
     memset(&ui, 0, sizeof ui);
     ui.touched = -1;
+#ifndef PLAT_HOST
+    if (boot)                                    /* the start-up screen stays a second longer: ui_frame draws nothing until then */
+        ui.hold_until = plat_ms() + 1000u;
+    else
+#endif
     lcd_fill(0, 0, 240, 240, K_BG);
+    (void)boot;
     if (go && !en_playing)
         en_play(1);                              /* it grows from the start */
     sp_tp.playing = (uint8_t)go;
@@ -3076,6 +3084,16 @@ static void usb_stems(void)
 
 void ui_frame(void)
 {
+    if (ui.hold_until) {                         /* the start-up screen's extra second: USB and the editor carry on, the panel and screen wait */
+        if ((int32_t)(plat_ms() - ui.hold_until) < 0) {
+            usb_sound();
+            usb_stems();
+            remote_tick();
+            return;
+        }
+        ui.hold_until = 0;
+        lcd_fill(0, 0, 240, 240, K_BG);
+    }
     input();
     if (scope_for(ui.view) != ui.scope_src)
         en_scope(ui.scope_src = (uint8_t)scope_for(ui.view));

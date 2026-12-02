@@ -4,7 +4,7 @@
   "name": "KHR-1",
   "author": "Charles Vestal",
   "license": "MPL-2.0",
-  "tagline": "[tagline]",
+  "tagline": "dregan.dev",
   "description": "[one-line description]",
   "tags": ["ambient", "generative", "fm"],
   "install": "https://ancodia.github.io/khr-1/install/",

@@ -5,7 +5,7 @@ Branch `khr1`. Everything under "Done" is built and tested on the host (`sh test
 ## Done
 - **KHR-1, a fork of AMB-1.** New name, ids, storage tags, file format and words (see `docs/NAMES-AND-MENUS.md` for old to new). A clean break: AMB-1's saved patches and `.amb1.json` files are not read.
 - **Menus in three depths.** A layer's button opens Play (four knobs to turn while it runs), then Shape, then Deep; SELECT goes round a depth, SEL goes down and twice up; each layer remembers its page at each depth; `Deep pages` (Setup, Menus) leaves Deep out of the FM-1's menus. The Shape and Deep pages are made from the editor's cards (`tools/gen_menu.mjs`: every card has a `depth`), so the two are one list. Rest chance became each layer's Skip, FX is a page like the others and Glitch became FX's Stutter. Not tried on the FM-1.
-- **Start-up screen**: the mandala with the name and `[tagline]` (`app_splash`). Not tried on the FM-1.
+- **Start-up screen**: the mandala with the name and `dregan.dev` (`app_splash`), held a second longer. Not tried on the FM-1.
 - **Fast editor open**: HELLO ends with a hash of the settings table, so the editor (and the plug-in) skip the 349 INFO requests when it matches the bundled `params.json` or a copy kept from an earlier open.
 - **Plug-in**: the FM-1's own setup (the Global group, USB audio among it) is not a host parameter and is never sent; `KHR1_DEBUG=1` logs what it sends. Not tried in Bitwig: check `journalctl -kf` for a USB disconnect when the window opens.
 - **Bass**: louder (gain, a soft clip that gives small speakers something to hear, Sub 30 and Harmonic 30 on new patches). Check by ear.
@@ -18,7 +18,7 @@ Branch `khr1`. Everything under "Done" is built and tested on the host (`sh test
 - **Audio out**: `Audio out` setting (speaker + USB, or USB only); the editor's Listen and Record over the FM-1's USB audio.
 
 ## Next
-1. **Replace the placeholders**: `[tagline]`, `[one-line description]`, the intro paragraphs and credits in the README and manual, and the names PATCH1 to PATCH8 and KIT1 to KIT6.
+1. **Replace the placeholders**: `[one-line description]`, the intro paragraphs and credits in the README and manual, and the names PATCH1 to PATCH8 and KIT1 to KIT6.
 2. **Rename the repository** to `ancodia/khr-1` (the links, the words URL and the Pages site point at it) and publish a new words file for the screen reader.
 3. **Play from the DAW**: each layer (pad, lead, bass, kit) gets a source: generated, MIDI, or both. Open question: the pad's channel-1 notes toggle the scale today; proposed: move that to the control channel when the pad is on MIDI or both.
 4. **Custom sounds and their menus**: a sound designer in the editor for any layer's voice, and the choice of which settings each page shows. The panel reads its menu through `view_layer` / `view_depth` / `menu_*` (`app/ui.c`), so a flash object written by the editor can replace the const table (a page's `cont` flag, which makes a second page of a card, is data too); the SysEx for it, and the flash format, are not designed yet.

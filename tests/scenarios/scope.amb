@@ -1,4 +1,5 @@
 # the scope: each page picks what it shows (the mix on Song, FX and Setup; the layer on its pages; the track on the drum pages), and the render fills it
+tap PLAY
 wait 300
 expect scope_src 1
 tap ENV

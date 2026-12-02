@@ -1,4 +1,5 @@
 # Audio out, USB only (setting 262, global): the speaker is silent while a computer has the FM-1, the sound goes to USB
+tap PLAY
 wait 4000
 peakreset
 wait 1500

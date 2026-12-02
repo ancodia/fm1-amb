@@ -1,6 +1,9 @@
 # a first look and listen: it runs from power-on; the pages; a minute of the universe
 wav first.wav
 wait 200
+expect playing 0
+tap PLAY
+wait 200
 expect playing 1
 expect pool 0x6AD
 wait 6000

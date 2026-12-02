@@ -94,7 +94,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Lead op3 rat", 0, 100, 50}, {"Lead op3 lvl", 0, 100, 0}, {"Lead noise", 0, 100, 0},
     {"T1 filter", -100, 100, 0}, {"T1 crush", 0, 100, 0}, {"T2 filter", -100, 100, 0}, {"T2 crush", 0, 100, 0}, {"T3 filter", -100, 100, 0}, {"T3 crush", 0, 100, 0},
     {"T4 filter", -100, 100, 0}, {"T4 crush", 0, 100, 0}, {"T5 filter", -100, 100, 0}, {"T5 crush", 0, 100, 0}, {"T6 filter", -100, 100, 0}, {"T6 crush", 0, 100, 0},
-    {"Lock follow", 0, 1, 0}, {"Variety", 0, 100, 0}, {"Autoplay", 0, 1, 1},
+    {"Lock follow", 0, 1, 0}, {"Variety", 0, 100, 0}, {"Autoplay", 0, 1, 0},
     {"Bass mode", 0, 3, 0}, {"Bass rate", 0, 3, 1}, {"Bass shape", 0, 3, 0}, {"Bass range", 1, 3, 1}, {"Bass density", 0, 100, 50},
     {"Bass gate", 5, 100, 60}, {"Bass gate var", 0, 100, 0}, {"Bass timing", 0, 40, 0}, {"Bass vel var", 0, 100, 0}, {"Bass walk", 0, 100, 0}, {"Visual", 0, 2, 0},
     {"Bass steps", 1, 16, 16}, {"Bass rotate", 0, 15, 0}, {"Bass accent", 0, 100, 8}, {"Bass leap", 0, 100, 50},

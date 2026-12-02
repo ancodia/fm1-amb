@@ -1,13 +1,22 @@
 # KHR-1 for the M-VAVE FM-1
 
-[tagline]
+dregan.dev
 
-KHR-1 turns the M-VAVE FM-1 into a generative ambient machine. It plays itself from the moment it's
-switched on: a pad, a lead, a bass and quiet Euclidean drums, all through a tape echo, a long tape loop
-and a plate reverb. You steer it more than you play it: pick a patch and a scale, take notes out, put them
-back, and let it run.
+KHR-1 turns the M-VAVE FM-1 into a generative ambient machine: a pad, a lead, a bass and quiet Euclidean drums that
+compose themselves, through a tape echo, a long tape loop and a plate reverb. You steer it more than you play it. Pick a
+patch and a scale, take notes out and put them back, and let it grow; press PLAY when you are ready (Autoplay, in Setup,
+can start it at switch-on instead).
 
-[what it is: intro paragraph, what KHR-1 sounds like and what it is for]
+It has grown into a small instrument of its own:
+
+- **Shape every layer**: FM pads with vowels and vibrato, bells, a bass that can be a drone, an arp, a pattern or a pulse,
+  and six drum tracks with their own machines, tone, crush, chokes and drop-outs. Hold a step to lock its own sound, and
+  stutter, undo, solo and mute from the panel.
+- **Keep your sounds**: eight named patches that remember everything, and your own sounds saved on the device.
+- **Play with others**: MIDI clock in and out, notes in on each layer's channel, every setting on a CC or NRPN, USB audio
+  (with separate stems for your DAW) and a second MIDI port for the editor.
+- **Edit it anywhere**: a browser editor, a CLAP plug-in for your DAW and an Android app, all showing the same pages as
+  the device, plus a copy of the firmware in the browser to try without an FM-1.
 
 ![KHR-1's start-up screen](docs/img/screen-splash.png) ![The Song page](docs/img/screen-universe.png) ![A Shape page](docs/img/screen-shape.png)
 
@@ -90,7 +99,7 @@ of that kind.
   FM-1's settings (the FM-1 sends a hash of its table).
 - **Your own sounds:** save any layer's sound (or a drum track's) under a name from the editor; it joins the voice list on the panel and in the editor. Sound controls: pad vowels and vibrato, bass wave, filter and a second oscillator, lead op 3 and strike noise, a drum track's tone and crush.
 - **Step locks:** hold a step to give it its own machine, pitch, level, chance and sound settings, saved with the patch, in generated patterns too (Lock source, Variety); right-click a step in the editor (SysEx `LOCKS` / `LOCKSET`, protocol 5).
-- **Bass patterns:** the bass can be a drone, an arp, a pattern made from the seed, or a pulse, with rate, gate, jitter, velocity and walk. **Autoplay** (Setup) chooses whether the FM-1 runs when it is switched on.
+- **Bass patterns:** the bass can be a drone, an arp, a pattern made from the seed, or a pulse, with rate, gate, jitter, velocity and walk. **Autoplay** (Setup) chooses whether the FM-1 runs when it is switched on (off by default: it waits for PLAY).
 - **Stutter:** a hold-to-stutter button (SEL + GLO) and Depth, Rate, Build and Vel step, under FX on the panel; Stutter 2 picks the parts that stutter (pad, lead, bass, which drum tracks). A new patch's drums can be placed with Delay and Stagger (Song, Deep, Entry).
 - **Scope:** a faint trace of what is selected runs behind the screen: the layer on the Pad, Lead and Bass pages, the track on the drum pages, the whole mix on Song, FX and Setup.
 - **CLAP plug-in** (`plugin/`): every setting but the FM-1's own setup is a DAW parameter, and the editor is its fixed 960×640 window, over the

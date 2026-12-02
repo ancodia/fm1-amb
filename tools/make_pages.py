@@ -73,7 +73,7 @@ code { font-size: .9em; }
 <body>
 <main>
 <h1>KHR-1</h1>
-<p class="sub">[tagline]</p>
+<p class="sub">dregan.dev</p>
 <p class="lede">KHR-1 is a generative ambient machine for the M-VAVE FM-1. Switch it on and it starts playing by itself.
 You steer it more than you play it: pick a patch and a scale, take notes out, put them back, and let it run.</p>
 <p>[what it is: intro paragraph]</p>

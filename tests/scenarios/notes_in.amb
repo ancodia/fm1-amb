@@ -1,7 +1,8 @@
 # notes in: a layer listens on its MIDI out channel (pad 1, lead 2, bass 3, drums 10). Play: the layer is a sound module. Follow: the notes steer the universe.
-wait 300
 tap PLAY
-wait 200
+wait 1000
+tap PLAY
+wait 100
 expect playing 0
 expect own 0
 # the pad, Play (the default): a note on channel 1 sounds it even though the universe rests; the layer is taken over

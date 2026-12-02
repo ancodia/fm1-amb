@@ -1,5 +1,8 @@
 # MIDI clock in: the tempo is measured from the ticks, start / stop / song position follow, Clock in off ignores them
 wait 300
+expect playing 0
+tap PLAY
+wait 100
 expect playing 1
 tap PLAY
 wait 100

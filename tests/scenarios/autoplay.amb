@@ -1,27 +1,28 @@
-# Autoplay: on (the default) the FM-1 runs as soon as it is switched on; off, it waits for PLAY. A setting of the player's, not the patch's.
+# Autoplay: off (the default) the FM-1 waits for PLAY when it is switched on; on, it runs at once. A setting of the player's, not the patch's.
 wait 300
-expect playing 1
+expect playing 0
+expect par315 0
+# on, over SysEx (SET index 315 to 1: 40 00 01), saved: the next power-up plays
+sysex F0 7D 41 04 00 01 02 3B 40 00 01 F7
+wait 50
 expect par315 1
-# off, over SysEx (SET index 315 to 0: 40 00 00), saved
+tap SAVE
+reboot
+wait 500
+expect par315 1
+expect playing 1
+# a patch change leaves the setting alone
+turn PRESET 2
+expect par315 1
+# off again: the next power-up waits for PLAY
 sysex F0 7D 41 04 00 01 02 3B 40 00 00 F7
 wait 50
-expect par315 0
 tap SAVE
 reboot
 wait 500
 expect par315 0
 expect playing 0
-# PLAY starts it, and a patch change leaves the setting alone
+# PLAY starts it
 tap PLAY
 wait 300
-expect playing 1
-turn PRESET 2
-expect par315 0
-# on again: the next power-up plays
-sysex F0 7D 41 04 00 01 02 3B 40 00 01 F7
-wait 50
-tap SAVE
-reboot
-wait 500
-expect par315 1
 expect playing 1

@@ -289,7 +289,7 @@ export const LAYERS = [
     { t: "Menus", depth: "shape", h: "On the FM-1, a layer's button steps Play, Shape, Deep. Off leaves out Deep: Play and Shape only. The editor always shows all three.", c: [
       c("Deep pages", "Deep pages", "onoff", "Whether the FM-1 has the Deep pages.", { toggle: true })] },
     { t: "Audio & start", depth: "deep", h: "The sound always goes over USB-C as a USB audio input.", c: [
-      c("Autoplay", "Autoplay", "onoff", "Starts playing when the FM-1 is switched on. Off waits for PLAY.", { toggle: true }),
+      c("Autoplay", "Autoplay", "onoff", "Starts playing when the FM-1 is switched on. Off (the default) waits for PLAY.", { toggle: true }),
       c("Visual", "Visual", "backdrop", "The mandala behind the screen, here and on the FM-1. Moving drifts slowly; Still holds one picture (nothing redraws while idle); Off is a plain background.", { choice: true }),
       c("Audio out", "Output", "onoff", "USB only turns the speaker and headphones off while a computer is connected. Unplugged, the speaker plays again.", { toggle: true, names: ["Speaker + USB", "USB only"] }),
       c("USB audio", "USB audio", "onoff", "Stereo is the mix. Stems is 11 dry channels: pad, lead, bass and the six drum tracks. The FM-1 reconnects over USB when this changes.", { toggle: true, names: ["Stereo", "Stems (11 ch)"] })] },

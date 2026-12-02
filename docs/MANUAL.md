@@ -1,13 +1,23 @@
 # KHR-1
 
-[tagline]
+dregan.dev
 
-KHR-1 turns your M-VAVE FM-1 into a generative ambient machine. Switch it on and it starts playing
-by itself: a pad, a lead, a bass and drums, all through a short echo, a long tape loop and a plate
-reverb. You steer it more than you play it: pick a patch and a scale, take notes out, put them back,
-and let it run.
+KHR-1 turns your M-VAVE FM-1 into a generative ambient machine: a pad, a lead, a bass and quiet
+Euclidean drums that compose themselves, through a short echo, a long tape loop and a plate reverb. You
+steer it more than you play it: pick a patch and a scale, take notes out, put them back, and let it grow.
+Press PLAY when you are ready, or turn on **Autoplay** (Setup) to have it start when it is switched on.
 
-[intro paragraph: what KHR-1 sounds like and what it is for]
+It has grown into a small instrument of its own:
+
+- **Shape every layer.** FM pads with vowels and vibrato, bells, a bass that can be a drone, an arp, a
+  pattern or a pulse, and six drum tracks with their own machines, tone, crush, chokes and drop-outs.
+  Hold a step to lock its own sound; stutter, undo, solo and mute from the panel.
+- **Keep your sounds.** Eight named patches that remember everything, and your own sounds saved on
+  the device.
+- **Play with others.** MIDI clock in and out, notes in on each layer's channel, every setting on a CC
+  or NRPN, USB audio with separate stems for your DAW, and a second MIDI port for the editor.
+- **Edit it anywhere.** A browser editor, a CLAP plug-in and an Android app show the same pages as the
+  device, and a copy of the firmware runs in the browser to try without an FM-1.
 
 ![A drawing of the FM-1 running KHR-1, each control labeled with what it does. The Controls section below says the same in words](img/fm1-panel.svg "The FM-1 (a drawing), running KHR-1, each control labeled")
 
@@ -71,9 +81,9 @@ python3 base/tools/fm1_install.py khr-1-1.0.fwsc
 
 ## 2. Getting started
 
-KHR-1 starts playing as soon as you switch it on. Try this:
+Switch it on and press PLAY (or turn on Autoplay in Setup, and it starts by itself). Try this:
 
-1. **Listen.** The first patch, PATCH1, is playing in D Dorian, with the pad, the lead, the bass and a
+1. **Listen.** The first patch, PATCH1, plays in D Dorian, with the pad, the lead, the bass and a
    soft drum kit. Turn MASTER to set the volume.
 2. **Try another patch.** Turn PRESETS. Each of the eight patches has its own key, tempo, sounds
    and amount of movement.
@@ -103,7 +113,7 @@ The drawing at the top shows every control. Here they are in more detail.
 | Control | What it does |
 |---|---|
 | Keys | The keys are the scale, and they light up for the notes in it. Press a key to add its note or take it out. Every octave of a note is the same key. The key note always stays, and the scale keeps at least three notes. |
-| PLAY | Runs or stops the universe. KHR-1 starts running by itself when you switch it on. When it stops, the sounds slowly fade out and the reverb rings away. PLAY is lit while it runs. |
+| PLAY | Runs or stops the universe. It waits for PLAY when you switch it on, unless Autoplay is on. When it stops, the sounds slowly fade out and the reverb rings away. PLAY is lit while it runs. |
 | REC | Holds the chord. The reverb rings on forever, while the lead and the drums go on dry above it. Press REC again to release. It's lit while held. |
 | EDIT | Moves to the next chord at the start of the next bar, or right away while stopped. Hold it and press ENV, ARP, LFO or SEQ to mute that layer, or a drum key to mute that track. GLO held with the same buttons and keys solos instead. |
 | HOME · ENV · ARP · LFO · SEQ · FX · GLO | The layers: Song, Pad, Lead, Bass, Drums, FX and Setup. A layer's button opens its Play page from anywhere. Pressed again on the layer, it steps one depth down: Play, Shape, Deep, and round to Play. The lit button shows which layer you're on. Hold FX for 2 s for new drum patterns. |
@@ -155,7 +165,7 @@ A key, a knob or another button puts the card away, and letting go does nothing 
 ![A Deep page of the Pad: FM keys, with FM index, Idx<Brt, Idx<Swl and 2nd harm; PAD - DEEP 1/4](img/screen-deep.png "A Deep page")
 
 **The start-up screen.** At power-on the screen shows the mandala across its whole face with the name,
-KHR-1, in the middle and `[tagline]` under it, until the sound is up.
+KHR-1, in the middle and `dregan.dev` under it, held a second longer than the start needs.
 
 ![The start-up screen: the mandala with KHR-1 in the middle](img/screen-splash.png "The start-up screen")
 
@@ -589,7 +599,7 @@ Shape: **MIDI** (**MIDI out**, **CC out**, **Clock in**), **MIDI in** (what each
 Deep: **Audio & start** has **Autoplay**, **Visual**, **Output** and **USB audio**.
 
 - **Visual** is the slowly turning mandala behind every screen: *Moving* (the default), *Still* (one picture, and the screen only redraws when something changes) or *Off* (a plain purple ground). It is the player's, not a patch's, and the editor's background follows it. (The start-up screen always shows the mandala.)
-- **Autoplay** is whether the FM-1 starts running when it is switched on. On is how it has always been; Off waits for PLAY. It is the player's, not a patch's.
+- **Autoplay** is whether the FM-1 starts running when it is switched on. Off, the default, waits for PLAY; On runs at once. It is the player's, not a patch's.
 - **Output** and **USB audio** are the same settings as Speaker and the stems (see USB stems).
 
 The top right of the Setup page shows how much of the FM-1's time the sound takes (CPU).

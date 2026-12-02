@@ -1,4 +1,5 @@
 # the patches: PRESETS picks one, each remembers its settings, SAVE held clears one (after asking), all saved
+tap PLAY
 wait 500
 expect piece 0
 # Garden's pad down (the Pad page: ENV)

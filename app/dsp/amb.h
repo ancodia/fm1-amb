@@ -105,7 +105,7 @@ enum {
     P_DFX,                                            /* then six tracks of two: the track's tone (-100 low-pass .. 100 high-pass), crush */
     P_DFX_END = P_DFX + 11,
     P_LKFOLLOW, P_DVARIETY,                           /* step locks in generated patterns: 0 they stay on the step, 1 they follow their hit; how much the generator varies the hits' own pitch, level, chance and decay (%) */
-    P_AUTOPLAY,                                       /* the FM-1 starts playing when it is switched on (0/1); global */
+    P_AUTOPLAY,                                       /* the FM-1 starts playing when it is switched on (0/1, off by default); global */
     P_BMODE, P_BRATE, P_BSHAPE, P_BRANGE, P_BDENS,    /* the bass: 0 drone, 1 arp, 2 pattern, 3 pulse; its rate (1/4, 1/8, 1/8T, 1/16), the arp's order (up, down, up-down, random), its octaves, the density of pattern and pulse (%) */
     P_BGATE, P_BGSPR,                                 /* the bass notes' length (% of the step, 100 legato) and how much it varies (%) */
     P_BHTIME, P_BHVEL, P_BWANDER,                     /* humanise: notes up to N ms late, levels varied (%), the chance a note strays (skipped, an octave off, a neighbour) (%) */
