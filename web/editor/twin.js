@@ -9,7 +9,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class Twin {
   constructor(acc, frame) { this.acc = acc; this.fr = frame; this.sent = new Map(); this.lk = new Map(); this.timer = 0; this.on = false; this.muted = false; }
-  port() { return [...this.acc.outputs.values()].find((p) => p.state === "connected"); }
+  // the tile's own emulator: other emulators on this site (another tab, another editor's tile) share the channel, so the port is the one whose id the tile's frame announced
+  // (editor.js notes it from its "here", every 2 s); until then there is none
+  mine(m) { const id = this.fr.contentWindow && this.fr.contentWindow.fm1EmuId; return id ? [...m.values()].find((p) => p.state === "connected" && p.id.endsWith("-" + id)) : undefined; }
+  port() { return this.mine(this.acc.outputs); }
   ready() { try { return !!this.fr.contentWindow.emuLast && !!this.port(); } catch (_) { return false; } }   // switched on: its first frame has come
   send(bytes) { const p = this.port(); if (p && this.ready()) try { p.send(Uint8Array.from(bytes)); } catch (_) {} }
   mute(on) {
@@ -34,7 +37,7 @@ export class Twin {
     if (opts.done) opts.done();
   }
   listen() {                                             // the emulator's panel: a CC (or NRPN) is a setting turned, an unasked LOCKS a step lock held
-    const inp = [...this.acc.inputs.values()].find((p) => p.state === "connected"); if (!inp) return;
+    const inp = this.mine(this.acc.inputs); if (!inp) return;
     const c = this.table.params.find((p) => p.name === "Ctl chan"), st = { table: this.table, ctlch: c ? c.def : 16, nrpn: {} };
     this.rx = (e) => {
       const m = [...e.data], d = this.dev;

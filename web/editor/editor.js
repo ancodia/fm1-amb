@@ -400,6 +400,9 @@ async function initEmulator() {
   try { if (!(await fetch("emu/index.html", { method: "HEAD" })).ok) return; } catch (_) { return; }
   try { emuAcc = (await import("./emu/parts/port_client.js")).emuAccess(); } catch (_) { return; }
   const fr = $("#emuf");
+  fr.addEventListener("load", () => {                       // which emulator on the channel is this tile's: its port part announces itself ("here"); the twin follows that one
+    try { const W = fr.contentWindow, P = W.BroadcastChannel.prototype, post = P.postMessage; P.postMessage = function (m, ...r) { if (m && m.t === "here") W.fm1EmuId = m.emu; return post.call(this, m, ...r); }; } catch (_) {}   // (the prototype: its channel may exist already; it says "here" every 2 s)
+  });
   fr.addEventListener("load", () => {                       // its page as its panel alone (same origin: its own heading and help hidden)
     try { const st = fr.contentDocument.createElement("style"); st.textContent = "body>header,.help,.speak,.turn,footer,#reset,#reset-why{display:none!important}html{overflow:hidden}body{margin:0}main{padding:0}"; fr.contentDocument.head.append(st); } catch (_) {}
   });
